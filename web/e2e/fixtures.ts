@@ -21,12 +21,18 @@ export const test = base.extend<{ noErrors: void }, { server: Server; serverName
   ],
   baseURL: async ({ server }, use) => use(server.url),
   noErrors: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
       const errors: string[] = []
+      pictures = 0
       page.on('pageerror', (e) => errors.push(e.message))
       // The browser itself logs refused requests, such as a wrong password.
       page.on('console', (m) => m.type() === 'error' && !/status of 4\d\d/.test(m.text()) && errors.push(m.text()))
       await use()
+      // In WebKit every picture adds a style of Playwright's own, which the policy refuses.
+      for (let i = 0; i < pictures && browserName === 'webkit'; i++) {
+        const at = errors.findIndex((e) => e.startsWith('Refused to apply a stylesheet'))
+        if (at >= 0) errors.splice(at, 1)
+      }
       expect(errors, 'errors in the browser').toEqual([])
     },
     { auto: true },
@@ -63,4 +69,8 @@ export async function goodPage(page: Page) {
   expect.soft(below, `empty space below ${page.url()}`).toBeLessThanOrEqual(2)
 }
 
-export const picture = (page: Page, name: string) => page.screenshot({ path: path.join('test-results', 'pictures', `${name}.png`) })
+let pictures = 0
+export const picture = (page: Page, name: string) => {
+  pictures++
+  return page.screenshot({ path: path.join('test-results', 'pictures', `${name}.png`) })
+}

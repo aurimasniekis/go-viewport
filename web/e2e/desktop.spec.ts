@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import type { Page } from '@playwright/test'
 import { expect, picture, test } from './fixtures'
 import { arrives, closeDesktop, container, create, desktop, drawn, folder, inside, surface, tool, type } from './rdp'
 
@@ -7,6 +8,9 @@ test.describe.configure({ mode: 'serial', timeout: 60_000 })
 test.use({ serverName: 'rdp' })
 test.afterEach(({ page }) => closeDesktop(page))
 
+/** Screens with more pixels get a desktop with more. */
+const density = (page: Page) => page.evaluate(() => window.devicePixelRatio)
+
 test('a new connection leads to a desktop that can be used', async ({ page }) => {
   await create(page)
   await picture(page, `session-${test.info().project.name}`)
@@ -14,7 +18,7 @@ test('a new connection leads to a desktop that can be used', async ({ page }) =>
 
 test('keys and the mouse arrive', async ({ page }) => {
   await desktop(page)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await expect(surface(page)).toBeFocused()
   await type(page, 'echo "Hello, {World} ~ #42" > keys.txt\n')
   await arrives('cat keys.txt', /^Hello, \{World\} ~ #42\n$/)
@@ -28,25 +32,29 @@ test('keys and the mouse arrive', async ({ page }) => {
   await type(page, 'echo $? > after.txt\n')
   await arrives('cat after.txt', /130/)
   await page.mouse.move(500, 700)
-  await arrives('xdotool getmouselocation', /x:500 y:(700|[67]\d\d)/)
+  const dense = await density(page)
+  await arrives('xdotool getmouselocation', new RegExp(`x:${500 * dense} y:${700 * dense} `))
 })
 
 test('the desktop follows the window', async ({ page }) => {
   await desktop(page)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await expect(surface(page)).toBeFocused()
   const size = () => { const m = /(\d+)x(\d+)/.exec(inside('xdpyinfo | grep dimensions')); return `${m?.[1]}x${m?.[2]}` } // prettier-ignore
-  await expect.poll(size).toBe('1280x860')
+  const dense = await density(page)
+  await expect.poll(size).toBe(`${1280 * dense}x${860 * dense}`)
   await page.setViewportSize({ width: 1100, height: 700 })
-  await expect.poll(size, { timeout: 15_000 }).toBe('1100x700')
-  await expect.poll(() => page.locator('canvas[role=img]').evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe('1100x700')
+  await expect.poll(size, { timeout: 15_000 }).toBe(`${1100 * dense}x${700 * dense}`)
+  await expect.poll(() => page.locator('canvas[role=img]').evaluate((c: HTMLCanvasElement) => `${c.width}x${c.height}`)).toBe(`${1100 * dense}x${700 * dense}`)
   await picture(page, 'session-resized')
 })
 
-test('text goes through the clipboard both ways', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('text goes through the clipboard both ways', async ({ page, context, browserName }) => {
+  // Only Chromium lets a page read the clipboard; elsewhere the panel is the way.
+  const reads = browserName === 'chromium'
+  if (reads) await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await desktop(page)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await expect(surface(page)).toBeFocused()
   const text = 'Ąžuolas 🌳\nsecond line'
   await tool(page, 'Clipboard').click()
@@ -56,13 +64,13 @@ test('text goes through the clipboard both ways', async ({ page, context }) => {
   await arrives('timeout 2 xclip -o -selection clipboard', /^Ąžuolas 🌳\r?\nsecond line$/)
   inside('printf "from there ė 🚀" | setsid xclip -i -selection clipboard >/dev/null 2>&1')
   await expect(panel.getByRole('textbox', { name: 'Text from the machine' })).toHaveValue('from there ė 🚀')
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('from there ė 🚀')
+  if (reads) await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('from there ė 🚀')
   await picture(page, 'session-clipboard')
 })
 
 test('files go both ways', async ({ page }) => {
   await desktop(page)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await expect(surface(page)).toBeFocused()
   await tool(page, 'Files').click()
   const panel = page.getByRole('complementary', { name: 'Session panel' })
@@ -82,13 +90,13 @@ test('files go both ways', async ({ page }) => {
 
 test('a page that was reloaded comes back to the same desktop', async ({ page }) => {
   await desktop(page)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await expect(surface(page)).toBeFocused()
   await type(page, 'echo before > a.txt\n')
   await arrives('cat a.txt', /before/)
   await page.reload()
   await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
-  await page.mouse.click(400, 300)
+  await page.mouse.click(200, 150)
   await type(page, 'echo after > b.txt\n')
   await arrives('cat b.txt', /after/)
   await tool(page, 'Statistics').click()
