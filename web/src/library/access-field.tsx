@@ -12,8 +12,8 @@ export function AccessField({ value, onChange, empty, error }: { value: string[]
   const options = React.useMemo(() => {
     const list = [
       { value: 'role:admin', label: 'Administrators' },
-      { value: 'role:editor', label: 'Editors' },
-      { value: 'role:viewer', label: 'Viewers' },
+      { value: 'role:editor', label: 'Editors and administrators' },
+      { value: 'role:viewer', label: 'Everyone with an account' },
       ...(users.data ?? []).map((u) => ({ value: `user:${u.id}`, label: u.display_name || u.username })),
     ]
     return [...list, ...value.filter((v) => !list.some((o) => o.value === v)).map((v) => ({ value: v, label: v }))]

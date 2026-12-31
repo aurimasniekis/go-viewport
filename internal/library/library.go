@@ -99,8 +99,10 @@ func (c Caller) need(p rbac.Permission) error {
 
 // named reports whether an access list lets the caller in.
 func (c Caller) named(access []string) bool {
-	return slices.Contains(access, "user:"+c.UserID) ||
-		slices.ContainsFunc(c.Roles, func(r string) bool { return slices.Contains(access, "role:"+r) })
+	return slices.ContainsFunc(access, func(a string) bool {
+		role, isRole := strings.CutPrefix(a, "role:")
+		return a == "user:"+c.UserID || isRole && slices.ContainsFunc(c.Roles, func(r string) bool { return identity.Includes(rbac.Role(r), rbac.Role(role)) })
+	})
 }
 
 // sees says whether the caller sees something with this owner and access list,
@@ -110,6 +112,14 @@ func (c Caller) sees(owner string, access []string) bool {
 		return owner == c.UserID
 	}
 	return len(access) == 0 || c.Can(All) || c.named(access)
+}
+
+// keeps refuses an access list that hides something from whoever writes it:
+// they could not undo it, and Terraform would make it again at every run.
+func (c Caller) keeps(owner string, access []string) error {
+	var v apperr.Validation
+	v.Check(c.sees(owner, access), "access", "you would not see it yourself; add your role or yourself, or ask somebody with the permission %s", All)
+	return v.Err()
 }
 
 // edits returns why the caller may not change something with this owner.

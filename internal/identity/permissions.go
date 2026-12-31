@@ -93,6 +93,13 @@ func Policy(perms []Permission) rbac.Policy {
 	return p
 }
 
+// Includes reports whether whoever has role also has what is given to other: a
+// role holds everything of the weaker ones.
+func Includes(role, other rbac.Role) bool {
+	at := func(r rbac.Role) int { return slices.IndexFunc(roles, func(i RoleInfo) bool { return i.ID == r }) }
+	return at(other) >= 0 && at(role) >= at(other)
+}
+
 // ValidRole reports whether r is a role.
 func ValidRole(r rbac.Role) bool {
 	return slices.ContainsFunc(roles, func(i RoleInfo) bool { return i.ID == r })

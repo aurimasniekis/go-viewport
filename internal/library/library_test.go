@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,6 +74,22 @@ func TestWhoSeesWhat(t *testing.T) {
 	admin.Want(404, "GET", "/api/v1/connections/"+mine, nil, nil) // not even an administrator
 	admin.Want(409, "DELETE", "/api/v1/folders/"+servers, nil, nil)
 	admin.Put(422, "/api/v1/folders/"+servers, object{"name": "Servers", "parent_id": inner}, nil)
+
+	// A folder nobody showed them is not there, also for who manages folders.
+	closed := create(admin, 201, "/folders?shared=true", object{"name": "Closed", "access": []string{"role:admin"}})
+	etag := admin.Want(200, "GET", "/api/v1/folders/"+closed, nil, nil).Get("ETag")
+	ed.Want(404, "PUT", "/api/v1/folders/"+closed, object{"name": "Closed"}, nil, http.Header{"If-Match": {etag}})
+	ed.Want(404, "DELETE", "/api/v1/folders/"+closed, nil, nil)
+	create(ed, 422, "/connections?shared=true", object{"name": "x", "host": "d.example.com", "folder_id": closed})
+	create(ed, 422, "/folders?shared=true", object{"name": "x", "parent_id": closed})
+	// Stronger roles are in, and nobody shuts themselves out.
+	for _, c := range []struct {
+		status int
+		access string
+	}{{201, "role:viewer"}, {201, "role:editor"}, {422, "role:admin"}, {422, "user:" + viID}} {
+		create(ed, c.status, "/folders?shared=true", object{"name": "to " + c.access, "access": []string{c.access}})
+		create(ed, c.status, "/connections?shared=true", object{"name": "to " + c.access, "host": "e.example.com", "archived": true, "access": []string{c.access}})
+	}
 
 	if got := names(ed, "?q=EXAMPLE+inn"); got != "inherited" {
 		t.Errorf("a search for the folder found %q", got)

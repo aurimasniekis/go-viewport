@@ -185,6 +185,19 @@ func (s *Service) references(ctx context.Context, tx *sqlitedb.Tx, c Caller, own
 		f, err := getFolder(ctx, tx, in.FolderID)
 		v.Check(err == nil && f.owner == owner, "folder_id", "there is no such folder")
 	}
+	t, err := loadTree(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if in.FolderID != "" && (cur == nil || cur.FolderID != in.FolderID) {
+		v.Check(c.sees(owner, t.access(nil, in.FolderID)), "folder_id", "there is no such folder")
+	}
+	if err := v.Err(); err != nil {
+		return err
+	}
+	if err := c.keeps(owner, t.access(in.Access, in.FolderID)); err != nil {
+		return err
+	}
 	if in.ProfileID != "" {
 		_, err := getProfile(ctx, tx, in.ProfileID)
 		v.Check(err == nil, "profile_id", "there is no such profile")

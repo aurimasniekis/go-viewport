@@ -144,13 +144,13 @@ func (in *FolderInput) validate(owner string) error {
 }
 
 // place checks that a folder with this owner may be in parent.
-func (t tree) place(id, parent, owner string) error {
+func (t tree) place(c Caller, id, parent, owner string) error {
 	var v apperr.Validation
 	if parent == "" {
 		return nil
 	}
 	p, ok := t[parent]
-	v.Check(ok && p.owner == owner, "parent_id", "there is no such folder")
+	v.Check(ok && p.owner == owner && c.sees(owner, t.access(nil, parent)), "parent_id", "there is no such folder")
 	chain := t.chain(parent)
 	v.Check(len(chain) < maxDepth, "parent_id", "folders may be %d deep", maxDepth)
 	for _, f := range chain {
@@ -189,7 +189,10 @@ func (s *Service) CreateFolder(ctx context.Context, in FolderInput, shared bool)
 		if err != nil {
 			return err
 		}
-		if err := t.place("", in.ParentID, owner); err != nil {
+		if err := t.place(c, "", in.ParentID, owner); err != nil {
+			return err
+		}
+		if err := c.keeps(owner, t.access(in.Access, in.ParentID)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO folders (id, name, parent_id, owner_id, access, options, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -215,6 +218,13 @@ func (s *Service) UpdateFolder(ctx context.Context, id string, in FolderInput, c
 		if err != nil {
 			return err
 		}
+		t, err := loadTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !c.sees(cur.owner, t.access(cur.Access, cur.ParentID)) {
+			return apperr.New(apperr.CodeNotFound, "there is no such folder")
+		}
 		if err := c.edits(cur.owner, FoldersManage, Personal); err != nil {
 			return err
 		}
@@ -226,11 +236,10 @@ func (s *Service) UpdateFolder(ctx context.Context, id string, in FolderInput, c
 		if err := in.validate(cur.owner); err != nil {
 			return err
 		}
-		t, err := loadTree(ctx, tx)
-		if err != nil {
+		if err := t.place(c, id, in.ParentID, cur.owner); err != nil {
 			return err
 		}
-		if err := t.place(id, in.ParentID, cur.owner); err != nil {
+		if err := c.keeps(cur.owner, t.access(in.Access, in.ParentID)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE folders SET name = ?, parent_id = ?, access = ?, options = ?, updated_at = ?, version = version + 1 WHERE id = ?`,
@@ -255,6 +264,13 @@ func (s *Service) DeleteFolder(ctx context.Context, id string) error {
 		f, err := getFolder(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		t, err := loadTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !c.sees(f.owner, t.access(f.Access, f.ParentID)) {
+			return apperr.New(apperr.CodeNotFound, "there is no such folder")
 		}
 		if err := c.edits(f.owner, FoldersManage, Personal); err != nil {
 			return err
