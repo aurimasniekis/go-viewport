@@ -79,6 +79,14 @@ export class Screen {
     return turn
   }
 
+  /** Leaves nothing of the desktop on the page. */
+  clear() {
+    this.queue = this.queue.then(() => {
+      this.canvas.width = this.canvas.height = this.width = this.height = 0
+      this.cursor.hidden = true
+    })
+  }
+
   private resize(w: number, h: number) {
     // Changing the size clears a canvas; keep the old picture until the new one is complete.
     const old = this.width ? new OffscreenCanvas(this.width, this.height) : undefined

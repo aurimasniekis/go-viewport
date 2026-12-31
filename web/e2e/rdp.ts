@@ -10,11 +10,11 @@ import { csrf, expect, picture, signIn, test } from './fixtures'
 export const container = process.env.VIEWPORT_TEST_CONTAINER ?? ''
 
 /** xrdp has one desktop for one person, so every browser is somebody else. */
-const people = ['desktop', 'firefox', 'webkit', 'iphone', 'android']
-const me = () => `tester${people.indexOf(test.info().project.name) || ''}`
+const people = ['desktop', 'firefox', 'webkit', 'iphone', 'android', 'network']
+const me = () => `tester${people.indexOf(/network/.test(test.info().file) ? 'network' : test.info().project.name) || ''}`
 /** Where the terminal of the test starts. */
 export const folder = () => `/home/${me()}/t`
-const PORT = 13389
+export const PORT = 13389
 export const inside = (script: string) =>
   execFileSync('docker', ['exec', '-u', me(), '-w', '/tmp', container, 'sh', '-c', `export HOME=/home/${me()} DISPLAY=$(cat /home/${me()}/.display); cd ${folder()} 2>/dev/null; ${script}`], { encoding: 'utf8', timeout: 10_000 })
 export const arrives = (script: string, what: string | RegExp, timeout = 10_000) =>
@@ -31,7 +31,7 @@ export async function prepare(page: Page) {
   const r = page.context().request
   const headers = await csrf(page)
   const old = await r.get('/api/v1/settings/destinations')
-  await r.put('/api/v1/settings/destinations', { headers: { ...headers, 'If-Match': old.headers().etag! }, data: { ...(await old.json()), allow_loopback: true, allowed_ports: [PORT] } })
+  await r.put('/api/v1/settings/destinations', { headers: { ...headers, 'If-Match': old.headers().etag! }, data: { ...(await old.json()), allow_loopback: true, allowed_ports: [] } })
 }
 
 export async function connect(page: Page, name: string) {
@@ -79,17 +79,18 @@ export async function desktop(page: Page) {
 
 
 /** The way of somebody new: a connection, the password, a certificate nobody knows, the desktop. */
-export async function create(page: Page) {
+export async function create(page: Page, port = PORT) {
   await prepare(page)
   await page.goto('/connections/new')
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Test machine')
   await page.getByRole('textbox', { name: 'Machine', exact: true }).fill('127.0.0.1')
-  await page.getByRole('textbox', { name: 'Port' }).fill(String(PORT))
+  await page.getByRole('textbox', { name: 'Port' }).fill(String(port))
   await picture(page, 'connection-new')
   await page.getByRole('tab', { name: 'Security' }).click()
   await page.getByLabel('Require network level authentication').selectOption('Off')
   await picture(page, 'connection-security')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
   await connect(page, 'Test machine')
   const ask = page.getByRole('alertdialog')
   await expect(ask).toContainText('SHA-256')

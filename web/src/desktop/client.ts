@@ -217,7 +217,9 @@ export class DesktopClient {
   }
 
   private finish(closed: State['closed']) {
-    this.set({ link: 'closed', closed })
+    // Who signed out, or gave the desktop to another window, does not leave it on this screen.
+    this.screen.clear()
+    this.set({ link: 'closed', closed, picture: false, remoteText: undefined, remoteFiles: undefined })
   }
 
   private again() {

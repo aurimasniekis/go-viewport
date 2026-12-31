@@ -29,7 +29,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const [first] = React.useState(() => JSON.stringify(draft))
   const [shared, setShared] = React.useState(connection?.shared ?? (mayShare && (startShared ?? !mayOwn)))
   const [tab, setTab] = React.useState('general')
-  const [done, setDone] = React.useState(false)
+  const [done, setDone] = React.useState<Connection>()
   const set = (patch: Partial<ConnectionInput>) => setDraft((d) => ({ ...d, ...patch }))
   const folders = useQuery(foldersQuery)
   const profiles = useQuery(profilesQuery)
@@ -40,10 +40,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
     success: (c: Connection) => `${c.name} was saved.`,
     invalidate: [['connections']],
     silentErrors: true,
-    onSuccess: (c) => {
-      setDone(true)
-      onSaved(c)
-    },
+    onSuccess: setDone,
     onError: (e) => {
       // Lead to the tab with the first problem, or nobody finds it.
       const names = e instanceof ApiError ? Object.keys(e.fieldErrors()) : []
@@ -54,6 +51,11 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {}
   const optionErrors = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k.replace(/^options\./, ''), v]))
   const dirty = !done && JSON.stringify(draft) !== first
+  const saved = React.useEffectEvent(onSaved)
+  // Leaving the page has to wait until nothing guards it any more.
+  React.useEffect(() => {
+    if (done) saved(done)
+  }, [done])
   const bad = new Set(Object.keys(errors).map(tabOf))
   const own = (credentials.data ?? []).filter((c) => c.shared || !shared)
   const chosen = own.find((c) => c.id === draft.credential_id)

@@ -106,3 +106,30 @@ test('a page that was reloaded comes back to the same desktop', async ({ page })
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByText('Connected', { exact: true })).toHaveCount(0)
 })
+
+test('sound is heard', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit plays nothing in a test without a sound device')
+  // Listen to what goes to the speakers.
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+      if (to === this.context.destination) connect.call(this, ((window as unknown as { heard: AnalyserNode }).heard = new AnalyserNode(this.context)))
+      return connect.call(this, to)
+    } as typeof AudioNode.prototype.connect
+  })
+  await desktop(page)
+  await page.mouse.click(200, 150)
+  await arrives('XDG_RUNTIME_DIR=$HOME/.run pw-cli ls Node', /xrdp-sink/)
+  inside(`perl -e '$d = pack("s<*", map { (12000 * sin($_ * 0.0627)) x 2 } 0 .. 44100 * 6); print "RIFF" . pack("V", 36 + length $d) . "WAVEfmt " . pack("VvvVVvv", 16, 1, 2, 44100, 176400, 4, 16) . "data" . pack("V", length $d) . $d' > tone.wav; XDG_RUNTIME_DIR=$HOME/.run setsid pw-cat -p --target xrdp-sink tone.wav > play.log 2>&1 &`)
+  const loud = () =>
+    page.evaluate(() => {
+      const node = (window as unknown as { heard?: AnalyserNode }).heard
+      if (!node) return 0
+      const samples = new Float32Array(node.fftSize)
+      node.getFloatTimeDomainData(samples)
+      return Math.max(...samples)
+    })
+  await expect.poll(loud, { timeout: 8000, intervals: [200] }).toBeGreaterThan(0.2)
+  await tool(page, 'Mute').click()
+  await expect.poll(loud).toBeLessThan(0.01)
+})

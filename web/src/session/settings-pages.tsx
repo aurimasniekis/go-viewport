@@ -10,7 +10,7 @@ import { groupsOf, optionGroups, personal, pixelLimits, type Options } from '@/l
 import { inheritedQuery, myOptionsQuery } from '@/library/queries'
 import { DevicePart } from './panel'
 
-const Switches = ({ children }: { children: React.ReactNode }) => <div className="flex flex-col gap-4">{children}</div>
+const Switches = ({ children }: { children: React.ReactNode }) => <div className="flex flex-col gap-4 pt-3">{children}</div>
 
 /** Which machines may be reached at all. */
 export function NetworkPage() {
@@ -104,7 +104,9 @@ export function PolicyPage() {
             <SettingsSelectField name="clipboard" label="Clipboard text" options={choices('clipboard')} />
             <SettingsSelectField name="files" label="Files" options={choices('files')} />
           </SettingsFields>
-          <SettingsSwitchField name="audio" label="Sound in the browser" />
+          <Switches>
+            <SettingsSwitchField name="audio" label="Sound in the browser" />
+          </Switches>
         </SettingsSection>
         <SettingsSection title="Safety">
           <Switches>
