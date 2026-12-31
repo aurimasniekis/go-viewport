@@ -1,0 +1,47 @@
+[package]
+name = "viewport-worker"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0"
+description = "One RDP session of ViewPort, driven over standard input and output."
+publish = false
+
+[dependencies]
+anyhow = "1"
+ironrdp-propertyset = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-client = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", default-features = false, features = ["rustls", "clipboard", "openh264", "parallel-graphics"] }
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-input = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+libc = "0.2"
+jpeg-encoder = "0.6"
+png = "0.18"
+rayon = "1"
+ironrdp-cfg = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+smallvec = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "io-std", "io-util", "macros", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+zeroize = { version = "1", features = ["serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false

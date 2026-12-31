@@ -1,0 +1,732 @@
+//! The desktop as the browser should see it, and what of it still has to be sent.
+//!
+//! The RDP side writes into one framebuffer as fast as the server sends. The
+//! encoder looks at it only when the browser has room for another frame, so a
+//! slow browser gets fewer frames and never old ones.
+
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use rayon::prelude::*;
+use serde::Deserialize;
+
+use crate::proto::{FRAME, Lane, Out};
+
+const TILE: usize = 64;
+/// Rectangles stay below this many tiles, so that several cores share the work.
+const MAX_RUN: usize = 8;
+const MAX_ROWS: usize = 4;
+/// How long a part stays unchanged before its blurred version is replaced.
+const REFINE_AFTER: Duration = Duration::from_millis(350);
+const REFINE_TILES: usize = 48;
+/// A browser that stops answering is not sent more than this.
+const MAX_INFLIGHT: usize = 12;
+
+/// How a rectangle is packed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Codec {
+    /// Three bytes: one colour for the whole rectangle.
+    Fill = 0,
+    Png = 1,
+    Jpeg = 2,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+pub struct Quality {
+    /// 1 to 100. 100 sends every pixel exactly.
+    pub jpeg: u8,
+    /// Colour detail of JPEG at full resolution.
+    pub full_chroma: bool,
+    /// Sends blurred parts again exactly once they stop changing.
+    pub refine: bool,
+    /// Frames each second, 0 for no limit.
+    pub fps: u32,
+    /// Lowers quality and frame rate while the line cannot follow.
+    pub adaptive: bool,
+}
+
+impl Default for Quality {
+    fn default() -> Self {
+        Self { jpeg: 80, full_chroma: false, refine: true, fps: 30, adaptive: true }
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    width: usize,
+    height: usize,
+    pixels: Vec<u32>,
+    dirty: Vec<bool>,
+    any_dirty: bool,
+    /// Every tile goes out again, whatever was sent before.
+    refresh: bool,
+    visible: bool,
+    quality: Quality,
+    inflight: Vec<(u32, Instant, usize)>,
+    pace: Pace,
+    closed: bool,
+}
+
+/// What the acknowledgements say about the line.
+#[derive(Default, Clone, Copy)]
+struct Pace {
+    /// The fastest recent answer, in milliseconds.
+    base: f32,
+    delay: f32,
+    bytes_per_second: f32,
+    /// 0 is the quality that was asked for, 4 the most saving.
+    saving: u8,
+    changed: Option<Instant>,
+}
+
+impl Pace {
+    fn answered(&mut self, delay: f32, bytes: usize, adaptive: bool, now: Instant) {
+        // The base forgets slowly, so that a new route is noticed.
+        self.base = if self.base == 0.0 { delay } else { delay.min(self.base * 1.002 + 0.02) };
+        self.delay = if self.delay == 0.0 { delay } else { self.delay * 0.8 + delay * 0.2 };
+        if bytes > 8 * 1024 {
+            let rate = bytes as f32 / (delay.max(1.0) / 1000.0);
+            self.bytes_per_second =
+                if self.bytes_per_second == 0.0 { rate } else { self.bytes_per_second * 0.8 + rate * 0.2 };
+        }
+        if !adaptive {
+            self.saving = 0;
+            return;
+        }
+        let waiting = self.delay - self.base;
+        let since = self.changed.map_or(Duration::MAX, |at| now - at);
+        // Down fast, up slow and with a gap between: this is what stops it from swinging.
+        if waiting > 160.0 && since > Duration::from_millis(800) && self.saving < 4 {
+            self.saving += 1;
+            self.changed = Some(now);
+        } else if waiting < 50.0 && since > Duration::from_secs(5) && self.saving > 0 {
+            self.saving -= 1;
+            self.changed = Some(now);
+        }
+    }
+
+    fn window(&self, fps: u32) -> usize {
+        let fps = if fps == 0 { 60.0 } else { fps as f32 };
+        let on_the_way = (self.base * fps / 1000.0).ceil() as usize;
+        (on_the_way + 1).clamp(2, MAX_INFLIGHT)
+    }
+}
+
+pub struct Screen {
+    shared: Mutex<Shared>,
+    wake: Condvar,
+    counters: Mutex<Counters>,
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Counters {
+    pub frames: u64,
+    pub bytes: u64,
+    pub encode_us: u64,
+    pub delay_ms: f32,
+    pub base_ms: f32,
+    pub bytes_per_second: f32,
+    pub saving: u8,
+    pub inflight: usize,
+}
+
+impl Screen {
+    pub fn new(quality: Quality) -> Arc<Self> {
+        Arc::new(Self {
+            shared: Mutex::new(Shared { quality, visible: true, ..Shared::default() }),
+            wake: Condvar::new(),
+            counters: Mutex::default(),
+        })
+    }
+
+    /// Takes a changed region. `buffer` holds exactly its pixels, row by row.
+    pub fn update(&self, extent: (usize, usize), left: usize, top: usize, size: (usize, usize), buffer: &[u32]) {
+        let mut s = self.shared.lock().unwrap();
+        if (s.width, s.height) != extent {
+            (s.width, s.height) = extent;
+            s.pixels = vec![0; extent.0 * extent.1];
+            s.dirty = vec![true; extent.0.div_ceil(TILE) * extent.1.div_ceil(TILE)];
+            s.refresh = true;
+        }
+        let (w, h) = size;
+        if w == 0 || h == 0 || left + w > s.width || top + h > s.height || buffer.len() < w * h {
+            return;
+        }
+        let stride = s.width;
+        for (row, line) in buffer.chunks_exact(w).take(h).enumerate() {
+            let at = (top + row) * stride + left;
+            s.pixels[at..at + w].copy_from_slice(line);
+        }
+        let columns = stride.div_ceil(TILE);
+        for y in top / TILE..=(top + h - 1) / TILE {
+            for x in left / TILE..=(left + w - 1) / TILE {
+                s.dirty[y * columns + x] = true;
+            }
+        }
+        s.any_dirty = true;
+        drop(s);
+        self.wake.notify_all();
+    }
+
+    pub fn acknowledge(&self, id: u32) {
+        let now = Instant::now();
+        let mut s = self.shared.lock().unwrap();
+        // An answer covers the frames before it.
+        if let Some(i) = s.inflight.iter().position(|f| f.0 == id) {
+            let (_, sent, bytes) = s.inflight[i];
+            s.inflight.drain(..=i);
+            let adaptive = s.quality.adaptive;
+            s.pace.answered((now - sent).as_secs_f32() * 1000.0, bytes, adaptive, now);
+        }
+        drop(s);
+        self.wake.notify_all();
+    }
+
+    pub fn set_quality(&self, quality: Quality) {
+        let mut s = self.shared.lock().unwrap();
+        s.quality = quality;
+        s.pace.saving = 0;
+        s.pace.changed = None;
+        drop(s);
+        self.wake.notify_all();
+    }
+
+    /// A browser came or went. One that came gets the whole desktop.
+    pub fn set_visible(&self, visible: bool) {
+        let mut s = self.shared.lock().unwrap();
+        s.visible = visible;
+        s.inflight.clear();
+        s.pace = Pace::default();
+        if visible {
+            s.dirty.fill(true);
+            s.any_dirty = !s.dirty.is_empty();
+            s.refresh = true;
+        }
+        drop(s);
+        self.wake.notify_all();
+    }
+
+    pub fn close(&self) {
+        self.shared.lock().unwrap().closed = true;
+        self.wake.notify_all();
+    }
+
+    pub fn counters(&self) -> Counters {
+        let s = self.shared.lock().unwrap();
+        let mut c = *self.counters.lock().unwrap();
+        c.delay_ms = s.pace.delay;
+        c.base_ms = s.pace.base;
+        c.bytes_per_second = s.pace.bytes_per_second;
+        c.saving = s.pace.saving;
+        c.inflight = s.inflight.len();
+        c
+    }
+
+    /// Encodes until the session closes. Runs on a thread of its own.
+    pub fn encode(&self, out: &Out) {
+        let mut encoder = Encoder::default();
+        let mut next_frame = Instant::now();
+        let mut id = 0u32;
+        loop {
+            let mut s = self.shared.lock().unwrap();
+            let quality = loop {
+                if s.closed {
+                    return;
+                }
+                let now = Instant::now();
+                let quality = effective(&s.quality, s.pace.saving);
+                let room = s.visible && s.width > 0 && s.inflight.len() < s.pace.window(quality.fps);
+                let refine_at = if quality.refine && !s.any_dirty { encoder.refine_at() } else { None };
+                let due = if s.any_dirty { Some(next_frame) } else { refine_at };
+                match due {
+                    Some(at) if room && at <= now => break quality,
+                    Some(at) if room => s = self.wake.wait_timeout(s, at - now).unwrap().0,
+                    _ => s = self.wake.wait(s).unwrap(),
+                }
+            };
+            let started = Instant::now();
+            next_frame = match quality.fps {
+                0 => started,
+                fps => started.max(next_frame + Duration::from_secs(1) / fps),
+            };
+            let refresh = std::mem::take(&mut s.refresh);
+            let refining = !s.any_dirty;
+            encoder.take(&mut s, refresh);
+            drop(s);
+
+            let rectangles = if refining { encoder.refine() } else { encoder.changed(&quality) };
+            if rectangles.is_empty() {
+                continue;
+            }
+            id = id.wrapping_add(1);
+            let body = pack(id, encoder.width, encoder.height, refresh, &rectangles);
+            let bytes = body.len();
+            {
+                let mut c = self.counters.lock().unwrap();
+                c.frames += 1;
+                c.bytes += bytes as u64;
+                c.encode_us += started.elapsed().as_micros() as u64;
+            }
+            let mut s = self.shared.lock().unwrap();
+            if !s.visible {
+                continue;
+            }
+            s.inflight.push((id, Instant::now(), bytes));
+            drop(s);
+            out.send(Lane::Graphics, FRAME, body);
+        }
+    }
+}
+
+fn effective(asked: &Quality, saving: u8) -> Quality {
+    let mut q = asked.clone();
+    if saving > 0 {
+        let saving = u32::from(saving);
+        q.jpeg = u32::from(q.jpeg).min(90).saturating_sub(saving * 13).max(30) as u8;
+        q.full_chroma = false;
+        let fps = if q.fps == 0 { 60 } else { q.fps };
+        q.fps = (fps * (10 - saving * 2) / 10).max(5);
+    }
+    q
+}
+
+struct Rectangle {
+    x: u16,
+    y: u16,
+    w: u16,
+    h: u16,
+    codec: Codec,
+    data: Vec<u8>,
+}
+
+/// Frame: id u32, width u16, height u16, flags u8, spare u8, count u16, then for
+/// each rectangle x, y, w, h as u16, codec u8, length u32, data.
+fn pack(id: u32, width: usize, height: usize, refresh: bool, rectangles: &[Rectangle]) -> Vec<u8> {
+    let size: usize = rectangles.iter().map(|r| 13 + r.data.len()).sum();
+    let mut body = Vec::with_capacity(12 + size);
+    body.extend_from_slice(&id.to_le_bytes());
+    body.extend_from_slice(&(width as u16).to_le_bytes());
+    body.extend_from_slice(&(height as u16).to_le_bytes());
+    body.extend_from_slice(&[u8::from(refresh), 0]);
+    body.extend_from_slice(&(rectangles.len() as u16).to_le_bytes());
+    for r in rectangles {
+        for v in [r.x, r.y, r.w, r.h] {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body.push(r.codec as u8);
+        body.extend_from_slice(&(r.data.len() as u32).to_le_bytes());
+        body.extend_from_slice(&r.data);
+    }
+    body
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Clean,
+    Exact,
+    Photo,
+}
+
+/// The encoder's own copy of the desktop: what the browser has.
+#[derive(Default)]
+struct Encoder {
+    width: usize,
+    height: usize,
+    sent: Vec<u32>,
+    class: Vec<Class>,
+    /// When a tile was last sent blurred.
+    blurred: Vec<Option<Instant>>,
+}
+
+impl Encoder {
+    fn columns(&self) -> usize {
+        self.width.div_ceil(TILE)
+    }
+
+    /// Copies the changed tiles and drops those that hold what was sent before.
+    fn take(&mut self, s: &mut Shared, refresh: bool) {
+        if (self.width, self.height) != (s.width, s.height) {
+            (self.width, self.height) = (s.width, s.height);
+            self.sent = vec![0; s.pixels.len()];
+            self.blurred = vec![None; s.dirty.len()];
+        }
+        self.class.clear();
+        self.class.resize(s.dirty.len(), Class::Clean);
+        if !s.any_dirty {
+            return;
+        }
+        s.any_dirty = false;
+        let columns = self.columns();
+        for (i, dirty) in s.dirty.iter_mut().enumerate() {
+            if !std::mem::take(dirty) {
+                continue;
+            }
+            let (x, y) = (i % columns * TILE, i / columns * TILE);
+            let w = TILE.min(self.width - x);
+            let mut changed = refresh;
+            for row in y..(y + TILE).min(self.height) {
+                let at = row * self.width + x;
+                let (new, old) = (&s.pixels[at..at + w], &mut self.sent[at..at + w]);
+                if new != old {
+                    old.copy_from_slice(new);
+                    changed = true;
+                }
+            }
+            if changed {
+                self.class[i] = Class::Exact;
+            }
+        }
+    }
+
+    fn changed(&mut self, quality: &Quality) -> Vec<Rectangle> {
+        let now = Instant::now();
+        if quality.jpeg < 100 {
+            let (columns, sent, width, height) = (self.columns(), &self.sent, self.width, self.height);
+            self.class.par_iter_mut().enumerate().filter(|(_, c)| **c != Class::Clean).for_each(|(i, class)| {
+                if photo_like(sent, width, height, i % columns * TILE, i / columns * TILE) {
+                    *class = Class::Photo;
+                }
+            });
+        }
+        for (class, blurred) in self.class.iter().zip(&mut self.blurred) {
+            match class {
+                Class::Clean => {}
+                Class::Exact => *blurred = None,
+                Class::Photo => *blurred = Some(now),
+            }
+        }
+        self.encode(quality)
+    }
+
+    fn refine_at(&self) -> Option<Instant> {
+        self.blurred.iter().flatten().min().map(|at| *at + REFINE_AFTER)
+    }
+
+    fn refine(&mut self) -> Vec<Rectangle> {
+        let now = Instant::now();
+        let mut left = REFINE_TILES;
+        for (class, blurred) in self.class.iter_mut().zip(&mut self.blurred) {
+            if left > 0 && blurred.is_some_and(|at| at + REFINE_AFTER <= now) {
+                *class = Class::Exact;
+                *blurred = None;
+                left -= 1;
+            }
+        }
+        self.encode(&Quality { jpeg: 100, ..Quality::default() })
+    }
+
+    fn encode(&self, quality: &Quality) -> Vec<Rectangle> {
+        merge(&self.class, self.columns())
+            .into_par_iter()
+            .map(|(x, y, w, h, class)| {
+                let (x, y) = (x * TILE, y * TILE);
+                let (w, h) = ((w * TILE).min(self.width - x), (h * TILE).min(self.height - y));
+                let mut pixels = Vec::with_capacity(w * h);
+                for row in y..y + h {
+                    pixels.extend_from_slice(&self.sent[row * self.width + x..][..w]);
+                }
+                let (codec, data) = match class {
+                    Class::Photo => (Codec::Jpeg, jpeg(&pixels, w, h, quality)),
+                    _ => exact(&pixels, w, h),
+                };
+                Rectangle { x: x as u16, y: y as u16, w: w as u16, h: h as u16, codec, data }
+            })
+            .collect()
+    }
+}
+
+/// Joins neighbouring tiles of one class into rectangles.
+fn merge(class: &[Class], columns: usize) -> Vec<(usize, usize, usize, usize, Class)> {
+    let mut done = vec![false; class.len()];
+    let mut found = Vec::new();
+    for i in 0..class.len() {
+        let kind = class[i];
+        if done[i] || kind == Class::Clean {
+            continue;
+        }
+        let (x, y) = (i % columns, i / columns);
+        let free = |done: &[bool], at: usize| class[at] == kind && !done[at];
+        let mut w = 1;
+        while w < MAX_RUN && x + w < columns && free(&done, i + w) {
+            w += 1;
+        }
+        let mut h = 1;
+        while h < MAX_ROWS && (y + h) * columns < class.len() && (0..w).all(|k| free(&done, i + h * columns + k)) {
+            h += 1;
+        }
+        for row in 0..h {
+            done[i + row * columns..][..w].fill(true);
+        }
+        found.push((x, y, w, h, kind));
+    }
+    found
+}
+
+/// Text and controls repeat the pixel to their left most of the time. Photos,
+/// video and gradients do not, and only those lose nothing the eye sees.
+fn photo_like(pixels: &[u32], width: usize, height: usize, x: usize, y: usize) -> bool {
+    let w = TILE.min(width - x);
+    let (mut same, mut total) = (0usize, 0usize);
+    for row in (y..(y + TILE).min(height)).step_by(2) {
+        let line = &pixels[row * width + x..][..w];
+        same += line.windows(2).filter(|p| p[0] == p[1]).count();
+        total += w - 1;
+    }
+    total > 128 && same * 100 < total * 40
+}
+
+fn exact(pixels: &[u32], w: usize, h: usize) -> (Codec, Vec<u8>) {
+    let rgb = |p: u32| [(p >> 16) as u8, (p >> 8) as u8, p as u8];
+    if pixels.iter().all(|p| *p == pixels[0]) {
+        return (Codec::Fill, rgb(pixels[0]).to_vec());
+    }
+    let mut data = Vec::with_capacity(pixels.len() / 2);
+    let mut encoder = png::Encoder::new(&mut data, w as u32, h as u32);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
+    let body = match palette(pixels) {
+        Some((colours, indexes)) => {
+            encoder.set_color(png::ColorType::Indexed);
+            encoder.set_palette(colours.iter().flat_map(|p| rgb(*p)).collect::<Vec<u8>>());
+            encoder.set_filter(png::Filter::NoFilter);
+            indexes
+        }
+        None => {
+            encoder.set_color(png::ColorType::Rgb);
+            pixels.iter().flat_map(|p| rgb(*p)).collect()
+        }
+    };
+    let mut writer = encoder.write_header().expect("writing to memory");
+    writer.write_image_data(&body).expect("writing to memory");
+    writer.finish().expect("writing to memory");
+    (Codec::Png, data)
+}
+
+/// Up to 256 colours and an index for each pixel. One byte a pixel packs faster
+/// and smaller than three.
+fn palette(pixels: &[u32]) -> Option<(Vec<u32>, Vec<u8>)> {
+    const SLOTS: usize = 1024;
+    let mut table = [(u32::MAX, 0u8); SLOTS];
+    let mut colours = Vec::with_capacity(256);
+    let mut indexes = Vec::with_capacity(pixels.len());
+    let (mut last, mut last_index) = (u32::MAX, 0u8);
+    for &p in pixels {
+        if p != last {
+            let mut slot = (p.wrapping_mul(0x9E37_79B1) >> 22) as usize;
+            loop {
+                if table[slot].0 == p {
+                    break;
+                }
+                if table[slot].0 == u32::MAX {
+                    if colours.len() == 256 {
+                        return None;
+                    }
+                    table[slot] = (p, colours.len() as u8);
+                    colours.push(p);
+                    break;
+                }
+                slot = (slot + 1) % SLOTS;
+            }
+            (last, last_index) = table[slot];
+        }
+        indexes.push(last_index);
+    }
+    Some((colours, indexes))
+}
+
+fn jpeg(pixels: &[u32], w: usize, h: usize, quality: &Quality) -> Vec<u8> {
+    let mut data = Vec::with_capacity(pixels.len() / 4);
+    let mut encoder = jpeg_encoder::Encoder::new(&mut data, quality.jpeg);
+    encoder.set_sampling_factor(if quality.full_chroma {
+        jpeg_encoder::SamplingFactor::R_4_4_4
+    } else {
+        jpeg_encoder::SamplingFactor::R_4_2_0
+    });
+    let bytes: Vec<u8> = pixels.iter().flat_map(|p| p.to_le_bytes()).collect();
+    encoder.encode(&bytes, w as u16, h as u16, jpeg_encoder::ColorType::Bgra).expect("writing to memory");
+    data
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read_u16(b: &[u8], at: usize) -> usize {
+        u16::from_le_bytes([b[at], b[at + 1]]) as usize
+    }
+
+    /// Draws the frames as a browser does.
+    fn draw(canvas: &mut Vec<u32>, frame: &[u8]) -> usize {
+        let (width, height, count) = (read_u16(frame, 4), read_u16(frame, 6), read_u16(frame, 10));
+        canvas.resize(width * height, 0);
+        let mut at = 12;
+        for _ in 0..count {
+            let (x, y, w, h) =
+                (read_u16(frame, at), read_u16(frame, at + 2), read_u16(frame, at + 4), read_u16(frame, at + 6));
+            let codec = frame[at + 8];
+            let len = u32::from_le_bytes(frame[at + 9..at + 13].try_into().unwrap()) as usize;
+            let data = &frame[at + 13..at + 13 + len];
+            at += 13 + len;
+            let rgb: Vec<u8> = match codec {
+                0 => data.repeat(w * h),
+                1 => {
+                    let mut decoder = png::Decoder::new(std::io::Cursor::new(data));
+                    decoder.set_transformations(png::Transformations::EXPAND);
+                    let mut reader = decoder.read_info().unwrap();
+                    let mut buffer = vec![0; reader.output_buffer_size().unwrap()];
+                    reader.next_frame(&mut buffer).unwrap();
+                    buffer
+                }
+                _ => continue,
+            };
+            for (i, p) in rgb.chunks_exact(3).enumerate() {
+                canvas[(y + i / w) * width + x + i % w] =
+                    u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2]);
+            }
+        }
+        assert_eq!(at, frame.len());
+        count
+    }
+
+    fn frame(encoder: &mut Encoder, shared: &mut Shared, refresh: bool, quality: &Quality) -> Vec<u8> {
+        encoder.take(shared, refresh);
+        let rectangles = encoder.changed(quality);
+        pack(1, encoder.width, encoder.height, refresh, &rectangles)
+    }
+
+    fn noise(n: usize) -> Vec<u32> {
+        let mut state = 1u32;
+        (0..n)
+            .map(|_| {
+                state = state.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                state >> 8
+            })
+            .collect()
+    }
+
+    const EXACT: Quality = Quality { jpeg: 100, full_chroma: true, refine: true, fps: 0, adaptive: false };
+
+    #[test]
+    fn exact_frames_rebuild_the_desktop() {
+        let screen = Screen::new(EXACT);
+        let (w, h) = (300, 200);
+        let mut desktop: Vec<u32> = (0..w * h).map(|i| if i % 7 == 0 { 0x112233 } else { 0xffffff }).collect();
+        screen.update((w, h), 0, 0, (w, h), &desktop);
+        let mut encoder = Encoder::default();
+        let mut canvas = Vec::new();
+        let mut shared = screen.shared.lock().unwrap();
+        draw(&mut canvas, &frame(&mut encoder, &mut shared, true, &EXACT));
+        assert!(canvas == desktop);
+        drop(shared);
+
+        let patch = noise(50 * 40);
+        for row in 0..40 {
+            desktop[(row + 100) * w + 200..][..50].copy_from_slice(&patch[row * 50..][..50]);
+        }
+        screen.update((w, h), 200, 100, (50, 40), &patch);
+        let mut shared = screen.shared.lock().unwrap();
+        let sent = draw(&mut canvas, &frame(&mut encoder, &mut shared, false, &EXACT));
+        assert!(canvas == desktop);
+        assert!(sent <= 2, "only the changed part is sent, got {sent}");
+    }
+
+    #[test]
+    fn unchanged_pixels_are_not_sent_again() {
+        let screen = Screen::new(EXACT);
+        let desktop = noise(128 * 128);
+        screen.update((128, 128), 0, 0, (128, 128), &desktop);
+        let mut encoder = Encoder::default();
+        frame(&mut encoder, &mut screen.shared.lock().unwrap(), true, &EXACT);
+        screen.update((128, 128), 0, 0, (128, 128), &desktop);
+        let again = frame(&mut encoder, &mut screen.shared.lock().unwrap(), false, &EXACT);
+        assert_eq!(draw(&mut Vec::new(), &again), 0);
+    }
+
+    #[test]
+    fn blurred_parts_become_exact() {
+        let lossy = Quality::default();
+        let screen = Screen::new(lossy.clone());
+        let desktop = noise(128 * 64);
+        screen.update((128, 64), 0, 0, (128, 64), &desktop);
+        let mut encoder = Encoder::default();
+        frame(&mut encoder, &mut screen.shared.lock().unwrap(), true, &lossy);
+        assert!(encoder.refine_at().is_some());
+        std::thread::sleep(REFINE_AFTER);
+        encoder.take(&mut screen.shared.lock().unwrap(), false);
+        let rectangles = encoder.refine();
+        let mut canvas = Vec::new();
+        draw(&mut canvas, &pack(2, 128, 64, false, &rectangles));
+        assert!(canvas == desktop);
+        assert!(encoder.refine_at().is_none());
+    }
+
+    #[test]
+    fn updates_outside_the_desktop_are_ignored() {
+        let screen = Screen::new(EXACT);
+        screen.update((10, 10), 5, 5, (10, 10), &[0; 100]);
+        assert!(screen.shared.lock().unwrap().pixels.iter().all(|p| *p == 0));
+    }
+
+    #[test]
+    fn saving_follows_the_line_without_swinging() {
+        let mut pace = Pace::default();
+        let mut now = Instant::now();
+        let mut changes = 0;
+        let mut feed = |delay: f32, seconds: u32, pace: &mut Pace| {
+            for _ in 0..seconds * 20 {
+                now += Duration::from_millis(50);
+                let before = pace.saving;
+                pace.answered(delay, 50_000, true, now);
+                changes += u32::from(before != pace.saving);
+            }
+        };
+        feed(20.0, 5, &mut pace);
+        assert_eq!(pace.saving, 0);
+        feed(400.0, 10, &mut pace);
+        assert_eq!(pace.saving, 4);
+        feed(25.0, 60, &mut pace);
+        assert_eq!(pace.saving, 0);
+        assert_eq!(changes, 8);
+    }
+
+    #[test]
+    #[ignore = "a measurement, run with --release --ignored --nocapture"]
+    fn measure() {
+        for (name, (w, h)) in [("1080p", (1920, 1080)), ("1440p", (2560, 1440)), ("4K", (3840, 2160))] {
+            let text: Vec<u32> =
+                (0..w * h).map(|i| if (i / w) % 18 < 11 && noise_at(i / 3) { 0x202020 } else { 0xffffff }).collect();
+            let photo: Vec<u32> = (0..w * h)
+                .map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    let v = |f: f32| ((x as f32 / f).sin() * (y as f32 / f).cos() * 100.0 + 128.0) as u32 & 0xff;
+                    v(90.0) << 16 | v(60.0) << 8 | (v(40.0) ^ (i as u32 & 3))
+                })
+                .collect();
+            for (kind, pixels) in [("text", &text), ("photo", &photo)] {
+                let quality = Quality::default();
+                let screen = Screen::new(quality.clone());
+                screen.update((w, h), 0, 0, (w, h), pixels);
+                let mut encoder = Encoder::default();
+                let started = Instant::now();
+                let mut bytes = 0;
+                for _ in 0..10 {
+                    let mut shared = screen.shared.lock().unwrap();
+                    shared.any_dirty = true;
+                    shared.dirty.fill(true);
+                    bytes = frame(&mut encoder, &mut shared, true, &quality).len();
+                }
+                println!(
+                    "{name} {kind}: {:.1} ms a full frame, {} KiB",
+                    started.elapsed().as_secs_f32() * 100.0,
+                    bytes / 1024
+                );
+            }
+        }
+    }
+
+    fn noise_at(i: usize) -> bool {
+        (i as u32).wrapping_mul(0x9E37_79B1) >> 31 == 1
+    }
+}
