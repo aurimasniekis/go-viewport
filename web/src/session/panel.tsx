@@ -110,6 +110,7 @@ function ClipboardPart({ client, state }: { client: DesktopClient; state: State 
             <Text size="meta" tone="muted">
               Typing works where pasting does not, such as at a sign-in screen. Click the place first. At most {typeLimit.toLocaleString()} characters.
             </Text>
+            <Text size="meta" tone="secondary">{`${speed} characters a second`}</Text>
             <Slider label="Characters per second" value={speed} min={5} max={200} step={5} onValueChange={setSpeed} format={(v: number) => `${v}/s`} />
           </>
         )}
@@ -287,6 +288,7 @@ export function DevicePart({ client }: { client?: DesktopClient }) {
     <div className="flex flex-col gap-6">
       <section aria-label="Sound" className="flex flex-col gap-2">
         <Heading level={3}>Sound</Heading>
+        <Text size="meta" tone="secondary">{`Volume: ${Math.round(p.volume * 100)} %`}</Text>
         <Slider label="Volume" value={Math.round(p.volume * 100)} min={0} max={100} onValueChange={(v: number) => (preferences.set({ volume: v / 100, muted: false }), client?.sound.resume())} format={(v: number) => `${v} %`} />
       </section>
       <section aria-label="Gestures" className="flex flex-col gap-3">

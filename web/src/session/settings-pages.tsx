@@ -10,6 +10,8 @@ import { groupsOf, optionGroups, personal, pixelLimits, type Options } from '@/l
 import { inheritedQuery, myOptionsQuery } from '@/library/queries'
 import { DevicePart } from './panel'
 
+const Switches = ({ children }: { children: React.ReactNode }) => <div className="flex flex-col gap-4">{children}</div>
+
 /** Which machines may be reached at all. */
 export function NetworkPage() {
   const settings = useSettings<Schemas['DestinationValues']>('destinations')
@@ -26,8 +28,10 @@ export function NetworkPage() {
               {({ value, set, props, locked }) => <Ports value={value ?? []} set={set} props={props} locked={locked} />}
             </SettingsField>
           </SettingsFields>
+          <Switches>
           <SettingsSwitchField name="allow_loopback" label="Allow the server itself" hint="Addresses such as 127.0.0.1. In a container that is the container." />
           <SettingsSwitchField name="quick_connect" label="Quick connect" hint="People with the permission may connect to an address that is not in the library." />
+          </Switches>
         </SettingsSection>
       </SectionForm>
     </SettingsPage>
@@ -103,8 +107,10 @@ export function PolicyPage() {
           <SettingsSwitchField name="audio" label="Sound in the browser" />
         </SettingsSection>
         <SettingsSection title="Safety">
+          <Switches>
           <SettingsSwitchField name="require_nla" label="Require network level authentication everywhere" hint="Machines without it, such as many xrdp servers, can then not be used." />
           <SettingsSwitchField name="pinned_only" label="Accept only trusted certificates everywhere" />
+          </Switches>
         </SettingsSection>
         <SettingsSection title="Load">
           <SettingsFields>

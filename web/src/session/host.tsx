@@ -27,7 +27,7 @@ export function SessionHost() {
     return s ? s.name || s.host : 'Session'
   }
   return (
-    <div className={cn('fixed inset-0 z-40 flex flex-col bg-neutral-950', !active && 'invisible')} aria-hidden={!active} inert={!active}>
+    <div className={cn('fixed inset-0 z-40 flex flex-col bg-[#0a0a0a]', !active && 'invisible')} aria-hidden={!active} inert={!active}>
       {tabs && (
         <nav aria-label="Sessions of this window" className="no-scrollbar hidden shrink-0 gap-1 overflow-x-auto border-b border-subtle bg-app px-2 pt-1 md:flex">
           {opened.map((id) => (

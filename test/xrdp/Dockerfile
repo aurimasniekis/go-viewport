@@ -1,11 +1,12 @@
-# An RDP server for tests: a small desktop behind xrdp, with TLS and the user
-# "tester". Never publish its port beyond the machine that runs the tests.
+# An RDP server for tests: a small desktop behind xrdp, with TLS and the users
+# "tester" to "tester4". Never publish its port beyond the machine that runs the tests.
 FROM debian:trixie-slim
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       xrdp xorgxrdp xserver-xorg-core openbox pcmanfm xterm xclip xdotool x11-utils x11-apps x11-xserver-utils imagemagick dbus-x11 procps fuse3 mousepad fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
-RUN useradd -m -s /bin/bash tester && echo 'tester:Test-1234' | chpasswd
+# One for each browser: a person has one desktop.
+RUN for u in tester tester1 tester2 tester3 tester4; do useradd -m -s /bin/bash $u && echo "$u:Test-1234" | chpasswd; done
 COPY session.sh /etc/xrdp/startwm.sh
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /etc/xrdp/startwm.sh /entrypoint.sh \

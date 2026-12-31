@@ -90,7 +90,7 @@ function Library() {
         actions={
           <>
             {mayQuick && (
-              <Button onClick={() => setDialog({ kind: 'quick' })}>
+              <Button className="max-sm:hidden" onClick={() => setDialog({ kind: 'quick' })}>
                 <Zap aria-hidden="true" /> Quick connect
               </Button>
             )}
@@ -100,6 +100,11 @@ function Library() {
                 <IconButton label="More" icon={<Ellipsis />} />
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end">
+                {mayQuick && (
+                  <DropdownMenu.Item className="sm:hidden" onSelect={() => setDialog({ kind: 'quick' })}>
+                    <Zap /> Quick connect
+                  </DropdownMenu.Item>
+                )}
                 {mayFolder && (
                   <DropdownMenu.Item onSelect={() => setDialog({ kind: 'folder' })}>
                     <FolderPlus /> New folder

@@ -5,7 +5,7 @@ import { createFileRoute } from '@tanstack/react-router'
 export const Route = createFileRoute('/session/$id')({
   component: () => (
     <AuthGuard permission="connections:connect">
-      <div className="min-h-dvh bg-neutral-950" />
+      <div className="min-h-dvh bg-[#0a0a0a]" />
     </AuthGuard>
   ),
 })

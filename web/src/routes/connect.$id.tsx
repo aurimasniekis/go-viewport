@@ -55,7 +55,7 @@ function Connect() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <div className="flex flex-col gap-5">
+        <Card.Content className="flex flex-col gap-5">
           <div>
             <Heading level={1} size="title">
               {c.name}
@@ -95,7 +95,7 @@ function Connect() {
           <Button asChild variant="ghost" block>
             <NavLink to="/">Back to the library</NavLink>
           </Button>
-        </div>
+        </Card.Content>
       </Card>
     </main>
   )

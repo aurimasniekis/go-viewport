@@ -53,6 +53,8 @@ export interface Measured {
   remote: Statistics
   rtt: number | undefined
   drawn: number
+  /** Bytes from the server, of every kind. */
+  received: number
   drawMs: number
 }
 
@@ -87,7 +89,7 @@ export class DesktopClient {
   readonly keyboard: Keyboard
   readonly sound = new Sound()
   readonly touch: Touch
-  readonly measured: Measured = { remote: {}, rtt: undefined, drawn: 0, drawMs: 0 }
+  readonly measured: Measured = { remote: {}, rtt: undefined, drawn: 0, received: 0, drawMs: 0 }
   private state: State = { link: 'connecting', attempt: 0, transfers: [], remoteTextWaits: false, locks: 0, sticky: new Map(), soundBlocked: false, focused: false, keyboard: false, picture: false }
   private readonly listeners = new Set<() => void>()
   private readonly life = new AbortController()
@@ -198,6 +200,7 @@ export class DesktopClient {
       this.keyboard.reset()
       this.input.take()
       this.sizeNow()
+      this.send(ping(performance.now()))
       this.visibility()
     }
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.receive(new DataView(e.data))
@@ -236,6 +239,7 @@ export class DesktopClient {
   }
 
   private receive(m: DataView<ArrayBuffer>) {
+    this.measured.received += m.byteLength
     switch (m.getUint8(0)) {
       case In.frame: {
         const f = parseFrame(m)

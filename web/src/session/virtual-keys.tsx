@@ -4,7 +4,7 @@ import type { DesktopClient, State } from '@/desktop/client'
 import type { Modifier } from '@/desktop/keys'
 
 const modifiers: [Modifier, string, string][] = [
-  ['ControlLeft', 'Ctrl', 'Control'],
+  ['ControlLeft', 'Ctrl', 'Ctrl'],
   ['AltLeft', 'Alt', 'Alt'],
   ['ShiftLeft', 'Shift', 'Shift'],
   ['MetaLeft', 'Win', 'Windows'],

@@ -16,7 +16,7 @@ test('the sign-in page', async ({ page }, info) => {
 for (const half of [0, 1])
   test(`every page works, part ${half + 1}`, async ({ page }, info) => {
     await signIn(page)
-    for (const path of ['/', '/settings', ...settings.map((s) => `/settings/${s}`)].filter((_, i) => i % 2 === half)) {
+    for (const path of ['/', '/sessions', '/history', '/connections/new', '/settings', ...settings.map((s) => `/settings/${s}`)].filter((_, i) => i % 2 === half)) {
       await page.goto(path)
       await expect(page.getByRole('heading').first()).toBeVisible()
       await expect(page.getByText(/could not be|Something went wrong/)).toHaveCount(0)

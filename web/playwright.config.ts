@@ -8,7 +8,16 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'line',
   use: { contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 5_000, navigationTimeout: 10_000, trace: 'retain-on-failure', timezoneId: 'UTC', locale: 'en-GB' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch/ },
     { name: 'phone', use: { ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /pages/ },
+    // A real desktop in the other browsers, only when there is a machine for it.
+    ...(process.env.VIEWPORT_TEST_CONTAINER
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 860 } }, testMatch: /desktop/ },
+          { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 860 } }, testMatch: /desktop/ },
+          { name: 'iphone', use: { ...devices['iPhone 14'] }, testMatch: /touch/ },
+          { name: 'android', use: { ...devices['Pixel 7'] }, testMatch: /touch/ },
+        ]
+      : []),
   ],
 })

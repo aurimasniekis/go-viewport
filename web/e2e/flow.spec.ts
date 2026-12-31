@@ -121,7 +121,7 @@ base('the first administrator is made with the token from the log, and settings 
     await goodPage(page)
     await picture(page, 'setup')
     await page.getByRole('button', { name: /Create/ }).click()
-    await expect(page.getByRole('heading', { name: /Home|Sign in/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Library|Sign in/ })).toBeVisible()
     if (page.url().includes('sign-in')) {
       await page.getByLabel('Username').fill('owner')
       await page.getByLabel('Password', { exact: true }).fill('the-owner-password')

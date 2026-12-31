@@ -5,11 +5,13 @@ import type { DesktopClient, State } from '@/desktop/client'
 /** Numbers of the session. The labels say which are measured and which are put together from others. */
 export function StatisticsOverlay({ client, state }: { client: DesktopClient; state: State }) {
   const [, tick] = React.useReducer((n: number) => n + 1, 0)
-  const last = React.useRef({ drawn: client.measured.drawn, at: performance.now(), fps: 0 })
+  const last = React.useRef({ drawn: client.measured.drawn, received: client.measured.received, at: performance.now(), fps: 0, rate: 0 })
   React.useEffect(() => {
     const t = setInterval(() => {
       const now = performance.now()
-      last.current = { drawn: client.measured.drawn, at: now, fps: ((client.measured.drawn - last.current.drawn) * 1000) / (now - last.current.at) }
+      const { drawn, received } = client.measured
+      const seconds = (now - last.current.at) / 1000
+      last.current = { drawn, received, at: now, fps: (drawn - last.current.drawn) / seconds, rate: (received - last.current.received) / seconds }
       tick()
     }, 1000)
     return () => clearInterval(t)
@@ -22,7 +24,8 @@ export function StatisticsOverlay({ client, state }: { client: DesktopClient; st
     ['Desktop', client.screen.width ? `${client.screen.width} × ${client.screen.height}` : '–'],
     ['Scale', `${Math.round(client.screen.placement.scale * (window.devicePixelRatio || 1) * 100)} %`],
     ['Frames shown', `${last.current.fps.toFixed(0)}/s`],
-    ['Bandwidth', r.bytes_per_second === undefined ? '–' : `${formatBytes(r.bytes_per_second)}/s`],
+    ['Received', `${formatBytes(last.current.rate)}/s`],
+    ['Bandwidth (estimated)', r.bytes_per_second === undefined ? '–' : `${formatBytes(r.bytes_per_second)}/s`],
     ['Browser to ViewPort', ms(rtt)],
     ['ViewPort to machine', ms(r.rdp_rtt_ms)],
     ['Encoding', ms(r.encode_ms)],
@@ -32,10 +35,10 @@ export function StatisticsOverlay({ client, state }: { client: DesktopClient; st
     ['Reconnects', String(s?.reconnects ?? 0)],
   ]
   return (
-    <dl aria-label="Statistics" className="pointer-events-none absolute bottom-3 left-3 z-20 grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 rounded-md bg-black/75 px-3 py-2 font-mono text-[11px] leading-4 text-white">
+    <dl aria-label="Statistics" className="pointer-events-none absolute bottom-3 left-3 z-20 grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 rounded-md bg-[#000]/75 px-3 py-2 font-mono text-[11px] leading-4 text-[#fff]">
       {rows.map(([k, v]) => (
         <React.Fragment key={k}>
-          <dt className="text-white/70">{k}</dt>
+          <dt className="text-[#fff]/70">{k}</dt>
           <dd className="tabular text-right">{v}</dd>
         </React.Fragment>
       ))}

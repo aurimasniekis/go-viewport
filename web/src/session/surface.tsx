@@ -123,7 +123,7 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
       aria-label={name}
       aria-hidden={!active}
       inert={!active}
-      className={cn('absolute inset-0 overflow-hidden overscroll-none bg-neutral-950', !active && 'invisible')}
+      className={cn('absolute inset-0 overflow-hidden overscroll-none bg-[#0a0a0a]', !active && 'invisible')}
       onDragEnter={(e) => e.dataTransfer.types.includes('Files') && setDragging(true)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -133,7 +133,7 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
       }}
     >
       <div ref={box} data-session={id} style={{ bottom: open ? inset + 53 : 0 }} className="absolute inset-0 touch-none overflow-hidden select-none [-webkit-touch-callout:none]">
-        <canvas ref={canvas} aria-label={`Desktop of ${name}`} role="img" className="absolute top-0 left-0 origin-top-left" />
+        <canvas ref={canvas} width={0} height={0} aria-label={`Desktop of ${name}`} role="img" className="absolute top-0 left-0 origin-top-left" />
         <canvas ref={cursor} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-10" />
         {/* It has the focus while somebody works on the desktop; screen keyboards write into it. */}
         <textarea ref={field} aria-label={`Keyboard of ${name}. Control, Alt and Escape together lead back to the toolbar.`} autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false} className="pointer-events-none absolute top-0 left-0 h-px w-px resize-none opacity-0" />
@@ -161,7 +161,7 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
             </button>
           )}
           {dragging && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 text-white" onDragLeave={() => setDragging(false)}>
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#000]/60 text-[#fff]" onDragLeave={() => setDragging(false)}>
               {maySend ? 'Drop the files to send them to the machine' : 'Files may not be sent to this machine'}
             </div>
           )}

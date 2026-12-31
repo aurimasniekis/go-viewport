@@ -51,8 +51,8 @@ export function ConnectionOverlay({ client, state, onClose }: { client: DesktopC
   if (!state.picture)
     return (
       <Cover>
-        <div role="status" className="flex flex-col items-center gap-3 text-white">
-          <Spinner size={28} className="text-white" label="" />
+        <div role="status" className="flex flex-col items-center gap-3 text-[#fff]">
+          <Spinner size={28} className="text-[#fff]" label="" />
           <span>{progressText(state)}</span>
           <Button size="sm" onClick={() => (s ? void api.delete('/sessions/{id}', { path: { id: s.id } }).then(onClose) : onClose())}>
             Cancel
@@ -63,18 +63,18 @@ export function ConnectionOverlay({ client, state, onClose }: { client: DesktopC
   return null
 }
 
-const Cover = ({ children, clear }: { children: React.ReactNode; clear?: boolean }) => <div className={`absolute inset-0 z-20 flex items-center justify-center overflow-y-auto p-4 ${clear ? 'bg-black/50' : 'bg-neutral-950'}`}>{children}</div>
+const Cover = ({ children, clear }: { children: React.ReactNode; clear?: boolean }) => <div className={`absolute inset-0 z-20 flex items-center justify-center overflow-y-auto p-4 ${clear ? 'bg-[#000]/50' : 'bg-[#0a0a0a]'}`}>{children}</div>
 
 function Panel({ icon: Icon, title, text, children }: { icon: React.ElementType; title: string; text: string; children: React.ReactNode }) {
   return (
     <Cover clear>
       <Card className="w-full max-w-md" role="alertdialog" aria-label={title}>
-        <div className="flex flex-col items-center gap-3 text-center">
+        <Card.Content className="flex flex-col items-center gap-3 text-center">
           <Icon className="size-8 text-muted" aria-hidden="true" />
           <Text className="font-semibold">{title}</Text>
           <Text tone="secondary">{text}</Text>
           <div className="flex flex-wrap justify-center gap-2">{children}</div>
-        </div>
+        </Card.Content>
       </Card>
     </Cover>
   )
@@ -82,7 +82,7 @@ function Panel({ icon: Icon, title, text, children }: { icon: React.ElementType;
 
 function Banner({ text, action, dim }: { text: string; action?: { label: string; run: () => void }; dim?: boolean }) {
   return (
-    <div className={`absolute inset-0 z-20 flex items-start justify-center p-4 ${dim ? 'bg-black/40' : ''}`}>
+    <div className={`absolute inset-0 z-20 flex items-start justify-center p-4 ${dim ? 'bg-[#000]/40' : ''}`}>
       <div role="status" className="mt-16 flex items-center gap-3 rounded-lg border border-subtle bg-dialog px-4 py-3 shadow-float">
         <Spinner size={16} label="" />
         <Text>{text}</Text>
@@ -115,7 +115,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
   return (
     <Cover>
       <Card className="w-full max-w-lg" role="alertdialog" aria-label={title}>
-        <div className="flex flex-col gap-4">
+        <Card.Content className="flex flex-col gap-4">
           <div className="flex items-start gap-3">
             {cert ? <ShieldAlert className="size-6 shrink-0 text-warning-fg" aria-hidden="true" /> : <CircleAlert className="size-6 shrink-0 text-danger-fg" aria-hidden="true" />}
             <div className="min-w-0">
@@ -164,7 +164,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
           <Button variant="ghost" onClick={() => void api.delete('/sessions/{id}', { path: { id: s.id } }).catch(() => undefined).then(onClose)}>
             Back to the library
           </Button>
-        </div>
+        </Card.Content>
       </Card>
     </Cover>
   )
