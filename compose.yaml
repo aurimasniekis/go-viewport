@@ -1,0 +1,27 @@
+# docker compose up --build
+# Then open http://localhost:8090. Without VIEWPORT_BOOTSTRAP_PASSWORD the setup
+# page asks for the one-time token from "docker compose logs viewport".
+services:
+  viewport:
+    build: .
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      # The address browsers use. Behind a TLS proxy: its https:// origin, and
+      # its address in VIEWPORT_HTTP_TRUSTED_PROXIES.
+      VIEWPORT_HTTP_EXTERNAL_URL: ${VIEWPORT_HTTP_EXTERNAL_URL:-http://localhost:8090}
+      VIEWPORT_BOOTSTRAP_PASSWORD: ${VIEWPORT_BOOTSTRAP_PASSWORD:-}
+      # In production keep the key that seals stored secrets outside the data
+      # volume: VIEWPORT_SECRETS_MASTER_KEY or VIEWPORT_SECRETS_MASTER_KEY_FILE.
+    volumes:
+      - viewport-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  viewport-data:
