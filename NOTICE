@@ -12,6 +12,10 @@ viewport-worker, which is part of every distribution, contains:
   License. It is built from source; Cisco's patent licence covers only the
   binaries that Cisco itself distributes.
   https://github.com/cisco/openh264
+- jpeg-encoder, by Volker Ströbel and contributors, licensed under the MIT or
+  Apache-2.0 License and the IJG License. This software is based in part on the
+  work of the Independent JPEG Group.
+  https://github.com/vstroebel/jpeg-encoder
 
 The interaction of touch gestures was designed after studying AVNC
 (https://github.com/gujjwal00/avnc). No code or asset of it is used.

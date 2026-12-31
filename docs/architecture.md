@@ -6,8 +6,30 @@ browser ── HTTPS ──▶ one Go process ──▶ one SQLite file (WAL)
                      ├─ /api/v1      JSON API, described by api/openapi.yaml
                      ├─ /mcp         the same operations as tools (optional)
                      ├─ /terralink   the same resources for Terraform (optional)
-                     └─ workers      jobs, webhooks, Pulse
+                     ├─ workers      jobs, webhooks, Pulse
+        ── WebSocket ▶ └─ sessions   one viewport-worker process each
+                                          │ standard input and output
+                                          └── RDP over TCP ──▶ remote machine
 ```
+
+## A session
+
+| Part | Where | What it does |
+| ---- | ----- | ------------ |
+| Client | `web/src/desktop` | draws on a canvas, reads keyboard, mouse and touch. It does not know React. |
+| Workspace | `web/src/session` | tabs, toolbar, panels and messages around the client |
+| Sessions | `internal/sessions` | who may do what, limits, reconnecting, files, the WebSocket |
+| Destinations | `internal/destination` | which machines may be reached |
+| Library | `internal/library` | connections, folders, profiles, credentials, certificates |
+| Options | `internal/options` | what is inherited from where, and what the policy takes away |
+| Worker protocol | `internal/rdp` | starts, watches and ends workers |
+| Worker | `native/viewport-worker` | speaks RDP with IronRDP, encodes pictures |
+
+The browser never speaks RDP and never names a machine. It asks for a
+connection of the library, or for an address if it may, and gets a session. Why
+it is built this way: [decision 1](adr/0001-native-worker.md). More on
+[the transport](transport.md), [the life of a session](session-lifecycle.md)
+and [IronRDP](ironrdp.md).
 
 ## Who owns what
 
@@ -16,7 +38,7 @@ browser ── HTTPS ──▶ one Go process ──▶ one SQLite file (WAL)
 | Generic server code | go-x | sessions, audit chain, migrations, SSE |
 | Generic interface code | ts-x-ui | shell, tables, forms, settings pages |
 | Composition | this repository | which modules exist, names, permissions |
-| The product | `internal/<domain>`, `web/src/<domain>` | the example module |
+| The product | `internal/{library,sessions,…}`, `web/src/{library,session,desktop}`, `native/` | remote desktops |
 
 Something generic that is missing goes to its library, not into this
 repository.
@@ -41,6 +63,14 @@ repository.
   and the interface fetches what it shows, so permissions are checked once.
 - **SQLite with one writer.** Enough for one server and simple to back up. An
   application that needs several servers needs another store.
+
+- **One process per session.** The code that reads data from remote machines
+  runs apart from the server, without its database, keys or environment. A crash
+  ends one session.
+- **The policy is applied last.** Options come from defaults, profile, folder,
+  connection, person and session, in this order. The installation's policy then
+  takes away what is not allowed, and the permissions of the person do the same.
+  The server applies both to every message, not only to the buttons.
 
 ## A request
 

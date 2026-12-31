@@ -127,7 +127,7 @@ dev-frontend: web/node_modules
 # http://localhost:8098. Everything is gone when it stops. The data is in
 # cmd/demo/data.go.
 .PHONY: demo
-DEMO_LISTEN ?= 127.0.0.1:8098
+DEMO_LISTEN ?= 127.0.0.1:8198
 demo: web worker
 	$(GO) run ./cmd/demo -listen $(DEMO_LISTEN)
 
