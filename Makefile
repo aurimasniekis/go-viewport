@@ -52,6 +52,12 @@ test-rdp-up:
 test-proxy: web/node_modules
 	test/proxy/run.sh; s=$$?; docker compose -f test/proxy/compose.yaml down -v; exit $$s
 
+# Prints how fast it is here; see docs/performance.md.
+.PHONY: measure
+measure: test-rdp-up web/node_modules
+	$(WEB) exec env VIEWPORT_MEASURE=1 VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test measure --project=desktop | grep -E 'MEASURED|passed|failed'
+	cd native/viewport-worker && cargo test --release --locked -- --ignored --nocapture measure
+
 test-rdp-down:
 	docker rm -f viewport-xrdp viewport-freerdp
 

@@ -22,6 +22,8 @@ const freePort = () =>
 
 export interface Server {
   url: string
+  /** Where it listens, whatever address people use. */
+  own: string
   /** What it wrote so far. */
   log: () => string
   stop: () => Promise<void>
@@ -67,6 +69,7 @@ export async function startServer(name: string, { env = {}, keep = false, admin 
   }
   return {
     url,
+    own: url,
     log,
     stop: () =>
       new Promise<void>((resolve) => {

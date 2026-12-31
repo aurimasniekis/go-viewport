@@ -19,7 +19,7 @@ export interface Statistics {
   bytes_per_second?: number
   encode_ms?: number
   frame_ms?: number
-  saving?: boolean
+  saving?: number
   inflight?: number
   rdp_rtt_ms?: number
   rdp_kbps?: number
