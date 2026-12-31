@@ -1,0 +1,430 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/aurimasniekis/go-x/apperr"
+	"github.com/aurimasniekis/go-x/humakit"
+	"github.com/aurimasniekis/go-x/sqlitedb"
+	"github.com/aurimasniekis/go-x/ulid"
+
+	"github.com/aurimasniekis/go-viewport/internal/destination"
+	"github.com/aurimasniekis/go-viewport/internal/options"
+	"github.com/aurimasniekis/go-viewport/internal/store"
+)
+
+// ConnectionInput creates or changes a connection.
+type ConnectionInput struct {
+	Name         string          `json:"name" minLength:"1" maxLength:"100"`
+	Description  string          `json:"description" required:"false" maxLength:"2000"`
+	Host         string          `json:"host" minLength:"1" maxLength:"253" doc:"Name or address of the machine"`
+	Port         int             `json:"port" required:"false" minimum:"1" maximum:"65535" default:"3389"`
+	FolderID     string          `json:"folder_id" required:"false"`
+	ProfileID    string          `json:"profile_id" required:"false" doc:"Profile the connection inherits options from"`
+	CredentialID string          `json:"credential_id" required:"false" doc:"Saved credential to sign in with; empty: ask for the password at every connection"`
+	Username     string          `json:"username" required:"false" maxLength:"255" doc:"User name to offer when no credential is saved"`
+	Domain       string          `json:"domain" required:"false" maxLength:"255"`
+	Tags         []string        `json:"tags" required:"false" maxItems:"20" doc:"Lower-case letters, digits and dashes"`
+	Access       []string        `json:"access" required:"false" maxItems:"100" doc:"Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder."`
+	Options      options.Options `json:"options" required:"false"`
+	Archived     bool            `json:"archived" required:"false" doc:"Keep it out of the library without deleting it"`
+}
+
+// Connection is a machine people connect to.
+type Connection struct {
+	ID string `json:"id"`
+	ConnectionInput
+	Shared          bool      `json:"shared" doc:"Belongs to everyone who has access and not to one person"`
+	Editable        bool      `json:"editable" doc:"You may change it"`
+	Favorite        bool      `json:"favorite" doc:"One of your favorites"`
+	Position        int       `json:"position" doc:"Place among your favorites, from 1"`
+	LastConnectedAt time.Time `json:"last_connected_at,omitzero" doc:"When you last connected"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Version         int64     `json:"version"`
+	humakit.ETagField
+
+	owner string
+}
+
+// VersionOf is the source of the entity tag.
+func (c Connection) VersionOf() any { return c.Version }
+
+const connectionQuery = `SELECT c.id, c.name, c.description, c.host, c.port, coalesce(c.folder_id, ''), coalesce(c.profile_id, ''), coalesce(c.credential_id, ''),
+	c.username, c.domain, c.tags, c.access, c.options, c.archived, c.owner_id, c.created_at, c.updated_at, c.version,
+	coalesce((SELECT position FROM favorites f WHERE f.connection_id = c.id AND f.user_id = ?1), 0),
+	coalesce((SELECT max(connected_at) FROM rdp_sessions r WHERE r.connection_id = c.id AND r.user_id = ?1), 0) FROM connections c`
+
+func scanConnection(row scanner) (c Connection, err error) {
+	var tags, access, opts string
+	var created, updated, last int64
+	if err = row(&c.ID, &c.Name, &c.Description, &c.Host, &c.Port, &c.FolderID, &c.ProfileID, &c.CredentialID, &c.Username, &c.Domain,
+		&tags, &access, &opts, &c.Archived, &c.owner, &created, &updated, &c.Version, &c.Position, &last); err != nil {
+		return c, err
+	}
+	c.Shared, c.Favorite = c.owner == "", c.Position > 0
+	c.CreatedAt, c.UpdatedAt = sqlitedb.FromMillis(created), sqlitedb.FromMillis(updated)
+	if last > 0 {
+		c.LastConnectedAt = sqlitedb.FromMillis(last)
+	}
+	c.SetETag(humakit.ETag(c.VersionOf()))
+	for _, d := range []struct {
+		raw string
+		to  any
+	}{{tags, &c.Tags}, {access, &c.Access}, {opts, &c.Options}} {
+		if err = json.Unmarshal([]byte(d.raw), d.to); err != nil {
+			return c, err
+		}
+	}
+	return c, nil
+}
+
+func getConnection(ctx context.Context, q querier, userID, id string) (Connection, error) {
+	return one("connection", q.QueryRowContext(ctx, connectionQuery+` WHERE c.id = ?2`, userID, id), scanConnection)
+}
+
+// Filter selects connections.
+type Filter struct {
+	// Search is text in the name, description, host, tags or folder.
+	Search, Tag, FolderID string
+	Favorites, Archived   bool
+}
+
+// Connections lists what the caller sees, by name.
+func (s *Service) Connections(ctx context.Context, f Filter) ([]Connection, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	t, err := loadTree(ctx, s.st.Read())
+	if err != nil {
+		return nil, err
+	}
+	all, err := many(ctx, s.st.Read(), scanConnection, connectionQuery+` ORDER BY c.name COLLATE NOCASE, c.id`, c.UserID)
+	out := []Connection{}
+	words := strings.Fields(strings.ToLower(f.Search))
+	for _, x := range all {
+		if !c.sees(x.owner, t.access(x.Access, x.FolderID)) || x.Archived != f.Archived || f.Favorites && !x.Favorite ||
+			f.Tag != "" && !slices.Contains(x.Tags, f.Tag) || f.FolderID != "" && x.FolderID != f.FolderID {
+			continue
+		}
+		hay := strings.ToLower(strings.Join([]string{x.Name, x.Description, x.Host, strings.Join(x.Tags, " "), t[x.FolderID].Name}, "\n"))
+		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(hay, w) }) {
+			continue
+		}
+		x.Editable = c.edits(x.owner, Write, Personal) == nil
+		out = append(out, x)
+	}
+	return out, err
+}
+
+// Connection returns one connection the caller sees.
+func (s *Service) Connection(ctx context.Context, id string) (Connection, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return Connection{}, err
+	}
+	return s.visible(ctx, s.st.Read(), c, id)
+}
+
+func (s *Service) visible(ctx context.Context, q querier, c Caller, id string) (Connection, error) {
+	x, err := getConnection(ctx, q, c.UserID, id)
+	if err != nil {
+		return x, err
+	}
+	t, err := loadTree(ctx, q)
+	if err != nil {
+		return x, err
+	}
+	if !c.sees(x.owner, t.access(x.Access, x.FolderID)) {
+		return Connection{}, apperr.New(apperr.CodeNotFound, "there is no such connection")
+	}
+	x.Editable = c.edits(x.owner, Write, Personal) == nil
+	return x, nil
+}
+
+var tagRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
+func (in *ConnectionInput) validate(owner string) error {
+	var v apperr.Validation
+	text(&v, "name", &in.Name, 1, 400)
+	text(&v, "description", &in.Description, 0, 8000)
+	text(&v, "username", &in.Username, 0, 255)
+	text(&v, "domain", &in.Domain, 0, 255)
+	in.Host = destination.Host(in.Host)
+	v.Check(destination.CheckHost(in.Host), "host", "must be a name or an address, without a port")
+	if in.Port == 0 {
+		in.Port = 3389
+	}
+	v.Check(in.Port > 0 && in.Port < 65536, "port", "must be 1 to 65535")
+	in.Tags = slices.Clone(in.Tags)
+	slices.Sort(in.Tags)
+	if in.Tags = slices.Compact(in.Tags); in.Tags == nil {
+		in.Tags = []string{}
+	}
+	v.Check(len(in.Tags) <= 20, "tags", "must be at most 20")
+	for _, t := range in.Tags {
+		v.Check(tagRE.MatchString(t), "tags", "%q must be lower-case letters, digits and dashes, at most 32", t)
+	}
+	in.Access = checkAccess(&v, in.Access)
+	v.Check(owner == "" || len(in.Access) == 0, "access", "only a shared connection has an access list")
+	in.Options.Check(&v, "options.")
+	return v.Err()
+}
+
+// references checks that everything the input names exists and may be used. cur
+// is the connection as it is, or nil for a new one.
+func (s *Service) references(ctx context.Context, tx *sqlitedb.Tx, c Caller, owner string, in ConnectionInput, cur *Connection) error {
+	var v apperr.Validation
+	if in.FolderID != "" {
+		f, err := getFolder(ctx, tx, in.FolderID)
+		v.Check(err == nil && f.owner == owner, "folder_id", "there is no such folder")
+	}
+	if in.ProfileID != "" {
+		_, err := getProfile(ctx, tx, in.ProfileID)
+		v.Check(err == nil, "profile_id", "there is no such profile")
+	}
+	if in.CredentialID != "" {
+		cr, err := getCredential(ctx, tx, in.CredentialID)
+		same := cur != nil && cur.CredentialID == in.CredentialID && cur.Host == in.Host && cur.Port == in.Port
+		switch {
+		case err != nil || !same && !c.seesCredential(cr):
+			v.Add("credential_id", "there is no such credential")
+		case owner == "" && !cr.Shared:
+			v.Add("credential_id", "a shared connection needs a shared credential")
+		case cr.Shared && !same && !c.Can(CredentialsManage) && !destination.Match(cr.Hosts, in.Host):
+			// Otherwise whoever edits a connection could have the password
+			// sent to a machine of their own.
+			v.Add("credential_id", "this credential may not be used for %s; somebody who manages credentials has to allow it", in.Host)
+		}
+	}
+	return v.Err()
+}
+
+func (s *Service) recordConnection(ctx context.Context, tx *sqlitedb.Tx, action string, c Connection) error {
+	return s.st.Record(ctx, tx, store.Change{Kind: "connection", Action: action, ID: c.ID, Name: c.Name, Version: c.Version,
+		Details: map[string]any{"host": c.Host, "port": c.Port, "shared": c.Shared, "folder_id": c.FolderID, "profile_id": c.ProfileID,
+			"credential_id": c.CredentialID, "access": c.Access, "archived": c.Archived, "options": c.Options.Names()}})
+}
+
+// CreateConnection adds a connection, shared or the caller's own.
+func (s *Service) CreateConnection(ctx context.Context, in ConnectionInput, shared bool) (x Connection, err error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return x, err
+	}
+	owner := c.UserID
+	if shared {
+		owner = ""
+	}
+	if err := c.edits(owner, Write, Personal); err != nil {
+		return x, err
+	}
+	if err := in.validate(owner); err != nil {
+		return x, err
+	}
+	err = s.st.Tx(ctx, "connection.create", func(tx *sqlitedb.Tx) error {
+		x, err = s.insert(ctx, tx, c, owner, in)
+		return err
+	})
+	return x, err
+}
+
+func (s *Service) insert(ctx context.Context, tx *sqlitedb.Tx, c Caller, owner string, in ConnectionInput) (x Connection, err error) {
+	if err := s.references(ctx, tx, c, owner, in, nil); err != nil {
+		return x, err
+	}
+	id, err := ulid.NewPrefixed("con")
+	if err != nil {
+		return x, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO connections (id, name, description, host, port, owner_id, folder_id, profile_id, credential_id, username, domain, tags, access, options, archived, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, in.Name, in.Description, in.Host, in.Port, owner, optional(in.FolderID), optional(in.ProfileID),
+		optional(in.CredentialID), in.Username, in.Domain, encode(in.Tags), encode(in.Access), in.Options.Stored(), in.Archived, tx.NowMillis(), tx.NowMillis()); err != nil {
+		return x, err
+	}
+	if x, err = getConnection(ctx, tx, c.UserID, id); err != nil {
+		return x, err
+	}
+	x.Editable = true
+	return x, s.recordConnection(ctx, tx, "create", x)
+}
+
+// UpdateConnection replaces a connection.
+func (s *Service) UpdateConnection(ctx context.Context, id string, in ConnectionInput, check func(Connection) error) (x Connection, err error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return x, err
+	}
+	err = s.st.Tx(ctx, "connection.update", func(tx *sqlitedb.Tx) error {
+		cur, err := s.visible(ctx, tx, c, id)
+		if err != nil {
+			return err
+		}
+		if err := c.edits(cur.owner, Write, Personal); err != nil {
+			return err
+		}
+		if check != nil {
+			if err := check(cur); err != nil {
+				return err
+			}
+		}
+		if err := in.validate(cur.owner); err != nil {
+			return err
+		}
+		if err := s.references(ctx, tx, c, cur.owner, in, &cur); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE connections SET name = ?, description = ?, host = ?, port = ?, folder_id = ?, profile_id = ?, credential_id = ?, username = ?, domain = ?,
+			tags = ?, access = ?, options = ?, archived = ?, updated_at = ?, version = version + 1 WHERE id = ?`, in.Name, in.Description, in.Host, in.Port, optional(in.FolderID),
+			optional(in.ProfileID), optional(in.CredentialID), in.Username, in.Domain, encode(in.Tags), encode(in.Access), in.Options.Stored(), in.Archived, tx.NowMillis(), id); err != nil {
+			return err
+		}
+		if x, err = getConnection(ctx, tx, c.UserID, id); err != nil {
+			return err
+		}
+		x.Editable = true
+		return s.recordConnection(ctx, tx, "update", x)
+	})
+	return x, err
+}
+
+// DeleteConnection removes a connection. Its history stays.
+func (s *Service) DeleteConnection(ctx context.Context, id string) error {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return err
+	}
+	return s.st.Tx(ctx, "connection.delete", func(tx *sqlitedb.Tx) error {
+		x, err := s.visible(ctx, tx, c, id)
+		if err != nil {
+			return err
+		}
+		if err := c.edits(x.owner, Write, Personal); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM connections WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return s.recordConnection(ctx, tx, "delete", x)
+	})
+}
+
+// SetFavorites replaces the caller's favorites, in this order.
+func (s *Service) SetFavorites(ctx context.Context, ids []string) error {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return err
+	}
+	return s.st.Tx(ctx, "favorites.put", func(tx *sqlitedb.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM favorites WHERE user_id = ?`, c.UserID); err != nil {
+			return err
+		}
+		for i, id := range ids {
+			if _, err := s.visible(ctx, tx, c, id); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO favorites (user_id, connection_id, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, c.UserID, id, i+1); err != nil {
+				return err
+			}
+		}
+		return s.st.Notify(ctx, tx, store.Change{Kind: "connection", Action: "update"})
+	})
+}
+
+// Favorite adds a connection at the end of the caller's favorites or takes it out.
+func (s *Service) Favorite(ctx context.Context, id string, on bool) error {
+	list, err := s.Connections(ctx, Filter{Favorites: true})
+	if err != nil {
+		return err
+	}
+	slices.SortStableFunc(list, func(a, b Connection) int { return a.Position - b.Position })
+	ids := []string{}
+	for _, x := range list {
+		if x.ID != id {
+			ids = append(ids, x.ID)
+		}
+	}
+	if on {
+		ids = append(ids, id)
+	}
+	return s.SetFavorites(ctx, ids)
+}
+
+// Effective resolves the options of a connection for the caller, before the
+// policy. session may be nil.
+func (s *Service) Effective(ctx context.Context, x Connection, session *options.Options) (options.Effective, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return options.Effective{}, err
+	}
+	var layers []options.Layer
+	if x.ProfileID != "" {
+		p, err := getProfile(ctx, s.st.Read(), x.ProfileID)
+		if err != nil {
+			return options.Effective{}, err
+		}
+		layers = append(layers, options.Layer{Source: "profile", Name: p.Name, Options: p.Options})
+	}
+	t, err := loadTree(ctx, s.st.Read())
+	if err != nil {
+		return options.Effective{}, err
+	}
+	for _, f := range t.chain(x.FolderID) {
+		layers = append(layers, options.Layer{Source: "folder", Name: f.Name, Options: f.Options})
+	}
+	mine, err := s.userOptions(ctx, c.UserID)
+	if err != nil {
+		return options.Effective{}, err
+	}
+	layers = append(layers, options.Layer{Source: "connection", Options: x.Options}, options.Layer{Source: "user", Options: mine.Only(options.Personal)})
+	if session != nil {
+		layers = append(layers, options.Layer{Source: "session", Options: session.Only(options.Session)})
+	}
+	return options.Resolve(layers...), nil
+}
+
+// Login is what a session signs in with.
+type Login struct{ Username, Domain, Password string }
+
+// SavedLogin opens the credential of a connection for the caller. ok is false
+// when it has none and the password must be asked for.
+func (s *Service) SavedLogin(ctx context.Context, x Connection) (l Login, ok bool, err error) {
+	if x.CredentialID == "" {
+		return Login{Username: x.Username, Domain: x.Domain}, false, nil
+	}
+	c, err := s.caller(ctx)
+	if err != nil {
+		return l, false, err
+	}
+	cr, err := getCredential(ctx, s.st.Read(), x.CredentialID)
+	if err != nil {
+		return l, false, err
+	}
+	if !c.seesCredential(cr) {
+		return l, false, apperr.New(apperr.CodeForbidden, "you may not use the saved credential of this connection")
+	}
+	if len(cr.Hosts) > 0 && !destination.Match(cr.Hosts, x.Host) {
+		return l, false, apperr.New(apperr.CodeForbidden, "the saved credential may not be used for %s", x.Host)
+	}
+	password, err := s.open(ctx, cr)
+	if err != nil {
+		return l, false, err
+	}
+	l = Login{Username: cr.Username, Domain: cr.Domain, Password: password}
+	if l.Username == "" {
+		l.Username = x.Username
+	}
+	if l.Domain == "" {
+		l.Domain = x.Domain
+	}
+	return l, true, s.st.Tx(ctx, "credential.used", func(tx *sqlitedb.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE credentials SET last_used_at = ? WHERE id = ?`, tx.NowMillis(), cr.ID)
+		return err
+	})
+}
