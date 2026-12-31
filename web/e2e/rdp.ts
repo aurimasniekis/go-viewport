@@ -75,7 +75,9 @@ export async function desktop(page: Page) {
   await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
   // A terminal of its own, in an empty folder.
   inside(`cd; rm -rf t; mkdir t; cd t; pkill -u ${me()} -x xterm; setsid xterm -geometry 80x24+20+20 -fa "DejaVu Sans Mono" -fs 11 >/dev/null 2>&1 &`)
-  await arrives('xdotool search --class xterm | wc -l', /[1-9]/)
+  // The window exists seconds before it can take keys, when fonts are read for the first time.
+  await arrives('xdotool search --onlyvisible --class xterm | wc -l', /[1-9]/, 20_000)
+  await arrives('pgrep -u $(id -u) -P $(pgrep -u $(id -u) -x xterm) bash', /\d/, 20_000)
   await page.waitForTimeout(500)
 }
 
