@@ -1,0 +1,57 @@
+# The container image, directly and behind three proxies, with a remote desktop
+# next to it: "make test-proxy". Everything listens on 127.0.0.1 only.
+name: viewport-test-proxy
+
+x-viewport: &viewport
+  image: ${VIEWPORT_IMAGE:-viewport:dev}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-environment: &environment
+  VIEWPORT_BOOTSTRAP_USERNAME: admin
+  VIEWPORT_BOOTSTRAP_PASSWORD: e2e-admin-password
+  VIEWPORT_HTTP_TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+
+services:
+  machine:
+    build: ../xrdp
+    image: viewport-test-xrdp
+    container_name: viewport-proxy-xrdp
+    shm_size: 256m
+    # xrdp shows pasted files in a file system of its own.
+    devices: [/dev/fuse]
+    cap_add: [SYS_ADMIN]
+    security_opt: ["apparmor=unconfined"]
+
+  viewport-direct:
+    <<: *viewport
+    environment: { <<: *environment, VIEWPORT_HTTP_EXTERNAL_URL: "http://localhost:18101", VIEWPORT_HTTP_TRUSTED_PROXIES: "" }
+    ports: ["127.0.0.1:18101:8090"]
+
+  viewport-caddy:
+    <<: *viewport
+    environment: { <<: *environment, VIEWPORT_HTTP_EXTERNAL_URL: "https://localhost:18102" }
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports: ["127.0.0.1:18102:18102"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+
+  viewport-nginx:
+    <<: *viewport
+    environment: { <<: *environment, VIEWPORT_HTTP_EXTERNAL_URL: "http://localhost:18103" }
+  nginx:
+    image: nginx:stable-alpine
+    ports: ["127.0.0.1:18103:8080"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [viewport-nginx]
+
+  viewport-traefik:
+    <<: *viewport
+    environment: { <<: *environment, VIEWPORT_HTTP_EXTERNAL_URL: "http://localhost:18104" }
+  traefik:
+    image: traefik:v3.8.3
+    command: ["--entryPoints.web.address=:8080", "--providers.file.filename=/etc/traefik/viewport.yml"]
+    ports: ["127.0.0.1:18104:8080"]
+    volumes: ["./traefik.yml:/etc/traefik/viewport.yml:ro"]

@@ -13,6 +13,9 @@ export const test = base.extend<{ noErrors: void }, { server: Server; serverName
   serverName: ['', { option: true, scope: 'worker' }],
   server: [
     async ({ serverName }, use, info) => {
+      // An installation that runs already, such as one behind a proxy: "make test-proxy".
+      const url = process.env.VIEWPORT_TEST_URL
+      if (url) return use({ url, stop: async () => {} } as Server)
       const s = await startServer(`${info.project.name}-${serverName || 'default'}-${info.workerIndex}`)
       await use(s)
       await s.stop()

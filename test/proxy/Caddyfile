@@ -1,0 +1,8 @@
+{
+	auto_https disable_redirects
+}
+
+https://localhost:18102 {
+	tls internal
+	reverse_proxy viewport-caddy:8090
+}

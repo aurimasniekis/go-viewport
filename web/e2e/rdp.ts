@@ -11,10 +11,12 @@ export const container = process.env.VIEWPORT_TEST_CONTAINER ?? ''
 
 /** xrdp has one desktop for one person, so every browser is somebody else. */
 const people = ['desktop', 'firefox', 'webkit', 'iphone', 'android', 'network']
-const me = () => `tester${people.indexOf(/network/.test(test.info().file) ? 'network' : test.info().project.name) || ''}`
+const me = () => process.env.VIEWPORT_TEST_USER ?? `tester${people.indexOf(/network/.test(test.info().file) ? 'network' : test.info().project.name) || ''}`
 /** Where the terminal of the test starts. */
 export const folder = () => `/home/${me()}/t`
-export const PORT = 13389
+export const PORT = Number(process.env.VIEWPORT_TEST_PORT ?? 13389)
+/** How the server reaches the container. */
+const MACHINE = process.env.VIEWPORT_TEST_MACHINE ?? '127.0.0.1'
 export const inside = (script: string) =>
   execFileSync('docker', ['exec', '-u', me(), '-w', '/tmp', container, 'sh', '-c', `export HOME=/home/${me()} DISPLAY=$(cat /home/${me()}/.display); cd ${folder()} 2>/dev/null; ${script}`], { encoding: 'utf8', timeout: 10_000 })
 export const arrives = (script: string, what: string | RegExp, timeout = 10_000) =>
@@ -83,7 +85,7 @@ export async function create(page: Page, port = PORT) {
   await prepare(page)
   await page.goto('/connections/new')
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Test machine')
-  await page.getByRole('textbox', { name: 'Machine', exact: true }).fill('127.0.0.1')
+  await page.getByRole('textbox', { name: 'Machine', exact: true }).fill(MACHINE)
   await page.getByRole('textbox', { name: 'Port' }).fill(String(port))
   await picture(page, 'connection-new')
   await page.getByRole('tab', { name: 'Security' }).click()

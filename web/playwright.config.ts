@@ -6,7 +6,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 4,
   timeout: 40_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'line',
-  use: { contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 5_000, navigationTimeout: 10_000, trace: 'retain-on-failure', timezoneId: 'UTC', locale: 'en-GB' },
+  use: { contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 5_000, navigationTimeout: 10_000, trace: 'retain-on-failure', timezoneId: 'UTC', locale: 'en-GB', ignoreHTTPSErrors: !!process.env.VIEWPORT_TEST_URL },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch/ },
     { name: 'phone', use: { ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /pages/ },

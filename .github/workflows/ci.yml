@@ -149,3 +149,23 @@ jobs:
           curl -fsS http://127.0.0.1:8090/readyz
           curl -fsS http://127.0.0.1:8090/api/v1/setup | grep -q '"required":true'
           curl -fsS http://127.0.0.1:8090/ | grep -qi '<!doctype html>'
+
+  # The same image behind Caddy, Nginx and Traefik, with a real desktop.
+  proxies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.23.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: docker build -t viewport:dev .
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - run: make test-proxy

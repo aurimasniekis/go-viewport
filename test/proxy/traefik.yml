@@ -1,0 +1,11 @@
+http:
+  routers:
+    viewport:
+      rule: Host(`localhost`)
+      entryPoints: [web]
+      service: viewport
+  services:
+    viewport:
+      loadBalancer:
+        servers:
+          - url: http://viewport-traefik:8090

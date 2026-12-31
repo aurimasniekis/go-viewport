@@ -28,9 +28,19 @@ test('keys and the mouse arrive', async ({ page }) => {
   await arrives('cat letters.txt', /^Mixed Case_1!\n$/)
   // Ctrl+C reaches the program, not the browser.
   await type(page, 'sleep 100; echo $? > stopped.txt\n')
+  // A terminal throws away what nobody has read yet when Ctrl+C comes.
+  await arrives(`pgrep -u $(id -u) -x sleep`, /\d/)
   await page.keyboard.press('Control+c')
   await type(page, 'echo $? > after.txt\n')
   await arrives('cat after.txt', /130/)
+  await arrives('ps -u $(id -u) -o stat,comm | grep bash', /S.\+? +bash/)
+  // Not one key is lost, however fast they come.
+  await type(page, 'cat > long.txt\n')
+  await arrives('pgrep -u $(id -u) -x cat', /\d/)
+  const line = 'the quick brown Fox jumps over 13 lazy Dogs; '.repeat(4)
+  for (let i = 0; i < 5; i++) await type(page, `${i} ${line}\n`)
+  await page.keyboard.press('Control+d')
+  await arrives('! pgrep -u $(id -u) -x cat && cat long.txt', new RegExp(`^${[0, 1, 2, 3, 4].map((i) => `${i} ${line}\n`).join('')}$`))
   await page.mouse.move(500, 700)
   const dense = await density(page)
   await arrives('xdotool getmouselocation', new RegExp(`x:${500 * dense} y:${700 * dense} `))
