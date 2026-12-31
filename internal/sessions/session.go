@@ -151,7 +151,15 @@ func (s *Session) resolveOptions(ctx context.Context) error {
 	s.mu.Lock()
 	chosen := s.session
 	s.mu.Unlock()
-	eff, err := s.m.Library.Effective(library.As(ctx, s.userID), s.conn, chosen)
+	ctx = library.As(ctx, s.userID)
+	conn := s.conn
+	if conn.ID != "" {
+		// Somebody may have restricted it since the session began.
+		if conn, err = s.m.Library.Connection(ctx, conn.ID); err != nil {
+			return err
+		}
+	}
+	eff, err := s.m.Library.Effective(ctx, conn, chosen)
 	if err != nil {
 		return err
 	}

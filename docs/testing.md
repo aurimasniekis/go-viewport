@@ -35,6 +35,8 @@ file or the position of the pointer, since a picture alone proves little.
 | Sound | ✓ | ✓ | – |
 | Line to the machine cut, line to the browser cut | ✓ | | |
 | Taken over by a second window, signed out elsewhere | ✓ | | |
+| Two desktops in one window | ✓ | | |
+| A connection made view only while its session is open | ✓ | | |
 | Network level authentication, wrong and right password | ✓ | | |
 | Caddy, Nginx, Traefik, direct | ✓ | | |
 

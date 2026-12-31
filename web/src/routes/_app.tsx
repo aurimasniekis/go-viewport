@@ -1,8 +1,6 @@
 import { AuthGuard, UserMenu } from '@aurimasniekis/ts-x-ui/auth'
 import { AppShell, useSidebar } from '@aurimasniekis/ts-x-ui/layouts'
-import { RealtimeProvider } from '@aurimasniekis/ts-x-ui/realtime'
 import { createFileRoute, Outlet } from '@tanstack/react-router'
-import { affected } from '@/live'
 import { navigation } from '@/navigation'
 import { settings } from '@/settings'
 
@@ -10,11 +8,9 @@ import { settings } from '@/settings'
 export const Route = createFileRoute('/_app')({
   component: () => (
     <AuthGuard>
-      <RealtimeProvider affected={affected}>
-        <AppShell navigation={navigation} settings={settings} sidebarFooter={<Me />}>
-          <Outlet />
-        </AppShell>
-      </RealtimeProvider>
+      <AppShell navigation={navigation} settings={settings} sidebarFooter={<Me />}>
+        <Outlet />
+      </AppShell>
     </AuthGuard>
   ),
 })

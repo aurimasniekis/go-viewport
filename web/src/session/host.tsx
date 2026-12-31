@@ -29,14 +29,15 @@ export function SessionHost() {
   return (
     <div className={cn('fixed inset-0 z-40 flex flex-col bg-[#0a0a0a]', !active && 'invisible')} aria-hidden={!active} inert={!active}>
       {tabs && (
-        <nav aria-label="Sessions of this window" className="no-scrollbar hidden shrink-0 gap-1 overflow-x-auto border-b border-subtle bg-app px-2 pt-1 md:flex">
+        <nav aria-label="Sessions of this window" className="no-scrollbar hidden shrink-0 gap-1 overflow-x-auto border-b border-[#fff]/15 px-2 pt-1 md:flex">
           {opened.map((id) => (
-            <div key={id} className={cn('flex max-w-56 items-center rounded-t-md border border-b-0 pl-3', id === active ? 'border-subtle bg-surface text-primary' : 'border-transparent text-secondary')}>
-              <NavLink to={`/session/${id}`} aria-current={id === active ? 'page' : undefined} className="truncate py-1.5 text-[13px]">
+            <div key={id} className={cn('flex max-w-56 items-center rounded-t-md border border-b-0 pl-3', id === active ? 'border-[#fff]/15 bg-[#fff]/15 text-[#fff]' : 'border-transparent text-[#fff]/75')}>
+              <NavLink to={`/session/${id}`} aria-current={id === active ? 'page' : undefined} className="truncate py-1.5 text-[13px] text-inherit hover:text-[#fff]">
                 {name(id)}
               </NavLink>
               <IconButton
                 size="icon-sm"
+                className="text-inherit hover:bg-[#fff]/15 hover:text-[#fff]"
                 label={`Close ${name(id)}. The session goes on for a moment.`}
                 icon={<X />}
                 onClick={() => {

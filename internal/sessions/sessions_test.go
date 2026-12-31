@@ -378,6 +378,32 @@ func TestTheServerKeepsTheRules(t *testing.T) {
 	b.closed(1008)
 }
 
+// A restriction reaches the sessions that are open already.
+func TestAnOpenSessionFollowsItsConnection(t *testing.T) {
+	t.Parallel()
+	s := server(t)
+	c := s.Admin()
+	conn := connection(c, nil)
+	id := start(c, conn, "ona", "right")
+	b := attach(t, s, c, id)
+	b.state("connected")
+	c.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": "pc.example.com", "options": object{"view_only": true, "clipboard": "disabled"}}, nil)
+	var out sessions.OptionsResult
+	c.Want(200, "PATCH", "/api/v1/sessions/"+id+"/options", object{"view_only": false, "clipboard": "bidirectional"}, &out)
+	if fmt.Sprint(out.Changes) != "[{view_only restricted} {clipboard restricted}]" {
+		t.Errorf("got %v", out.Changes)
+	}
+	b.send(0x82, 4, 1, 0, 30)
+	b.say(0x90, "secret")
+	b.send(0x86, 1)
+	b.until("only what is allowed", 0x20, func(m []byte) bool {
+		if strings.HasPrefix(string(m), "82") || strings.HasPrefix(string(m), "text") {
+			t.Fatalf("%s got through", m)
+		}
+		return strings.HasPrefix(string(m), "86 01")
+	})
+}
+
 func TestLimitsAndRules(t *testing.T) {
 	t.Parallel()
 	s := server(t)

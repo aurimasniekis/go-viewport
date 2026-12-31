@@ -10,8 +10,8 @@ import { csrf, expect, picture, signIn, test } from './fixtures'
 export const container = process.env.VIEWPORT_TEST_CONTAINER ?? ''
 
 /** xrdp has one desktop for one person, so every browser is somebody else. */
-const people = ['desktop', 'firefox', 'webkit', 'iphone', 'android', 'network']
-const me = () => process.env.VIEWPORT_TEST_USER ?? `tester${people.indexOf(/network/.test(test.info().file) ? 'network' : test.info().project.name) || ''}`
+const people = ['desktop', 'firefox', 'webkit', 'iphone', 'android', 'network', 'several']
+const me = () => process.env.VIEWPORT_TEST_USER ?? `tester${people.indexOf(/(network|several)\.spec/.exec(test.info().file)?.[1] ?? test.info().project.name) || ''}`
 /** Where the terminal of the test starts. */
 export const folder = () => `/home/${me()}/t`
 export const PORT = Number(process.env.VIEWPORT_TEST_PORT ?? 13389)
@@ -47,7 +47,7 @@ export async function connect(page: Page, name: string) {
 
 /** Whether something is on the canvas that is not one colour. */
 export const drawn = (page: Page) =>
-  page.locator('canvas[role=img]').evaluate((c: HTMLCanvasElement) => {
+  page.locator('canvas[role=img]').filter({ visible: true }).evaluate((c: HTMLCanvasElement) => {
     if (!c.width) return 0
     const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
     const seen = new Set<number>()
@@ -56,7 +56,7 @@ export const drawn = (page: Page) =>
   })
 
 let state: Awaited<ReturnType<ReturnType<Page['context']>['storageState']>>
-export const surface = (page: Page) => page.getByRole('textbox', { name: /^Keyboard of/ })
+export const surface = (page: Page) => page.getByRole('textbox', { name: /^Keyboard of/ }).filter({ visible: true })
 export const tool = (page: Page, name: string) => page.getByRole('toolbar', { name: 'Session' }).getByRole('button', { name, exact: true })
 
 /** Types as a person does: Playwright's type() does not press Shift. */
