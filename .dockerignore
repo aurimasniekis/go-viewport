@@ -2,6 +2,9 @@
 !go.mod
 !go.sum
 !LICENSE
+!NOTICE
+!native
+native/*/target
 !cmd
 !internal
 !migrations

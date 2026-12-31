@@ -48,7 +48,14 @@ type object = map[string]any
 
 func (p *person) post(path string, body, out any) { p.send(http.MethodPost, path, "", body, out) }
 
-func (p *person) delete(path string) { p.send(http.MethodDelete, path, "", nil, nil) }
+// add creates something and returns its ID.
+func (p *person) add(path string, body any) string {
+	var out struct {
+		ID string `json:"id"`
+	}
+	p.post(path, body, &out)
+	return out.ID
+}
 
 // put replaces what is at path.
 func (p *person) put(path string, body any) {

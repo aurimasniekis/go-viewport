@@ -581,7 +581,7 @@ mod tests {
                 }
                 _ => continue,
             };
-            for (i, p) in rgb.chunks_exact(3).enumerate() {
+            for (i, p) in rgb.as_chunks::<3>().0.iter().enumerate() {
                 canvas[(y + i / w) * width + x + i % w] =
                     u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2]);
             }

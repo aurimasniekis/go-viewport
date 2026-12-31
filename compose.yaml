@@ -15,6 +15,8 @@ services:
       # volume: VIEWPORT_SECRETS_MASTER_KEY or VIEWPORT_SECRETS_MASTER_KEY_FILE.
     volumes:
       - viewport-data:/data
+    # Sessions end properly instead of being cut off.
+    stop_grace_period: 30s
     read_only: true
     tmpfs:
       - /tmp

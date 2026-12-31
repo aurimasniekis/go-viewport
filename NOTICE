@@ -1,0 +1,17 @@
+ViewPort
+Copyright 2026 Aurimas Niekis
+
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+viewport-worker, which is part of every distribution, contains:
+
+- IronRDP, Copyright Devolutions Inc. and contributors, licensed under the
+  Apache License, Version 2.0, or the MIT License.
+  https://github.com/Devolutions/IronRDP
+- OpenH264, Copyright (c) 2013, Cisco Systems, licensed under the BSD 2-Clause
+  License. It is built from source; Cisco's patent licence covers only the
+  binaries that Cisco itself distributes.
+  https://github.com/cisco/openh264
+
+The interaction of touch gestures was designed after studying AVNC
+(https://github.com/gujjwal00/avnc). No code or asset of it is used.

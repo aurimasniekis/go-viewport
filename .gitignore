@@ -18,3 +18,5 @@
 *.db-shm
 .DS_Store
 /native/*/target/
+/workers/
+/ready/

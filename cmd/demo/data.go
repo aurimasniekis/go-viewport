@@ -40,6 +40,8 @@ func fill(ctx context.Context, url, origin, hooks string) error {
 	}
 	mara, tomas := s.signIn(ctx, "mara"), s.signIn(ctx, "tomas")
 
+	library(admin, mara)
+
 	admin.token("Terraform", 365, "*:*")
 	admin.token("Status display", 30, "system:read")
 	assistant := admin.token("Assistant", 90, "users:manage", "audit:read")
@@ -51,3 +53,38 @@ func fill(ctx context.Context, url, origin, hooks string) error {
 		s.assistant(ctx, assistant, toolCall{"list_users", object{}}, toolCall{"list_audit_events", object{"limit": 5}}, toolCall{"get_user", object{"id": "nobody"}}),
 	)
 }
+
+// library fills in machines that do not exist: their names end in .example,
+// which nobody can register.
+func library(admin, mara *person) {
+	shared := func(path string) string { return path + "?shared=true" }
+	thrifty := admin.add("/profiles", object{"name": "Slow line", "description": "For machines behind a mobile connection.",
+		"options": object{"quality": "low_bandwidth", "fps": 15, "wallpaper": false, "animations": false}})
+	locked := admin.add("/profiles", object{"name": "Look, do not take", "description": "Nothing leaves the machine.",
+		"options": object{"clipboard": "local_to_remote", "files": "disabled"}})
+
+	office := admin.add(shared("/folders"), object{"name": "Office"})
+	finance := admin.add(shared("/folders"), object{"name": "Finance", "parent_id": office, "access": []string{"role:editor"}})
+	lab := admin.add(shared("/folders"), object{"name": "Lab", "options": object{"require_nla": false}})
+
+	account := admin.add(shared("/credentials"), object{"name": "Reception account", "kind": "password", "username": "reception", "domain": "OFFICE",
+		"password": demoPassword, "hosts": []string{"*.office.example"}})
+
+	reception := admin.add(shared("/connections"), object{"name": "Reception", "description": "The computer at the entrance.", "host": "reception.office.example", "folder_id": office,
+		"credential_id": account, "tags": []string{"windows"}})
+	admin.add(shared("/connections"), object{"name": "Meeting room", "host": "meeting.office.example", "folder_id": office, "tags": []string{"windows", "touch"}})
+	admin.add(shared("/connections"), object{"name": "Accounting", "description": "Close the books before the 10th.", "host": "accounting.office.example", "folder_id": finance, "profile_id": locked, "tags": []string{"windows", "critical"}})
+	build := admin.add(shared("/connections"), object{"name": "Build server", "host": "build.lab.example", "folder_id": lab, "username": "ci", "tags": []string{"linux"}})
+	admin.add(shared("/connections"), object{"name": "Weather station", "description": "On the roof, over LTE.", "host": "192.0.2.40", "port": 3390, "folder_id": lab, "profile_id": thrifty, "tags": []string{"linux"}})
+	admin.add(shared("/connections"), object{"name": "Old print server", "host": "print.office.example", "folder_id": office, "archived": true})
+
+	home := mara.add("/connections", object{"name": "My workstation", "host": "mara.office.example", "username": "mara", "domain": "OFFICE", "tags": []string{"windows"},
+		"options": object{"keyboard_layout": "0x00000427"}})
+	for _, p := range []*person{admin, mara} {
+		p.favorite(reception)
+		p.favorite(build)
+	}
+	mara.favorite(home)
+}
+
+func (p *person) favorite(id string) { p.send("PUT", "/connections/"+id+"/favorite", "", nil, nil) }
