@@ -49,6 +49,7 @@ type Credential struct {
 // VersionOf is the source of the entity tag.
 func (c Credential) VersionOf() any { return c.Version }
 
+//nolint:gosec // the names of columns
 const credentialQuery = `SELECT id, name, kind, username, domain, reference, hosts, owner_id, sealed IS NOT NULL, last_used_at, created_at, updated_at, version,
 	(SELECT count(*) FROM connections c WHERE c.credential_id = credentials.id) FROM credentials`
 

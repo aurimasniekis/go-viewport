@@ -101,6 +101,12 @@ func getUser(ctx context.Context, q querier, id string) (User, error) {
 	return u, err
 }
 
+// Can reports whether an account holds a permission now, for work that goes on
+// without a request, such as an open session.
+func (s *Users) Can(userID string, perm rbac.Permission) bool {
+	return s.engine.Allowed(userID, Domain, perm)
+}
+
 // Any reports whether an account exists.
 func (s *Users) Any(ctx context.Context) (bool, error) {
 	return anyUser(ctx, s.store.db.Read())

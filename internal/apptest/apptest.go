@@ -395,3 +395,9 @@ func (c *Client) Want(status int, method, path string, body, out any, header ...
 	}
 	return res.Header
 }
+
+// DataDir is where the server keeps its files.
+func (s *Server) DataDir() string { return s.cfg.Data.Dir }
+
+// HTTP returns the client with the browser's cookies, for a WebSocket.
+func (c *Client) HTTP() *http.Client { return c.http }

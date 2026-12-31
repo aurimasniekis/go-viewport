@@ -66,9 +66,10 @@ fn run(out: &Out) -> Result<&'static str, Failure> {
     let body = zeroize::Zeroizing::new(body);
     let start: Start = serde_json::from_slice(&body).map_err(|e| broken(format!("start message: {e}")))?;
     drop(body);
-    if start.pins_only {
-        trust_nobody().map_err(|e| broken(format!("trust store: {e}")))?;
-    }
+    let trust = match start.pins_only {
+        true => Some(trust_nobody().map_err(|e| broken(format!("trust store: {e}")))?),
+        false => None,
+    };
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -91,12 +92,15 @@ fn run(out: &Out) -> Result<&'static str, Failure> {
     runtime.spawn(report(Arc::clone(&handle), out.clone()));
     let end = runtime.block_on(session.run());
     handle.screen.close();
+    if let Some(file) = trust {
+        let _ = std::fs::remove_file(file);
+    }
     end
 }
 
 /// Makes the platform trust one authority whose key no longer exists, so that
 /// every certificate comes to the callback that compares the pins.
-fn trust_nobody() -> std::io::Result<()> {
+fn trust_nobody() -> std::io::Result<std::path::PathBuf> {
     let path = std::env::temp_dir().join(format!("viewport-worker-{}.pem", std::process::id()));
     std::fs::write(&path, include_str!("nobody.pem"))?;
     // SAFETY: no other thread runs yet that reads the environment.
@@ -104,7 +108,7 @@ fn trust_nobody() -> std::io::Result<()> {
         std::env::set_var("SSL_CERT_FILE", &path);
         std::env::remove_var("SSL_CERT_DIR");
     }
-    Ok(())
+    Ok(path)
 }
 
 fn listen(handle: &Handle) {

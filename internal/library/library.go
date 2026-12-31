@@ -58,17 +58,31 @@ type Caller struct {
 	Can    func(rbac.Permission) bool
 }
 
-// caller reads the principal of ctx. Without one nothing is allowed.
+type asKey struct{}
+
+// As returns a context in which the library acts for a user without a
+// request, with what that user may do at that moment.
+func As(ctx context.Context, userID string) context.Context {
+	return context.WithValue(ctx, asKey{}, userID)
+}
+
+// caller reads who asks from ctx. Without anybody nothing is allowed.
 func (s *Service) caller(ctx context.Context) (Caller, error) {
-	p, ok := webapi.PrincipalFrom(ctx)
-	if !ok {
-		return Caller{}, apperr.New(apperr.CodeUnauthenticated, "sign in first")
+	var c Caller
+	if id, ok := ctx.Value(asKey{}).(string); ok {
+		c = Caller{UserID: id, Can: func(p rbac.Permission) bool { return s.users.Can(id, p) }}
+	} else if p, ok := webapi.PrincipalFrom(ctx); ok {
+		c = Caller{UserID: p.UserID, Can: p.Can}
+	} else {
+		return c, apperr.New(apperr.CodeUnauthenticated, "sign in first")
 	}
-	c := Caller{UserID: p.UserID, Can: p.Can}
 	// A token carries no roles, but its owner has them.
-	u, err := s.users.Get(ctx, p.UserID)
+	u, err := s.users.Get(ctx, c.UserID)
 	if err != nil {
 		return c, err
+	}
+	if u.Disabled {
+		return c, apperr.New(apperr.CodeForbidden, "the account is disabled")
 	}
 	for _, r := range u.Roles {
 		c.Roles = append(c.Roles, string(r))

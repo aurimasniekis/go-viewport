@@ -35,6 +35,8 @@ var General = Define("general", "General", func() GeneralValues { return General
 
 // RetentionValues say after how many days history is deleted. 0 keeps it.
 type RetentionValues struct {
+	SessionsDays   int `json:"sessions_days" minimum:"0" maximum:"36500" doc:"The history of ended sessions; 0: keep forever"`
+	TransfersDays  int `json:"transfers_days" minimum:"0" maximum:"36500" doc:"Names and sizes of transferred files; 0: keep forever"`
 	AuditDays      int `json:"audit_days" minimum:"0" maximum:"36500" doc:"Audit events; 0: keep forever"`
 	MCPDays        int `json:"mcp_days" minimum:"0" maximum:"36500" doc:"The log of MCP tool calls; 0: keep forever"`
 	DeliveriesDays int `json:"deliveries_days" minimum:"0" maximum:"36500" doc:"Finished webhook deliveries and published events; 0: keep forever"`
@@ -44,8 +46,12 @@ type RetentionValues struct {
 //
 //nolint:gochecknoglobals // read-only definition
 var Retention = Define("retention", "Retention",
-	func() RetentionValues { return RetentionValues{AuditDays: 365, MCPDays: 30, DeliveriesDays: 30} },
+	func() RetentionValues {
+		return RetentionValues{SessionsDays: 180, TransfersDays: 30, AuditDays: 180, MCPDays: 30, DeliveriesDays: 30}
+	},
 	func(s *RetentionValues, v *apperr.Validation) {
+		v.Check(s.SessionsDays >= 0, "sessions_days", "must not be negative")
+		v.Check(s.TransfersDays >= 0, "transfers_days", "must not be negative")
 		v.Check(s.AuditDays >= 0, "audit_days", "must not be negative")
 		v.Check(s.MCPDays >= 0, "mcp_days", "must not be negative")
 		v.Check(s.DeliveriesDays >= 0, "deliveries_days", "must not be negative")

@@ -311,7 +311,7 @@ func (e *Effective) Restrict(p Policy, l Limit) {
 	f := meet(meet(*o.Files, p.Files, files), mode(l.Upload, l.Download, files), files)
 	set("files", f != *o.Files)
 	o.Clipboard, o.Files = &c, &f
-	if *o.Audio == "local" && !(p.Audio && l.Audio) {
+	if *o.Audio == "local" && (!p.Audio || !l.Audio) {
 		o.Audio = ptr("off")
 		set("audio", true)
 	}
@@ -369,4 +369,15 @@ func EncodingOf(o Options, maxFPS int) Encoding {
 		e.FPS = maxFPS
 	}
 	return e
+}
+
+// Merge returns o with everything that is set in top.
+func (o Options) Merge(top Options) Options {
+	to, from := reflect.ValueOf(&o).Elem(), reflect.ValueOf(&top).Elem()
+	for i := range from.NumField() {
+		if !from.Field(i).IsNil() {
+			to.Field(i).Set(from.Field(i))
+		}
+	}
+	return o
 }

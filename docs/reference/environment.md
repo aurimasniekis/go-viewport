@@ -29,6 +29,9 @@
 | `VIEWPORT_AUTH_OIDC_GROUPS` | `auth.oidc.groups` | list of string |  | With provisioning=jit: groups (the groups claim) of which a new account must have one. |
 | `VIEWPORT_AUTH_OIDC_REQUIRE_SECOND_FACTOR` | `auth.oidc.require_second_factor` | boolean |  | Ask users who turned on two-factor authentication for their code after a single sign-on too. |
 | `VIEWPORT_AUTH_OIDC_ALLOW_PRIVATE_NETWORK` | `auth.oidc.allow_private_network` | boolean |  | Allow the provider on a private or loopback address. Default: public addresses only. |
+| `VIEWPORT_RDP_WORKER` | `rdp.worker` | string |  | Path of viewport-worker. Default: next to the viewport program, then PATH. |
+| `VIEWPORT_RDP_CA_FILE` | `rdp.ca_file` | string |  | PEM file with the certificate authorities that may sign the certificates of remote machines, in place of the system's. Linux only; elsewhere add them to the system. |
+| `VIEWPORT_RDP_SECRETS_DIR` | `rdp.secrets_dir` | string |  | Directory with one file for each password that external credentials refer to, such as mounted secrets. Empty: no external credentials. |
 | `VIEWPORT_FEATURES_USERS` | `features.users` | boolean | `true` | User administration. Off: accounts are made by bootstrap, setup, create-admin and single sign-on only. |
 | `VIEWPORT_FEATURES_API_TOKENS` | `features.api_tokens` | boolean | `true` | Personal API tokens. mcp and terralink need them. |
 | `VIEWPORT_FEATURES_AUDIT` | `features.audit` | boolean | `true` | Reading and verifying the audit log. Events are recorded even when it is off. |

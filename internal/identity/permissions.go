@@ -56,8 +56,8 @@ type Permission struct {
 
 //nolint:gochecknoglobals // read-only definitions
 var roles = []RoleInfo{
-	{ID: RoleViewer, Label: "Viewer", Description: "Sees the application's content."},
-	{ID: RoleEditor, Label: "Editor", Description: "Also changes the application's content."},
+	{ID: RoleViewer, Label: "Viewer", Description: "Opens the connections shared with them."},
+	{ID: RoleEditor, Label: "Editor", Description: "Also adds connections, folders and profiles, and connects anywhere the rules allow."},
 	{ID: RoleAdmin, Label: "Administrator", Description: "Does everything, including users and settings."},
 }
 

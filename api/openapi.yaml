@@ -1,5 +1,23 @@
 components:
   schemas:
+    Add-certificateRequest:
+      additionalProperties: false
+      properties:
+        host:
+          type: string
+        port:
+          format: int64
+          maximum: 65535
+          minimum: 1
+          type: integer
+        sha256:
+          description: SHA-256 fingerprint, with or without colons
+          type: string
+      required:
+        - host
+        - port
+        - sha256
+      type: object
     ApperrFieldError:
       additionalProperties: false
       properties:
@@ -78,6 +96,15 @@ components:
         - ok
         - events
       type: object
+    BodyStruct { URL string "json:\"url\" doc:\"The person has to be signed in to ViewPort\"" }Body:
+      additionalProperties: false
+      properties:
+        url:
+          description: The person has to be signed in to ViewPort
+          type: string
+      required:
+        - url
+      type: object
     BuildinfoInfo:
       additionalProperties: false
       properties:
@@ -99,6 +126,65 @@ components:
         - version
         - go_version
         - platform
+      type: object
+    DestinationValues:
+      additionalProperties: false
+      properties:
+        allow_loopback:
+          description: Allow the machine ViewPort itself runs on
+          type: boolean
+        allowed_hosts:
+          description: "Names or patterns such as *.example.com, or addresses. Empty: every host the networks allow."
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+        allowed_networks:
+          description: "Networks such as 10.0.0.0/8. Empty: every private and public network."
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+        allowed_ports:
+          description: "Ports that may be connected to. Empty: every port."
+          items:
+            format: int64
+            type: integer
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        denied_hosts:
+          description: Names or patterns that are always refused
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+        denied_networks:
+          description: Networks that are always refused
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+        quick_connect:
+          description: Allow connecting to an address that is not in the library
+          type: boolean
+      required:
+        - allowed_hosts
+        - denied_hosts
+        - allowed_networks
+        - denied_networks
+        - allowed_ports
+        - allow_loopback
+        - quick_connect
       type: object
     HealthCheckResult:
       additionalProperties: false
@@ -706,6 +792,562 @@ components:
         - created_at
         - updated_at
       type: object
+    Import-connectionsRequest:
+      additionalProperties: false
+      properties:
+        connections:
+          items:
+            $ref: "#/components/schemas/LibraryConnectionInput"
+          maxItems: 1000
+          minItems: 1
+          type:
+            - array
+            - "null"
+        shared:
+          type: boolean
+      required:
+        - connections
+      type: object
+    Item:
+      additionalProperties: false
+      properties:
+        content:
+          contentEncoding: base64
+          description: The file in Base64
+          type: string
+        name:
+          maxLength: 255
+          type: string
+      required:
+        - name
+        - content
+      type: object
+    LibraryCertificate:
+      additionalProperties: false
+      properties:
+        etag:
+          description: "Entity tag of this version: send it as If-Match when updating"
+          type: string
+        host:
+          type: string
+        id:
+          type: string
+        issuer:
+          type: string
+        not_after:
+          format: date-time
+          type: string
+        not_before:
+          format: date-time
+          type: string
+        port:
+          format: int64
+          type: integer
+        seen_at:
+          format: date-time
+          type: string
+        sha256:
+          description: Fingerprint of the certificate
+          type: string
+        subject:
+          type: string
+        trusted:
+          type: boolean
+        trusted_at:
+          format: date-time
+          type: string
+        trusted_by:
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - host
+        - port
+        - sha256
+        - subject
+        - issuer
+        - trusted
+        - trusted_by
+        - seen_at
+        - version
+      type: object
+    LibraryConnection:
+      additionalProperties: false
+      properties:
+        access:
+          description: "Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder."
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        archived:
+          description: Keep it out of the library without deleting it
+          type: boolean
+        created_at:
+          format: date-time
+          type: string
+        credential_id:
+          description: "Saved credential to sign in with; empty: ask for the password at every connection"
+          type: string
+        description:
+          maxLength: 2000
+          type: string
+        domain:
+          maxLength: 255
+          type: string
+        editable:
+          description: You may change it
+          type: boolean
+        etag:
+          description: "Entity tag of this version: send it as If-Match when updating"
+          type: string
+        favorite:
+          description: One of your favorites
+          type: boolean
+        folder_id:
+          type: string
+        host:
+          description: Name or address of the machine
+          maxLength: 253
+          minLength: 1
+          type: string
+        id:
+          type: string
+        last_connected_at:
+          description: When you last connected
+          format: date-time
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+        port:
+          default: 3389
+          format: int64
+          maximum: 65535
+          minimum: 1
+          type: integer
+        position:
+          description: Place among your favorites, from 1
+          format: int64
+          type: integer
+        profile_id:
+          description: Profile the connection inherits options from
+          type: string
+        shared:
+          description: Belongs to everyone who has access and not to one person
+          type: boolean
+        tags:
+          description: Lower-case letters, digits and dashes
+          items:
+            type: string
+          maxItems: 20
+          type:
+            - array
+            - "null"
+        updated_at:
+          format: date-time
+          type: string
+        username:
+          description: User name to offer when no credential is saved
+          maxLength: 255
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - shared
+        - editable
+        - favorite
+        - position
+        - created_at
+        - updated_at
+        - version
+        - name
+        - host
+      type: object
+    LibraryConnectionInput:
+      additionalProperties: false
+      properties:
+        access:
+          description: "Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder."
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        archived:
+          description: Keep it out of the library without deleting it
+          type: boolean
+        credential_id:
+          description: "Saved credential to sign in with; empty: ask for the password at every connection"
+          type: string
+        description:
+          maxLength: 2000
+          type: string
+        domain:
+          maxLength: 255
+          type: string
+        folder_id:
+          type: string
+        host:
+          description: Name or address of the machine
+          maxLength: 253
+          minLength: 1
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+        port:
+          default: 3389
+          format: int64
+          maximum: 65535
+          minimum: 1
+          type: integer
+        profile_id:
+          description: Profile the connection inherits options from
+          type: string
+        tags:
+          description: Lower-case letters, digits and dashes
+          items:
+            type: string
+          maxItems: 20
+          type:
+            - array
+            - "null"
+        username:
+          description: User name to offer when no credential is saved
+          maxLength: 255
+          type: string
+      required:
+        - name
+        - host
+      type: object
+    LibraryCredential:
+      additionalProperties: false
+      properties:
+        connections:
+          description: How many connections use it
+          format: int64
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        domain:
+          maxLength: 255
+          type: string
+        etag:
+          description: "Entity tag of this version: send it as If-Match when updating"
+          type: string
+        has_password:
+          type: boolean
+        hosts:
+          description: Hosts it may be used for, as names, patterns or networks. A shared credential goes only to these, unless somebody with credentials:manage attached it.
+          items:
+            type: string
+          maxItems: 200
+          type:
+            - array
+            - "null"
+        id:
+          type: string
+        kind:
+          description: "password: ViewPort keeps it, encrypted. external: ViewPort reads it from a file on the server at every connection."
+          enum:
+            - password
+            - external
+          type: string
+        last_used_at:
+          format: date-time
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        password:
+          description: Never returned; has_password says one is stored. Leave it out to keep it.
+          maxLength: 1024
+          type: string
+          writeOnly: true
+        reference:
+          description: Name of the file in the secrets directory, for the external kind
+          maxLength: 255
+          type: string
+        shared:
+          type: boolean
+        updated_at:
+          format: date-time
+          type: string
+        username:
+          maxLength: 255
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - shared
+        - has_password
+        - connections
+        - created_at
+        - updated_at
+        - version
+        - name
+        - kind
+      type: object
+    LibraryCredentialInput:
+      additionalProperties: false
+      properties:
+        domain:
+          maxLength: 255
+          type: string
+        hosts:
+          description: Hosts it may be used for, as names, patterns or networks. A shared credential goes only to these, unless somebody with credentials:manage attached it.
+          items:
+            type: string
+          maxItems: 200
+          type:
+            - array
+            - "null"
+        kind:
+          description: "password: ViewPort keeps it, encrypted. external: ViewPort reads it from a file on the server at every connection."
+          enum:
+            - password
+            - external
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        password:
+          description: Never returned; has_password says one is stored. Leave it out to keep it.
+          maxLength: 1024
+          type: string
+          writeOnly: true
+        reference:
+          description: Name of the file in the secrets directory, for the external kind
+          maxLength: 255
+          type: string
+        username:
+          maxLength: 255
+          type: string
+      required:
+        - name
+        - kind
+      type: object
+    LibraryExported:
+      additionalProperties: false
+      properties:
+        connections:
+          items:
+            $ref: "#/components/schemas/LibraryConnectionInput"
+          type:
+            - array
+            - "null"
+        format:
+          enum:
+            - viewport/1
+          type: string
+      required:
+        - format
+        - connections
+      type: object
+    LibraryFolder:
+      additionalProperties: false
+      properties:
+        access:
+          description: "Who sees a shared folder, as role:<role> or user:<id>. Empty: as its parent, and at the top everyone."
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        created_at:
+          format: date-time
+          type: string
+        etag:
+          description: "Entity tag of this version: send it as If-Match when updating"
+          type: string
+        id:
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+          description: Options its connections inherit
+        parent_id:
+          description: "Folder this one is in; empty: the top"
+          type: string
+        shared:
+          description: Belongs to everyone and not to one person
+          type: boolean
+        updated_at:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - shared
+        - created_at
+        - updated_at
+        - version
+        - name
+      type: object
+    LibraryFolderInput:
+      additionalProperties: false
+      properties:
+        access:
+          description: "Who sees a shared folder, as role:<role> or user:<id>. Empty: as its parent, and at the top everyone."
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+          description: Options its connections inherit
+        parent_id:
+          description: "Folder this one is in; empty: the top"
+          type: string
+      required:
+        - name
+      type: object
+    LibraryImportItem:
+      additionalProperties: false
+      properties:
+        connection:
+          $ref: "#/components/schemas/LibraryConnectionInput"
+        duplicate:
+          description: Name of a connection that leads to the same machine already
+          type: string
+        error:
+          description: Why the file cannot be used
+          type: string
+        file:
+          type: string
+        notes:
+          items:
+            $ref: "#/components/schemas/RdpfileNote"
+          type:
+            - array
+            - "null"
+      required:
+        - file
+        - connection
+        - notes
+      type: object
+    LibraryProfile:
+      additionalProperties: false
+      properties:
+        connections:
+          description: How many connections use it
+          format: int64
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        description:
+          maxLength: 2000
+          type: string
+        etag:
+          description: "Entity tag of this version: send it as If-Match when updating"
+          type: string
+        id:
+          type: string
+        name:
+          description: Unique, whatever the case
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+        updated_at:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - connections
+        - created_at
+        - updated_at
+        - version
+        - name
+      type: object
+    LibraryProfileInput:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 2000
+          type: string
+        name:
+          description: Unique, whatever the case
+          maxLength: 100
+          minLength: 1
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+      required:
+        - name
+      type: object
+    ListCertificateBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryCertificate"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    ListConnectionBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryConnection"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    ListCredentialBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryCredential"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     ListEventTypeBody:
       additionalProperties: false
       properties:
@@ -718,12 +1360,48 @@ components:
       required:
         - items
       type: object
+    ListFolderBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryFolder"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    ListImportItemBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryImportItem"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     ListMCPToolBody:
       additionalProperties: false
       properties:
         items:
           items:
             $ref: "#/components/schemas/HttpapiMCPTool"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    ListProfileBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryProfile"
           type:
             - array
             - "null"
@@ -754,6 +1432,18 @@ components:
       required:
         - items
       type: object
+    ListViewBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SessionsView"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     ListWebhookBody:
       additionalProperties: false
       properties:
@@ -765,6 +1455,281 @@ components:
             - "null"
       required:
         - items
+      type: object
+    Options:
+      additionalProperties: false
+      properties:
+        admin_session:
+          description: Ask for the administrative session
+          type: boolean
+        alternate_shell:
+          description: Program to start instead of the desktop, when the server allows it
+          maxLength: 255
+          type: string
+        animations:
+          description: Show menu and window animations
+          type: boolean
+        audio:
+          description: "local: play sound in the browser. remote: play it on the remote machine."
+          enum:
+            - local
+            - remote
+            - "off"
+          type: string
+        auto_reconnect:
+          description: Connect again when the line to the remote machine breaks
+          type: boolean
+        client_name:
+          description: Name of the client the remote machine sees
+          maxLength: 15
+          type: string
+        clipboard:
+          description: Directions clipboard text may take
+          enum:
+            - disabled
+            - local_to_remote
+            - remote_to_local
+            - bidirectional
+          type: string
+        command_key:
+          description: What the Command key of a Mac is
+          enum:
+            - control
+            - windows
+          type: string
+        composition:
+          description: Allow desktop composition
+          type: boolean
+        connect_timeout:
+          description: Seconds to wait for the remote machine
+          format: int64
+          maximum: 120
+          minimum: 5
+          type: integer
+        detail:
+          description: "Detail of pictures and video for the custom quality; 100: exact"
+          format: int64
+          maximum: 100
+          minimum: 10
+          type: integer
+        display_mode:
+          description: "dynamic: the remote desktop takes the size of the window. fixed: it keeps width and height."
+          enum:
+            - dynamic
+            - fixed
+          type: string
+        files:
+          description: Directions files may take
+          enum:
+            - disabled
+            - upload_only
+            - download_only
+            - bidirectional
+          type: string
+        font_smoothing:
+          description: Smooth the edges of text
+          type: boolean
+        fps:
+          description: "Frames each second for the custom quality; 0: no limit"
+          format: int64
+          maximum: 60
+          minimum: 0
+          type: integer
+        height:
+          description: Height of the desktop in pixels, for the fixed mode
+          format: int64
+          maximum: 4320
+          minimum: 480
+          type: integer
+        hidpi:
+          description: Use every pixel of a high-density screen, with larger text on the remote machine
+          type: boolean
+        keyboard_layout:
+          description: "Windows ID of the keyboard layout, such as 0x00000427 for Lithuanian; empty: the remote machine's"
+          pattern: ^(0x[0-9a-fA-F]{8}|)$
+          type: string
+        keyboard_mode:
+          description: "physical: keys by their position, as shortcuts need. text: the characters the local layout makes."
+          enum:
+            - physical
+            - text
+          type: string
+        load_balance_info:
+          description: Routing token for a connection broker
+          maxLength: 255
+          type: string
+        max_pixels:
+          description: The most pixels a dynamic desktop may have
+          format: int64
+          maximum: 33177600
+          minimum: 307200
+          type: integer
+        natural_scroll:
+          description: Turn the direction of the wheel around
+          type: boolean
+        pinned_only:
+          description: Accept only certificates trusted for this address, also when an authority signed another
+          type: boolean
+        pointer_speed:
+          description: Speed of the pointer in touchpad mode, in percent
+          format: int64
+          maximum: 400
+          minimum: 25
+          type: integer
+        quality:
+          description: How much detail is kept when the line is slow
+          enum:
+            - automatic
+            - low_bandwidth
+            - balanced
+            - high
+            - maximum
+            - mobile
+            - custom
+          type: string
+        release_on_blur:
+          description: Release pressed keys when the window loses the focus
+          type: boolean
+        require_nla:
+          description: Refuse a server without network level authentication
+          type: boolean
+        scaling:
+          description: How a desktop that does not match the window is shown
+          enum:
+            - fit
+            - actual
+            - fit_width
+            - fit_height
+          type: string
+        scroll_speed:
+          description: Speed of scrolling, in percent
+          format: int64
+          maximum: 400
+          minimum: 25
+          type: integer
+        show_statistics:
+          description: Show the statistics overlay at the start
+          type: boolean
+        themes:
+          description: Show the remote desktop's themes
+          type: boolean
+        toolbar_auto_hide:
+          description: Hide the toolbar while it is not used
+          type: boolean
+        toolbar_placement:
+          description: Edge of the screen the toolbar is at
+          enum:
+            - top
+            - bottom
+            - left
+            - right
+          type: string
+        touch_mode:
+          description: "touchpad: the finger moves the pointer. direct: the finger is the pointer."
+          enum:
+            - touchpad
+            - direct
+          type: string
+        view_only:
+          description: Show the desktop without sending keyboard, mouse or touch
+          type: boolean
+        wallpaper:
+          description: Show the remote desktop's wallpaper
+          type: boolean
+        width:
+          description: Width of the desktop in pixels, for the fixed mode
+          format: int64
+          maximum: 7680
+          minimum: 640
+          type: integer
+        window_drag:
+          description: Show the contents of a window while it moves
+          type: boolean
+        work_dir:
+          description: Folder that program starts in
+          maxLength: 255
+          type: string
+      type: object
+    OptionsEffective:
+      additionalProperties: false
+      properties:
+        options:
+          $ref: "#/components/schemas/Options"
+        origins:
+          additionalProperties:
+            $ref: "#/components/schemas/OptionsOrigin"
+          type: object
+      required:
+        - options
+        - origins
+      type: object
+    OptionsOrigin:
+      additionalProperties: false
+      properties:
+        name:
+          description: Name of the profile or folder
+          type: string
+        source:
+          enum:
+            - default
+            - profile
+            - folder
+            - connection
+            - user
+            - session
+            - policy
+          type: string
+      required:
+        - source
+      type: object
+    OptionsPolicy:
+      additionalProperties: false
+      properties:
+        audio:
+          description: Allow the sound of the remote machine in the browser
+          type: boolean
+        clipboard:
+          description: Directions clipboard text may take at most
+          enum:
+            - disabled
+            - local_to_remote
+            - remote_to_local
+            - bidirectional
+          type: string
+        files:
+          description: Directions files may take at most
+          enum:
+            - disabled
+            - upload_only
+            - download_only
+            - bidirectional
+          type: string
+        max_fps:
+          description: "Frames each second at most; 0: no limit"
+          format: int64
+          maximum: 60
+          minimum: 0
+          type: integer
+        max_pixels:
+          description: The most pixels any desktop may have
+          format: int64
+          maximum: 33177600
+          minimum: 307200
+          type: integer
+        pinned_only:
+          description: Accept only certificates trusted for their address, everywhere
+          type: boolean
+        require_nla:
+          description: Refuse every server without network level authentication
+          type: boolean
+      required:
+        - clipboard
+        - files
+        - audio
+        - require_nla
+        - pinned_only
+        - max_pixels
+        - max_fps
       type: object
     PageAuditEvent:
       additionalProperties: false
@@ -810,6 +1775,35 @@ components:
           type: string
       required:
         - items
+      type: object
+    PageView:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SessionsView"
+          type:
+            - array
+            - "null"
+        next_cursor:
+          description: Cursor of the next page; absent on the last page
+          type: string
+      required:
+        - items
+      type: object
+    Preview-importRequest:
+      additionalProperties: false
+      properties:
+        files:
+          items:
+            $ref: "#/components/schemas/Item"
+          maxItems: 200
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - files
       type: object
     ProblemError:
       additionalProperties: false
@@ -1054,6 +2048,42 @@ components:
         - object
         - action
       type: object
+    RdpfileNote:
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        kind:
+          description: "applied: taken over. unsupported: ViewPort cannot do this. ignored: it does not matter here. security: it concerns safety, look at it. conflict: another line says something else. invalid: the value makes no sense."
+          enum:
+            - applied
+            - unsupported
+            - ignored
+            - security
+            - conflict
+            - invalid
+          type: string
+        message:
+          type: string
+      required:
+        - key
+        - kind
+        - message
+      type: object
+    Reconnect-sessionRequest:
+      additionalProperties: false
+      properties:
+        height:
+          format: int64
+          maximum: 16384
+          minimum: 0
+          type: integer
+        width:
+          format: int64
+          maximum: 16384
+          minimum: 0
+          type: integer
+      type: object
     ReportDatabaseStruct:
       additionalProperties: false
       properties:
@@ -1081,6 +2111,21 @@ components:
       required:
         - total_bytes
         - free_bytes
+      type: object
+    Retry-sessionRequest:
+      additionalProperties: false
+      properties:
+        domain:
+          maxLength: 255
+          type: string
+        password:
+          description: Leave it out to use the same one
+          maxLength: 1024
+          type: string
+          writeOnly: true
+        username:
+          maxLength: 255
+          type: string
       type: object
     SchedulerStatus:
       additionalProperties: false
@@ -1125,6 +2170,427 @@ components:
         - last_error
         - runs
         - failures
+      type: object
+    SessionsChange:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        result:
+          description: "applied: at once. reconnect: with the next connection. restricted: the policy or your permissions keep it as it is."
+          enum:
+            - applied
+            - reconnect
+            - restricted
+          type: string
+      required:
+        - name
+        - result
+      type: object
+    SessionsLimits:
+      additionalProperties: false
+      properties:
+        clipboard_kib:
+          description: The largest clipboard text
+          format: int64
+          maximum: 16384
+          minimum: 1
+          type: integer
+        detach_seconds:
+          description: How long a session goes on without a browser
+          format: int64
+          maximum: 86400
+          minimum: 0
+          type: integer
+        file_mib:
+          description: The largest file
+          format: int64
+          maximum: 102400
+          minimum: 1
+          type: integer
+        idle_minutes:
+          description: "Minutes without keyboard, mouse or touch until a session ends; 0: never"
+          format: int64
+          maximum: 10080
+          minimum: 0
+          type: integer
+        max_hours:
+          description: "Hours until a session ends in any case; 0: never"
+          format: int64
+          maximum: 720
+          minimum: 0
+          type: integer
+        max_per_host:
+          description: "Sessions to one machine at the same time; 0: no limit"
+          format: int64
+          maximum: 1000
+          minimum: 0
+          type: integer
+        max_per_user:
+          description: Sessions of one person at the same time
+          format: int64
+          maximum: 1000
+          minimum: 1
+          type: integer
+        max_sessions:
+          description: Sessions at the same time
+          format: int64
+          maximum: 1000
+          minimum: 1
+          type: integer
+        reconnect_attempts:
+          description: How often a broken connection is tried again
+          format: int64
+          maximum: 20
+          minimum: 0
+          type: integer
+        session_files_mib:
+          description: Uploaded files one session may hold on the server
+          format: int64
+          maximum: 102400
+          minimum: 1
+          type: integer
+        transfers:
+          description: Downloads of one session at the same time
+          format: int64
+          maximum: 20
+          minimum: 1
+          type: integer
+      required:
+        - max_sessions
+        - max_per_user
+        - max_per_host
+        - detach_seconds
+        - idle_minutes
+        - max_hours
+        - reconnect_attempts
+        - clipboard_kib
+        - file_mib
+        - session_files_mib
+        - transfers
+      type: object
+    SessionsNewFile:
+      additionalProperties: false
+      properties:
+        name:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        size:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - name
+        - size
+      type: object
+    SessionsOptionsResult:
+      additionalProperties: false
+      properties:
+        changes:
+          items:
+            $ref: "#/components/schemas/SessionsChange"
+          type:
+            - array
+            - "null"
+        session:
+          $ref: "#/components/schemas/SessionsView"
+      required:
+        - session
+        - changes
+      type: object
+    SessionsProblem:
+      additionalProperties: false
+      properties:
+        certificate:
+          $ref: "#/components/schemas/LibraryCertificate"
+          description: The certificate that is not trusted
+        class:
+          description: What kind of problem it is, such as authentication, certificate or timeout
+          type: string
+        message:
+          type: string
+        reason:
+          description: What is wrong with it
+          type: string
+        retry:
+          description: The session can be tried again
+          type: boolean
+      required:
+        - class
+        - message
+        - retry
+      type: object
+    SessionsStartInput:
+      additionalProperties: false
+      properties:
+        connection_id:
+          description: Connection of the library; leave it out for a quick connection to host
+          type: string
+        credential_id:
+          description: One of your own credentials, in place of a password
+          type: string
+        domain:
+          maxLength: 255
+          type: string
+        height:
+          format: int64
+          maximum: 16384
+          minimum: 0
+          type: integer
+        host:
+          maxLength: 253
+          type: string
+        options:
+          $ref: "#/components/schemas/Options"
+          description: Choices for this session only
+        password:
+          description: Kept in memory while the session lasts, to reconnect. Never stored.
+          maxLength: 1024
+          type: string
+          writeOnly: true
+        port:
+          format: int64
+          maximum: 65535
+          minimum: 1
+          type: integer
+        profile_id:
+          description: Profile for a quick connection
+          type: string
+        scale:
+          description: Scale of the screen in percent
+          format: int64
+          maximum: 500
+          minimum: 0
+          type: integer
+        username:
+          maxLength: 255
+          type: string
+        width:
+          description: Size of the window in pixels
+          format: int64
+          maximum: 16384
+          minimum: 0
+          type: integer
+      type: object
+    SessionsStatus:
+      additionalProperties: false
+      properties:
+        last:
+          $ref: "#/components/schemas/SessionsView"
+          description: The latest session of it that you may see
+        open:
+          description: Your sessions on it that are open now
+          items:
+            $ref: "#/components/schemas/SessionsView"
+          type:
+            - array
+            - "null"
+      required:
+        - open
+      type: object
+    SessionsTicket:
+      additionalProperties: false
+      properties:
+        subprotocol:
+          type: string
+        ticket:
+          description: Send it as the second WebSocket subprotocol, ticket.<value>, within 30 seconds
+          type: string
+      required:
+        - ticket
+        - subprotocol
+      type: object
+    SessionsTransfer:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        direction:
+          enum:
+            - upload
+            - download
+          type: string
+        done:
+          format: int64
+          type: integer
+        id:
+          type: string
+        index:
+          format: int64
+          type: integer
+        name:
+          type: string
+        session_id:
+          type: string
+        size:
+          format: int64
+          type: integer
+        state:
+          description: "ready: it is on the clipboard of the remote machine and can be pasted there"
+          enum:
+            - running
+            - ready
+            - completed
+            - failed
+            - canceled
+          type: string
+        upload:
+          description: The upload the file belongs to
+          format: int32
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - session_id
+        - direction
+        - index
+        - name
+        - size
+        - done
+        - state
+        - created_at
+      type: object
+    SessionsUploadView:
+      additionalProperties: false
+      properties:
+        chunk_size:
+          description: Send every file in pieces of at most this many bytes, in order
+          format: int64
+          type: integer
+        files:
+          items:
+            $ref: "#/components/schemas/SessionsTransfer"
+          type:
+            - array
+            - "null"
+        upload:
+          format: int32
+          minimum: 0
+          type: integer
+      required:
+        - upload
+        - chunk_size
+        - files
+      type: object
+    SessionsView:
+      additionalProperties: false
+      properties:
+        attached:
+          description: A browser shows it now
+          type: boolean
+        attempt:
+          description: Which try to reconnect this is
+          format: int64
+          type: integer
+        bytes_sent:
+          format: int64
+          type: integer
+        client_ip:
+          type: string
+        connected_at:
+          format: date-time
+          type: string
+        connection_id:
+          description: Empty for a quick connection
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        end_message:
+          type: string
+        end_reason:
+          type: string
+        ended_at:
+          format: date-time
+          type: string
+        height:
+          format: int64
+          type: integer
+        host:
+          type: string
+        id:
+          type: string
+        max_file:
+          description: The largest file in bytes
+          format: int64
+          type: integer
+        max_text:
+          description: The longest clipboard text in bytes
+          format: int64
+          type: integer
+        name:
+          type: string
+        options:
+          $ref: "#/components/schemas/OptionsEffective"
+        port:
+          format: int64
+          type: integer
+        problem:
+          $ref: "#/components/schemas/SessionsProblem"
+        reconnects:
+          format: int64
+          type: integer
+        remote_user:
+          type: string
+        resizable:
+          description: The remote desktop changes its size without a new connection
+          type: boolean
+        state:
+          enum:
+            - created
+            - authorizing
+            - connecting
+            - connected
+            - detached
+            - reconnecting
+            - disconnected
+            - failed
+            - expired
+          type: string
+        user_id:
+          type: string
+        username:
+          type: string
+        version:
+          format: int64
+          type: integer
+        width:
+          format: int64
+          type: integer
+      required:
+        - id
+        - user_id
+        - username
+        - connection_id
+        - name
+        - host
+        - port
+        - remote_user
+        - state
+        - client_ip
+        - created_at
+        - end_reason
+        - end_message
+        - reconnects
+        - bytes_sent
+        - version
+        - attached
+        - resizable
+      type: object
+    Set-favoritesRequest:
+      additionalProperties: false
+      properties:
+        connection_ids:
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - connection_ids
       type: object
     SettingsGeneralValues:
       additionalProperties: false
@@ -1213,7 +2679,21 @@ components:
           maximum: 36500
           minimum: 0
           type: integer
+        sessions_days:
+          description: "The history of ended sessions; 0: keep forever"
+          format: int64
+          maximum: 36500
+          minimum: 0
+          type: integer
+        transfers_days:
+          description: "Names and sizes of transferred files; 0: keep forever"
+          format: int64
+          maximum: 36500
+          minimum: 0
+          type: integer
       required:
+        - sessions_days
+        - transfers_days
         - audit_days
         - mcp_days
         - deliveries_days
@@ -1234,6 +2714,20 @@ components:
       required:
         - allow_http
         - allowed_networks
+      type: object
+    Start-uploadRequest:
+      additionalProperties: false
+      properties:
+        files:
+          items:
+            $ref: "#/components/schemas/SessionsNewFile"
+          maxItems: 200
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - files
       type: object
     StorageCategoryUsage:
       additionalProperties: false
@@ -1302,6 +2796,13 @@ components:
         - disk
         - categories
         - checked_at
+      type: object
+    Trust-certificateRequest:
+      additionalProperties: false
+      properties:
+        replace:
+          description: Trust the others of this machine no longer
+          type: boolean
       type: object
     WebapiConfirmation:
       additionalProperties: false
@@ -2237,6 +3738,699 @@ paths:
       tags:
         - Sign-in
       x-mcp-class: excluded
+  /certificates:
+    get:
+      description: Requires `certificates:trust`.
+      operationId: list-certificates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCertificateBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List certificates machines showed
+      tags:
+        - Certificates
+      x-mcp-class: read
+      x-mcp-permission: certificates:trust
+    post:
+      description: Requires `certificates:trust`.
+      operationId: add-certificate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Add-certificateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCertificate"
+          description: Created
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Trust a fingerprint for a machine
+      tags:
+        - Certificates
+      x-mcp-class: excluded
+      x-mcp-permission: certificates:trust
+  /certificates/{id}:
+    delete:
+      description: Requires `certificates:trust`.
+      operationId: delete-certificate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Forget a certificate
+      tags:
+        - Certificates
+      x-mcp-class: destructive
+      x-mcp-permission: certificates:trust
+  /certificates/{id}/trust:
+    post:
+      description: Requires `certificates:trust`.
+      operationId: trust-certificate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Trust-certificateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCertificate"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Trust a certificate a machine showed
+      tags:
+        - Certificates
+      x-mcp-class: excluded
+      x-mcp-permission: certificates:trust
+  /connections:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-connections
+      parameters:
+        - description: Words the name, description, host, tags or folder contain
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Words the name, description, host, tags or folder contain
+            maxLength: 200
+            type: string
+        - explode: false
+          in: query
+          name: tag
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: folder_id
+          schema:
+            type: string
+        - description: Only your favorites
+          explode: false
+          in: query
+          name: favorites
+          schema:
+            description: Only your favorites
+            type: boolean
+        - description: The archived connections instead of the others
+          explode: false
+          in: query
+          name: archived
+          schema:
+            description: The archived connections instead of the others
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListConnectionBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List and search connections
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    post:
+      description: Requires `connections:read`.
+      operationId: create-connection
+      parameters:
+        - description: Make it for everyone with access instead of only for you. Needs connections:write; without it connections:personal.
+          explode: false
+          in: query
+          name: shared
+          schema:
+            description: Make it for everyone with access instead of only for you. Needs connections:write; without it connections:personal.
+            type: boolean
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryConnectionInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryConnection"
+          description: Created
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Create a connection
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
+  /connections/{id}:
+    delete:
+      description: Requires `connections:read`.
+      operationId: delete-connection
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Delete a connection
+      tags:
+        - Library
+      x-mcp-class: destructive
+      x-mcp-permission: connections:read
+    get:
+      description: Requires `connections:read`.
+      operationId: get-connection
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryConnection"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a connection
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: update-connection
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryConnectionInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryConnection"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace a connection
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
+  /connections/{id}/effective:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-effective-options
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OptionsEffective"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get the options a session of yours would have, and where each comes from
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+  /connections/{id}/favorite:
+    delete:
+      description: Requires `connections:read`.
+      operationId: remove-favorite
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Take a connection out of your favorites
+      tags:
+        - Library
+      x-mcp-class: destructive
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: add-favorite
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Add a connection to your favorites
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
+  /connections/{id}/rdp:
+    get:
+      description: Requires `connections:read`.
+      operationId: export-rdp-file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Export a connection as a .rdp file, without a password
+      tags:
+        - Import and export
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+  /connections/{id}/status:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-connection-status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsStatus"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get your open sessions and the last one of a connection
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+  /connections/{id}/url:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-connection-url
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyStruct { URL string \"json:\\\"url\\\" doc:\\\"The person has to be signed in to ViewPort\\\"\" }Body"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get the address that opens a connection in a browser
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+  /credentials:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-credentials
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCredentialBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List credentials, without their passwords
+      tags:
+        - Credentials
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+    post:
+      description: Requires `connections:read`.
+      operationId: create-credential
+      parameters:
+        - description: For shared connections. Needs credentials:manage; without it credentials:personal.
+          explode: false
+          in: query
+          name: shared
+          schema:
+            description: For shared connections. Needs credentials:manage; without it credentials:personal.
+            type: boolean
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryCredentialInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCredential"
+          description: Created
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Save a credential
+      tags:
+        - Credentials
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+  /credentials/{id}:
+    delete:
+      description: Requires `connections:read`.
+      operationId: delete-credential
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Delete a credential
+      tags:
+        - Credentials
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+    get:
+      description: Requires `connections:read`.
+      operationId: get-credential
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCredential"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a credential, without its password
+      tags:
+        - Credentials
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: update-credential
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryCredentialInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCredential"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace a credential; without a password the stored one stays
+      tags:
+        - Credentials
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
   /event-types:
     get:
       description: Requires `webhooks:read`.
@@ -2262,6 +4456,94 @@ paths:
         - Webhooks
       x-mcp-class: read
       x-mcp-permission: webhooks:read
+  /export:
+    get:
+      description: Requires `connections:read`.
+      operationId: export-connections
+      parameters:
+        - description: Only these connections
+          explode: false
+          in: query
+          name: ids
+          schema:
+            description: Only these connections
+            items:
+              type: string
+            type:
+              - array
+              - "null"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryExported"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Export the connections you see, without passwords
+      tags:
+        - Import and export
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+  /favorites:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-favorites
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListConnectionBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List your favorite connections in your order
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: set-favorites
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Set-favoritesRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace your favorites and their order
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
   /features:
     get:
       operationId: get-features
@@ -2285,6 +4567,180 @@ paths:
       tags:
         - System
       x-mcp-class: read
+  /folders:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-folders
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFolderBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List folders
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    post:
+      description: Requires `connections:read`.
+      operationId: create-folder
+      parameters:
+        - description: Make it for everyone with access. Needs folders:manage; without it connections:personal.
+          explode: false
+          in: query
+          name: shared
+          schema:
+            description: Make it for everyone with access. Needs folders:manage; without it connections:personal.
+            type: boolean
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryFolderInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryFolder"
+          description: Created
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Create a folder
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
+  /folders/{id}:
+    delete:
+      description: Requires `connections:read`.
+      operationId: delete-folder
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Delete an empty folder
+      tags:
+        - Library
+      x-mcp-class: destructive
+      x-mcp-permission: connections:read
+    get:
+      description: Requires `connections:read`.
+      operationId: get-folder
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryFolder"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a folder
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: update-folder
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryFolderInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryFolder"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace a folder
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
   /health:
     get:
       description: Requires `system:read`.
@@ -2310,6 +4766,135 @@ paths:
         - System
       x-mcp-class: read
       x-mcp-permission: system:read
+  /history:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-connection-history
+      parameters:
+        - description: Opaque cursor from the next_cursor of a previous page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque cursor from the next_cursor of a previous page
+            type: string
+        - description: Maximum number of items
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum number of items
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: connection_id
+          schema:
+            type: string
+        - description: How the session ended
+          explode: false
+          in: query
+          name: state
+          schema:
+            description: How the session ended
+            enum:
+              - disconnected
+              - failed
+              - expired
+            type: string
+        - description: Those of everybody. Needs sessions:read-all.
+          explode: false
+          in: query
+          name: all
+          schema:
+            description: Those of everybody. Needs sessions:read-all.
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List sessions, the newest first
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+  /import:
+    post:
+      description: Requires `connections:read`.
+      operationId: import-connections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Import-connectionsRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListConnectionBody"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Create several connections, all or none
+      tags:
+        - Import and export
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
+  /import/preview:
+    post:
+      description: Requires `connections:read`.
+      operationId: preview-import
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preview-importRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListImportItemBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Read .rdp files or an export without saving anything
+      tags:
+        - Import and export
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
   /jobs:
     get:
       description: Requires `jobs:read`.
@@ -2459,6 +5044,61 @@ paths:
         - MCP
       x-mcp-class: excluded
       x-mcp-permission: mcp:read
+  /me/options:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-my-options
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Options"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get your preferences for every connection
+      tags:
+        - Library
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `connections:read`.
+      operationId: set-my-options
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Options"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Options"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace your preferences for every connection
+      tags:
+        - Library
+      x-mcp-class: write
+      x-mcp-permission: connections:read
   /preferences:
     get:
       operationId: get-preferences
@@ -2510,6 +5150,172 @@ paths:
       tags:
         - Preferences
       x-mcp-class: excluded
+  /profiles:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-connection-profiles
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProfileBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List connection profiles
+      tags:
+        - Profiles
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    post:
+      description: Requires `profiles:manage`.
+      operationId: create-connection-profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryProfileInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryProfile"
+          description: Created
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Create a connection profile
+      tags:
+        - Profiles
+      x-mcp-class: write
+      x-mcp-permission: profiles:manage
+  /profiles/{id}:
+    delete:
+      description: Requires `profiles:manage`.
+      operationId: delete-connection-profile
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Delete a connection profile
+      tags:
+        - Profiles
+      x-mcp-class: destructive
+      x-mcp-permission: profiles:manage
+    get:
+      description: Requires `connections:read`.
+      operationId: get-connection-profile
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryProfile"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a connection profile
+      tags:
+        - Profiles
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    put:
+      description: Requires `profiles:manage`.
+      operationId: update-connection-profile
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryProfileInput"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryProfile"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Replace a connection profile
+      tags:
+        - Profiles
+      x-mcp-class: write
+      x-mcp-permission: profiles:manage
   /pulse/status:
     get:
       description: Requires `settings:read`.
@@ -2561,6 +5367,441 @@ paths:
       summary: Connect to Pulse again with the stored settings
       tags:
         - Pulse
+      x-mcp-class: write
+      x-mcp-permission: settings:manage
+  /sessions:
+    get:
+      description: Requires `connections:read`.
+      operationId: list-my-sessions
+      parameters:
+        - description: Those of everybody. Needs sessions:read-all.
+          explode: false
+          in: query
+          name: all
+          schema:
+            description: Those of everybody. Needs sessions:read-all.
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: List open sessions
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+    post:
+      description: Requires `connections:connect`.
+      operationId: start-session
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionsStartInput"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsView"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Open a remote desktop
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
+  /sessions/{id}:
+    delete:
+      description: Requires `connections:read`.
+      operationId: end-session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Disconnect a session. Programs on the remote machine keep running.
+      tags:
+        - Sessions
+      x-mcp-class: destructive
+      x-mcp-permission: connections:read
+    get:
+      description: Requires `connections:read`.
+      operationId: get-session-status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a session, open or ended
+      tags:
+        - Sessions
+      x-mcp-class: read
+      x-mcp-permission: connections:read
+  /sessions/{id}/attach:
+    post:
+      description: Requires `connections:connect`.
+      operationId: attach-session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsTicket"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get a ticket to show a session in this browser
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
+  /sessions/{id}/downloads/{transfer}:
+    delete:
+      description: Requires `files:download`.
+      operationId: cancel-download
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: transfer
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Cancel a download
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: files:download
+  /sessions/{id}/options:
+    patch:
+      description: Requires `connections:connect`.
+      operationId: set-session-options
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Options"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsOptionsResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Change options of a running session
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
+  /sessions/{id}/reconnect:
+    post:
+      description: Requires `connections:connect`.
+      operationId: reconnect-session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reconnect-sessionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Connect a session again, for options or a size that need it
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
+  /sessions/{id}/retry:
+    post:
+      description: Requires `connections:connect`.
+      operationId: retry-session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Retry-sessionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Try a session that failed again
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
+  /sessions/{id}/uploads:
+    post:
+      description: Requires `files:upload`.
+      operationId: start-upload
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Start-uploadRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsUploadView"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Announce files to send to the remote machine
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: files:upload
+  /sessions/{id}/uploads/{upload}:
+    delete:
+      description: Requires `files:upload`.
+      operationId: cancel-upload
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: upload
+          required: true
+          schema:
+            format: int32
+            minimum: 0
+            type: integer
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Cancel an upload and remove its files from the server
+      tags:
+        - Sessions
+      x-mcp-class: excluded
+      x-mcp-permission: files:upload
+  /settings/destinations:
+    get:
+      description: Requires `settings:read`.
+      operationId: get-settings-destinations
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationValues"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Destinations settings
+      tags:
+        - Settings
+      x-mcp-class: read
+      x-mcp-permission: settings:read
+    put:
+      description: Requires `settings:manage`.
+      operationId: update-settings-destinations
+      parameters:
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestinationValues"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationValues"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Change the destinations settings
+      tags:
+        - Settings
       x-mcp-class: write
       x-mcp-permission: settings:manage
   /settings/general:
@@ -2699,6 +5940,76 @@ paths:
         - session: []
         - token: []
       summary: Change the mCP settings
+      tags:
+        - Settings
+      x-mcp-class: write
+      x-mcp-permission: settings:manage
+  /settings/policy:
+    get:
+      description: Requires `settings:read`.
+      operationId: get-settings-policy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OptionsPolicy"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Session policy settings
+      tags:
+        - Settings
+      x-mcp-class: read
+      x-mcp-permission: settings:read
+    put:
+      description: Requires `settings:manage`.
+      operationId: update-settings-policy
+      parameters:
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionsPolicy"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OptionsPolicy"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Change the session policy settings
       tags:
         - Settings
       x-mcp-class: write
@@ -2845,6 +6156,76 @@ paths:
         - session: []
         - token: []
       summary: Change the retention settings
+      tags:
+        - Settings
+      x-mcp-class: write
+      x-mcp-permission: settings:manage
+  /settings/sessions:
+    get:
+      description: Requires `settings:read`.
+      operationId: get-settings-sessions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsLimits"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Sessions settings
+      tags:
+        - Settings
+      x-mcp-class: read
+      x-mcp-permission: settings:read
+    put:
+      description: Requires `settings:manage`.
+      operationId: update-settings-sessions
+      parameters:
+        - description: Entity tag of the resource version this update is based on
+          in: header
+          name: If-Match
+          schema:
+            description: Entity tag of the resource version this update is based on
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionsLimits"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsLimits"
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Change the sessions settings
       tags:
         - Settings
       x-mcp-class: write

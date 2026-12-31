@@ -40,7 +40,15 @@ type Config struct {
 	Log       Log       `yaml:"log"`
 	Bootstrap Bootstrap `yaml:"bootstrap"`
 	Auth      Auth      `yaml:"auth"`
+	RDP       RDP       `yaml:"rdp"`
 	Features  Features  `yaml:"features"`
+}
+
+// RDP configures the part that speaks to remote machines.
+type RDP struct {
+	Worker     string `yaml:"worker" desc:"Path of viewport-worker. Default: next to the viewport program, then PATH."`
+	CAFile     string `yaml:"ca_file" desc:"PEM file with the certificate authorities that may sign the certificates of remote machines, in place of the system's. Linux only; elsewhere add them to the system."`
+	SecretsDir string `yaml:"secrets_dir" desc:"Directory with one file for each password that external credentials refer to, such as mounted secrets. Empty: no external credentials."`
 }
 
 // Features turns the optional modules on and off. A module that is off has no
@@ -199,6 +207,9 @@ func (o OIDC) Validate() error {
 func (c Config) DatabasePath() string {
 	return cmp.Or(c.Data.Database, filepath.Join(c.Data.Dir, Name+".db"))
 }
+
+// TransferDir returns where uploaded files wait to be pasted.
+func (c Config) TransferDir() string { return filepath.Join(c.Data.Dir, "transfers") }
 
 // BackupDir returns where the backup command writes by default.
 func (c Config) BackupDir() string { return filepath.Join(c.Data.Dir, "backups") }

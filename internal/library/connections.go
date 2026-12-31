@@ -333,7 +333,7 @@ func (s *Service) SetFavorites(ctx context.Context, ids []string) error {
 				return err
 			}
 		}
-		return s.st.Notify(ctx, tx, store.Change{Kind: "connection", Action: "update"})
+		return s.st.Notify(ctx, tx, store.Change{Kind: "connection", Action: "update", ID: "favorites"})
 	})
 }
 
@@ -387,6 +387,24 @@ func (s *Service) Effective(ctx context.Context, x Connection, session *options.
 		layers = append(layers, options.Layer{Source: "session", Options: session.Only(options.Session)})
 	}
 	return options.Resolve(layers...), nil
+}
+
+// OwnLogin opens a personal credential the caller chose for a connection.
+func (s *Service) OwnLogin(ctx context.Context, x Connection, credentialID string) (Login, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return Login{}, err
+	}
+	cr, err := getCredential(ctx, s.st.Read(), credentialID)
+	if err != nil {
+		return Login{}, err
+	}
+	if cr.owner != c.UserID {
+		return Login{}, apperr.New(apperr.CodeNotFound, "you have no such credential of your own")
+	}
+	x.CredentialID = credentialID
+	l, _, err := s.SavedLogin(ctx, x)
+	return l, err
 }
 
 // Login is what a session signs in with.

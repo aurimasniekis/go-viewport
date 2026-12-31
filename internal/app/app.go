@@ -39,13 +39,16 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 
 	"github.com/aurimasniekis/go-viewport/internal/config"
+	"github.com/aurimasniekis/go-viewport/internal/destination"
 	"github.com/aurimasniekis/go-viewport/internal/drain"
 	"github.com/aurimasniekis/go-viewport/internal/httpapi"
 	"github.com/aurimasniekis/go-viewport/internal/identity"
+	"github.com/aurimasniekis/go-viewport/internal/library"
 	"github.com/aurimasniekis/go-viewport/internal/mcpapi"
 	"github.com/aurimasniekis/go-viewport/internal/modules"
 	"github.com/aurimasniekis/go-viewport/internal/publish"
 	"github.com/aurimasniekis/go-viewport/internal/scheduler"
+	"github.com/aurimasniekis/go-viewport/internal/sessions"
 	"github.com/aurimasniekis/go-viewport/internal/settings"
 	"github.com/aurimasniekis/go-viewport/internal/setup"
 	"github.com/aurimasniekis/go-viewport/internal/storage"
@@ -71,6 +74,8 @@ type App struct {
 	// Webhooks and Pulse are nil while their module is off.
 	Webhooks *publish.Webhooks
 	Pulse    *publish.Pulse
+	Library  *library.Service
+	Sessions *sessions.Manager
 	// API gives the OpenAPI document.
 	API huma.API
 
@@ -100,6 +105,8 @@ type Options struct {
 	// OIDC adds options to the single sign-on client; tests give the network
 	// policy of a local identity provider here.
 	OIDC []oidc.Option
+	// Resolver looks up the names of machines; tests give theirs here.
+	Resolver destination.Resolver
 	// Listener, when set, is what Run serves on instead of http.listen.
 	Listener net.Listener
 }
@@ -147,7 +154,7 @@ func masterKey(cfg config.Config, log *slog.Logger) (keyring.KeyWrapper, error) 
 }
 
 func (a *App) wire(ctx context.Context, o Options) error {
-	a.modules, a.features = []modules.Module{a.core()}, map[string]bool{}
+	a.modules, a.features = []modules.Module{a.core(), a.viewportModule()}, map[string]bool{}
 	for _, m := range a.optional() {
 		if a.features[m.id] = m.on; m.on {
 			a.modules = append(a.modules, m.build())
@@ -157,6 +164,9 @@ func (a *App) wire(ctx context.Context, o Options) error {
 		return err
 	}
 	if err := a.wirePublishing(); err != nil {
+		return err
+	}
+	if err := a.wireViewPort(ctx, o); err != nil {
 		return err
 	}
 	if a.features["mcp"] {
@@ -325,6 +335,9 @@ func (a *App) routes(info buildinfo.Info) error {
 			return known && ok && p.Can(perm)
 		}),
 		changefeed.WithGuard(a.streamGuard)))))
+	api.Handle("GET "+httpapi.Prefix+"/sessions/{id}/ws", httpapi.Can(library.Connect).Guard(http.HandlerFunc(a.Sessions.ServeWS)))
+	api.Handle("PUT "+httpapi.Prefix+"/sessions/{id}/uploads/{upload}/{index}", httpapi.Can(sessions.Upload).Guard(http.HandlerFunc(a.Sessions.ServeChunk)))
+	api.Handle("GET "+httpapi.Prefix+"/sessions/{id}/files/{list}/{index}", httpapi.Can(sessions.Download).Guard(http.HandlerFunc(a.Sessions.ServeDownload)))
 	api.HandleFunc("/", notFound)
 	authed := a.authenticate(api)
 
@@ -583,6 +596,8 @@ func (a *App) retain(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
+	remove(keep.SessionsDays, `DELETE FROM rdp_sessions WHERE ended_at > 0 AND created_at < ?`)
+	remove(keep.TransfersDays, `DELETE FROM transfers WHERE ended_at > 0 AND created_at < ?`)
 	remove(keep.MCPDays, `DELETE FROM mcp_calls WHERE at < ?`)
 	remove(keep.DeliveriesDays, `DELETE FROM webhook_deliveries WHERE status IN ('succeeded', 'dead') AND created_at < ?`)
 	if keep.DeliveriesDays > 0 && a.relay != nil {
@@ -598,6 +613,7 @@ func (a *App) retain(ctx context.Context) error {
 
 // Close releases the database. Stop the background work first.
 func (a *App) Close() error {
+	a.Sessions.Shutdown()
 	if a.Pulse != nil {
 		a.Pulse.Close()
 	}
