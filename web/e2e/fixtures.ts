@@ -38,7 +38,7 @@ export async function signIn(page: Page, who = ADMIN) {
   await page.getByLabel('Username').fill(who.username)
   await page.getByLabel('Password', { exact: true }).fill(who.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
 }
 
 /** What a request of the page's session needs besides its cookie. */

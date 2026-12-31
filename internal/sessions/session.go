@@ -45,6 +45,7 @@ type Session struct {
 	width, height    int // what the remote desktop was told
 	scale            int
 	resizable        bool
+	keysOnly         bool
 	connected        time.Time // zero: not yet
 	since            time.Time // of the current connection
 	ended            time.Time
@@ -101,6 +102,7 @@ type View struct {
 	Width        int                `json:"width,omitempty"`
 	Height       int                `json:"height,omitempty"`
 	Resizable    bool               `json:"resizable" doc:"The remote desktop changes its size without a new connection"`
+	KeysOnly     bool               `json:"keys_only" doc:"The machine takes no characters, only the keys of its keyboard layout"`
 	Attempt      int                `json:"attempt,omitempty" doc:"Which try to reconnect this is"`
 	MaxText      int                `json:"max_text,omitempty" doc:"The longest clipboard text in bytes"`
 	MaxFile      int64              `json:"max_file,omitempty" doc:"The largest file in bytes"`
@@ -115,7 +117,7 @@ func (s *Session) view() View {
 	return View{ID: s.id, UserID: s.userID, Username: s.username, ConnectionID: s.conn.ID, Name: s.conn.Name, Host: s.conn.Host, Port: s.conn.Port,
 		RemoteUser: s.login.Username, State: state, ClientIP: s.clientIP, CreatedAt: s.created.UTC(), ConnectedAt: utc(s.connected), EndedAt: utc(s.ended),
 		EndReason: s.reason, EndMessage: s.message, Reconnects: s.reconnects, BytesSent: s.bytes.Load(), Version: s.version, Attached: s.att != nil,
-		Problem: s.problem, Options: &eff, Width: s.width, Height: s.height, Resizable: s.resizable, Attempt: s.tries,
+		Problem: s.problem, Options: &eff, Width: s.width, Height: s.height, Resizable: s.resizable, KeysOnly: s.keysOnly, Attempt: s.tries,
 		MaxText: s.limits.ClipboardKiB << 10, MaxFile: int64(s.limits.FileMiB) << 20}
 }
 
@@ -267,7 +269,7 @@ func (s *Session) connect() {
 	s.tell()
 	s.m.wg.Go(func() {
 		if err := s.open(run); err != nil {
-			s.over1(run, failureOf(err), "")
+			s.closed(run, failureOf(err), "")
 		}
 	})
 }
@@ -368,7 +370,7 @@ func (s *Session) open(run int) error {
 		if failure == nil && reason == "" {
 			failure = &rdp.Failure{Class: "worker", Message: "The part of ViewPort that speaks RDP stopped unexpectedly."}
 		}
-		s.over1(run, failure, reason)
+		s.closed(run, failure, reason)
 	})
 	return nil
 }
@@ -405,6 +407,9 @@ func (s *Session) changed(run int, c rdp.StateChange) {
 			s.save(s.background(), "")
 		}
 		return
+	case "keys_only":
+		s.keysOnly = true
+		s.tell()
 	case "resize_unsupported":
 		s.resizable = false
 		s.tell()
@@ -417,8 +422,8 @@ func (s *Session) changed(run int, c rdp.StateChange) {
 //nolint:gochecknoglobals // read-only table
 var temporary = []string{"transport", "closed", "timeout", "unreachable", "refused", "worker", "protocol", "dns"}
 
-// over1 decides what follows when a connection ended or never began.
-func (s *Session) over1(run int, f *rdp.Failure, reason string) {
+// closed decides what follows when a connection ended or never began.
+func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 	s.mu.Lock()
 	if s.run != run || !s.ended.IsZero() {
 		s.mu.Unlock()

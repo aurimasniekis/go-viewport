@@ -10,6 +10,7 @@ use ironrdp_client::h264::H264DecoderFactory;
 use ironrdp_client::rdp::{RdpClient, RdpInputEvent, RdpInputSender, RdpOutputEvent};
 use ironrdp_connector::{ConnectorError, ConnectorErrorKind};
 use ironrdp_input::{Database, MouseButton, MousePosition, Operation, Scancode, WheelRotations};
+use ironrdp_pdu::rdp::capability_sets::InputFlags;
 use ironrdp_pdu::rdp::client_info::PerformanceFlags;
 use ironrdp_pdu::rdp::server_error_info::{ErrorInfo, ProtocolIndependentCode};
 use ironrdp_propertyset::PropertySet;
@@ -396,6 +397,9 @@ async fn follow(
             RdpOutputEvent::Image { buffer, width, height } => {
                 let extent = (usize::from(width.get()), usize::from(height.get()));
                 screen.update(extent, 0, 0, extent, &buffer);
+            }
+            RdpOutputEvent::ServerInputFlags(flags) if !flags.contains(InputFlags::UNICODE) => {
+                state(&out, "keys_only", None);
             }
             RdpOutputEvent::Connected => state(&out, "connected", None),
             RdpOutputEvent::LoginComplete => state(&out, "logged_on", None),

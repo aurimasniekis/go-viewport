@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use ironrdp_client::rdp::RdpInputSender;
 use ironrdp_cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp_cliprdr::pdu::{
-    ClipboardFileAttributes, ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsFlags,
-    FileContentsRequest, FileContentsResponse, FileDescriptor, FormatDataRequest, FormatDataResponse, LockDataId,
-    OwnedFormatDataResponse,
+    ClipboardFileAttributes, ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
+    FileContentsFlags, FileContentsRequest, FileContentsResponse, FileDescriptor, FormatDataRequest,
+    FormatDataResponse, LockDataId, OwnedFormatDataResponse,
 };
 use ironrdp_core::impl_as_any;
 use serde::{Deserialize, Serialize};
@@ -152,10 +152,17 @@ impl Clipboard {
     /// The server wants a piece of a remote file.
     pub fn read(&self, stream: u32, list: u32, index: u32, offset: u64, len: u32) {
         let s = self.state.lock().unwrap();
-        let known = list == s.list && s.files.iter().any(|f| f.index == index && !f.folder);
-        if !self.rules.receive_files || !known || len == 0 || len > MAX_PIECE {
+        let file = s.files.iter().find(|f| list == s.list && f.index == index && !f.folder);
+        let Some(file) = file.filter(|_| self.rules.receive_files && len != 0 && len <= MAX_PIECE) else {
             drop(s);
             self.answer(stream, None);
+            return;
+        };
+        // A request that goes past the end is refused as a whole.
+        let len = file.size.map_or(len, |size| size.saturating_sub(offset).min(len.into()) as u32);
+        if len == 0 {
+            drop(s);
+            self.answer(stream, Some(&[]));
             return;
         }
         let request = FileContentsRequest {
@@ -246,7 +253,12 @@ impl CliprdrBackend for Clipboard {
             self.out.json(CLIP_FILES, &FileList { id: s.list, files: &[] });
         }
         let has = |id| formats.iter().any(|f| f.id() == id);
-        if self.rules.receive_text && has(ClipboardFormatId::CF_UNICODETEXT) {
+        let list =
+            formats.iter().find(|f| f.name().is_some_and(|n| n.value() == ClipboardFormatName::FILE_LIST.value()));
+        // One request at a time: an answer does not say what it is for.
+        if let Some(list) = list.filter(|_| self.rules.receive_files) {
+            Self::post(&s, ClipboardMessage::SendInitiatePaste(list.id()));
+        } else if self.rules.receive_text && has(ClipboardFormatId::CF_UNICODETEXT) {
             Self::post(&s, ClipboardMessage::SendInitiatePaste(ClipboardFormatId::CF_UNICODETEXT));
         }
     }

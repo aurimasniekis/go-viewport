@@ -36,19 +36,24 @@ export interface KeyOptions {
   mode: 'physical' | 'text'
   command: 'control' | 'windows'
   mac: boolean
+  /** The remote machine takes no characters: they are written with the keys of its layout. */
+  keysOnly: boolean
+  layout: string
 }
 
 export interface KeySink {
   key: (down: boolean, scancode: number) => void
   unicode: (down: boolean, char: string) => void
   locks: (flags: number) => void
+  /** No key of the layout writes this character. */
+  missing: (char: string) => void
 }
 
 type Pressed = { scancode: number } | { char: string }
 
 /** Keyboard turns the browser's key events into the remote machine's keys, and knows which are down. */
 export class Keyboard {
-  options: KeyOptions = { mode: 'physical', command: 'control', mac: false }
+  options: KeyOptions = { mode: 'physical', command: 'control', mac: false, keysOnly: false, layout: '' }
   /** Keys of the bar that count for the next key ("once") or until pressed again. */
   readonly sticky = new Map<Modifier, 'once' | 'locked'>()
   onSticky: () => void = () => {}
@@ -65,7 +70,7 @@ export class Keyboard {
     const altGraph = e.getModifierState('AltGraph') || (this.options.mac && e.altKey)
     const shortcut = (e.ctrlKey || e.altKey || e.metaKey) && !altGraph
     const printable = [...e.key].length === 1
-    if (this.options.mode === 'text' && printable && !shortcut && !this.sticky.size) {
+    if (this.options.mode === 'text' && printable && !shortcut && !this.sticky.size && !this.options.keysOnly) {
       if (altGraph) this.lift('ControlLeft', 'AltLeft', 'AltRight')
       this.down.set(e.code || e.key, { char: e.key })
       this.sink.unicode(true, e.key)
@@ -94,7 +99,7 @@ export class Keyboard {
     const list = codes.map((c) => scancodes[c]).filter((c) => c !== undefined)
     this.withSticky(codes[0] ?? '', () => {
       for (const c of list) this.sink.key(true, c)
-      for (const c of list.reverse()) this.sink.key(false, c)
+      for (const c of list.toReversed()) this.sink.key(false, c)
     })
   }
 
@@ -106,12 +111,19 @@ export class Keyboard {
       else {
         const code = this.sticky.size ? letterCode(char) : undefined
         if (code) this.chord([code]) // Ctrl from the bar needs a key
+        else if (this.options.keysOnly) this.strike(char)
         else {
           this.sink.unicode(true, char)
           this.sink.unicode(false, char)
         }
       }
     }
+  }
+
+  private strike(char: string) {
+    const keys = keysFor(char, this.options.layout)
+    if (keys) this.chord(keys)
+    else this.sink.missing(char)
   }
 
   /** Off, for the next key, until pressed again, off. */
@@ -182,6 +194,29 @@ export class Keyboard {
       this.sink.locks(flags)
     }
   }
+}
+
+const plain = "`1234567890-=[]\\;',./"
+const shifted = '~!@#$%^&*()_+{}|:"<>?'
+const places = ['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash']
+// The Lithuanian layout has letters where the American one has digits, which move behind AltGr.
+const lithuanian: Record<string, string> = { Digit1: 'ąĄ', Digit2: 'čČ', Digit3: 'ęĘ', Digit4: 'ėĖ', Digit5: 'įĮ', Digit6: 'šŠ', Digit7: 'ųŲ', Digit8: 'ūŪ', Equal: 'žŽ' }
+
+/** The keys that write a character. Layouts other than the American and the Lithuanian one are taken for American. */
+export function keysFor(char: string, layout: string): string[] | undefined {
+  if (char === ' ') return ['Space']
+  if (/^[a-z]$/.test(char)) return [`Key${char.toUpperCase()}`]
+  if (/^[A-Z]$/.test(char)) return ['ShiftLeft', `Key${char}`]
+  const lt = layout === '0x00000427'
+  if (lt)
+    for (const [code, pair] of Object.entries(lithuanian)) {
+      const at = pair.indexOf(char)
+      if (at >= 0) return at ? ['ShiftLeft', code] : [code]
+    }
+  const shift = shifted.includes(char)
+  const code = places[(shift ? shifted : plain).indexOf(char)]
+  if (!code) return undefined
+  return [...(lt && code in lithuanian ? ['AltRight'] : []), ...(shift ? ['ShiftLeft'] : []), code]
 }
 
 function letterCode(char: string): string | undefined {

@@ -3045,6 +3045,8 @@ export interface components {
             height?: number;
             host: string;
             id: string;
+            /** @description The machine takes no characters, only the keys of its keyboard layout */
+            keys_only: boolean;
             /**
              * Format: int64
              * @description The largest file in bytes

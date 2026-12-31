@@ -68,6 +68,7 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
       ticket: async (signal) => (await api.post('/sessions/{id}/attach', { path: { id }, signal })).ticket,
       onFiles: (f) => latest.current.send(f),
       onToolbar: () => latest.current.setHeld(true),
+      onMissing: (char) => announce(`This machine has no key for “${char}”. Put the text on its clipboard instead.`, 'error'),
       onLeave: () => latest.current.setHeld(true),
     })
     setClient(c)

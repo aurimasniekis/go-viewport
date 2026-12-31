@@ -57,6 +57,8 @@ export interface Measured {
 }
 
 export interface Hooks {
+  /** The remote machine has no key for a character. */
+  onMissing?: (char: string) => void
   /** Asks the server for a ticket. A 404 or 410 means that the session is gone. */
   ticket: (signal: AbortSignal) => Promise<string>
   onFiles?: (files: File[]) => void
@@ -116,6 +118,7 @@ export class DesktopClient {
       key: (down, code) => this.put((b) => b.key(down, code), true),
       unicode: (down, char) => this.put((b) => b.unicode(down, char), true),
       locks: (flags) => this.put((b) => b.locks(flags), true),
+      missing: (char) => this.hooks.onMissing?.(char),
     })
     this.keyboard.onSticky = () => this.set({ sticky: new Map(this.keyboard.sticky) })
     this.sound.onBlocked = (soundBlocked) => this.set({ soundBlocked })
@@ -286,7 +289,7 @@ export class DesktopClient {
     this.set({ session, picture: this.state.picture && (session.state === 'connected' || session.state === 'reconnecting'), notice: before?.version === session.version ? this.state.notice : undefined })
     const o = this.options
     if (!o) return
-    this.keyboard.options = { mode: o.keyboard_mode, command: o.command_key, mac }
+    this.keyboard.options = { mode: o.keyboard_mode, command: o.command_key, mac, keysOnly: session.keys_only, layout: o.keyboard_layout }
     this.touch.mode = o.touch_mode
     this.touch.viewOnly = o.view_only
     if (session.state !== 'connected' || (o.view_only && !before?.options?.options.view_only)) this.release()

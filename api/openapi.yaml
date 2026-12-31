@@ -2512,6 +2512,9 @@ components:
           type: string
         id:
           type: string
+        keys_only:
+          description: The machine takes no characters, only the keys of its keyboard layout
+          type: boolean
         max_file:
           description: The largest file in bytes
           format: int64
@@ -2578,6 +2581,7 @@ components:
         - version
         - attached
         - resizable
+        - keys_only
       type: object
     Set-favoritesRequest:
       additionalProperties: false

@@ -127,7 +127,7 @@ base('the first administrator is made with the token from the log, and settings 
       await page.getByLabel('Password', { exact: true }).fill('the-owner-password')
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     }
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
     await page.goto(`${s.url}/settings/retention`)
     await page.getByRole('main').getByRole('textbox').first().fill('400')
     await page.getByRole('button', { name: 'Save' }).click()
