@@ -2,7 +2,7 @@
 
 ## Try it
 
-With Go, Node and pnpm installed:
+With Go, Rust, Node and pnpm installed:
 
 ```sh
 make demo
@@ -15,7 +15,7 @@ all gone when you stop it.
 ## Run it
 
 ```sh
-make web build
+make web worker build
 ./bin/viewport serve
 ```
 

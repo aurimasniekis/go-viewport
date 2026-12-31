@@ -2,7 +2,10 @@
 
 `make dev` runs the server on 127.0.0.1:8097 and Vite on
 <http://127.0.0.1:5173>, which reloads changes of the interface at once. The
-data is in `.data/dev`; delete it to start again. Restart after changes in Go.
+data is in `.data/dev`; delete it to start again. Restart after changes in Go or Rust.
+
+You need Go 1.27, Rust 1.94, Node 24, pnpm 11 and a C++ compiler. `make worker`
+builds the worker into `bin/`, where the server looks for it.
 
 `make demo` builds the interface and runs the server with demo data on
 <http://localhost:8098>, in a temporary directory: it starts the same every
@@ -25,8 +28,8 @@ source, then run the workflow by hand.
 ## Releases
 
 Move the entries in `CHANGELOG.md` below the new version, commit, and push a tag
-such as `v1.2.0`. `.github/workflows/release.yml` then builds the archives and
-the container image and drafts the GitHub release; read it and publish it there.
+such as `v1.2.0`. `.github/workflows/release.yml` then builds the worker on a machine
+of each kind, the archives and the container image and drafts the GitHub release; read it and publish it there.
 `make release-check` builds the archives on your machine.
 
 ## Generated files
@@ -39,12 +42,14 @@ the container image and drafts the GitHub release; read it and publish it there.
 
 | Command | What |
 | ------- | ---- |
-| `make test`, `make race` | Go, most of it through HTTP against a whole server |
+| `make test`, `make race`, `make worker-check` | Go, most of it through HTTP against a whole server |
 | `make web-check` | types, lint and unit tests of the interface |
 | `make web build e2e` | a browser against the binary: every page on a desktop and a phone with accessibility checks, and whole journeys |
 
 `make build` embeds the interface that `make web` built last, so run both
 before `e2e`. Once before: `cd web && pnpm exec playwright install chromium`.
+Real remote desktops, proxies and measurements: [Testing](testing.md).
+
 Pictures of every page are in `web/test-results/pictures`; look at them after a
 visual change, since a test cannot see that something is ugly.
 

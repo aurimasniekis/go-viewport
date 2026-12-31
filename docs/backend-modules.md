@@ -13,6 +13,13 @@
 | `internal/settings` | typed settings with sealed secrets |
 | `internal/scheduler` | background jobs |
 | `internal/storage` | usage and cleanup |
+| `internal/library` | connections, folders, profiles, credentials, certificates |
+| `internal/options` | options of a session: defaults, inheritance, policy |
+| `internal/destination` | which machines may be reached |
+| `internal/sessions` | sessions, their WebSocket, limits, files |
+| `internal/rdp` | starts workers and speaks with them |
+| `internal/rdpfile` | reads and writes `.rdp` files |
+| `native/viewport-worker` | the worker, in Rust |
 | `internal/publish` | webhooks and Pulse |
 | `internal/mcpapi`, `internal/terralink` | the API for assistants and for Terraform |
 | `internal/drain` | ends streams at shutdown |

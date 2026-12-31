@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: ViewPort
-  text: Browser-based remote desktop access.
-  tagline: One binary, one SQLite file. Runs on your own machine.
+  text: Remote desktops in the browser.
+  tagline: RDP from your own server, on every screen. Nothing to install on the way.
   image:
     src: /logo.svg
     alt: ''
@@ -11,12 +11,16 @@ hero:
     - { theme: brand, text: Getting started, link: /getting-started }
     - { theme: alt, text: Try it with demo data, link: /getting-started#try-it }
 features:
-  - title: Easy to run
-    details: The interface is inside the binary, and all data is in one directory. Back up by copying it.
-  - title: Accounts and roles
-    details: Two-factor sign-in, single sign-on with OpenID Connect, API tokens and a tamper-evident audit log.
-  - title: Live
-    details: Changes appear in every open window at once.
-  - title: Connected
-    details: A JSON API, webhooks, an MCP server for assistants, and Terraform. Turn off what you do not need.
+  - title: Feels close
+    details: Text stays sharp, the desktop follows your window, and a slow line gets fewer pictures instead of old ones.
+  - title: On phones too
+    details: A touchpad for your finger, pinch to zoom, and the keys a phone lacks.
+  - title: Clipboard, files, sound
+    details: Both ways, with every character. Turn off what should not leave.
+  - title: Passwords stay inside
+    details: People use a shared credential without seeing it. The browser never gets it.
+  - title: Survives a bad line
+    details: Reload, change the network, come back. The desktop is still there.
+  - title: One service
+    details: One data directory and one SQLite file, behind any proxy. No gateway, no database server.
 ---

@@ -1,13 +1,21 @@
 # ViewPort
 
-Browser-based remote desktop access.
+Remote desktops (RDP) in the browser, from your own server.
 
-One Go binary with the interface inside, and one SQLite file.
+- **Library** of connections with folders, tags, favorites, profiles and import of `.rdp` files
+- **Desktop** that follows the window, stays sharp, and comes back after a reload or a broken line
+- **Phones**: touchpad mode, pinch to zoom, a bar with the missing keys
+- **Clipboard, files and sound**, each of which can be turned off
+- **Shared credentials** that people use without seeing them
+- **Rules** for which machines may be reached, checked certificates, two-factor sign-in, OpenID Connect, audit log
+- **For other systems**: API, MCP, webhooks, Pulse, Prometheus, Terraform
 
-- Accounts, roles, sessions, two-factor sign-in, single sign-on (OpenID Connect), API tokens
-- Settings with sealed secrets, audit log with a hash chain, background jobs, storage cleanup with preview, health, metrics
-- Changes appear live in every open window
-- Optional: MCP server, webhooks, Pulse, Terraform through TerraLink
+One service, one data directory, one SQLite file. RDP is spoken by
+[IronRDP](https://github.com/Devolutions/IronRDP), in a confined process for each
+session.
+
+> **Status:** works with xrdp and FreeRDP servers in Chromium, Firefox and WebKit.
+> Nobody has tested it with Windows yet. [What was tested](docs/testing.md).
 
 ## Try it
 
@@ -21,7 +29,7 @@ prints how to sign in. Everything is gone when you stop it.
 ## Run it
 
 ```sh
-make web build
+make web worker build
 ./bin/viewport serve
 ```
 
@@ -35,14 +43,15 @@ directory **with its master key**; without the key stored secrets are lost.
 
 ## Develop
 
-Go 1.27, Node 24 and pnpm 11.
+Go 1.27, Rust 1.94 with a C++ compiler, Node 24 and pnpm 11.
 
 ```sh
 make dev      # http://127.0.0.1:5173, without data; sign in as admin / development-only
 make demo     # http://localhost:8098, with demo data
 make docs-dev # the documentation site
 make check    # lint, race tests, and types, lint and tests of the interface
-make web build e2e   # a browser against the real binary
+make web worker build e2e   # a browser against the real binary
+make test-rdp # real remote desktops, in containers
 make gen      # after a change of the API
 ```
 
@@ -52,11 +61,14 @@ More in [docs/development.md](docs/development.md).
 
 | | |
 | --- | --- |
-| [Architecture](docs/architecture.md) | how it is put together, and why |
-| [Backend modules](docs/backend-modules.md) | packages, and how to add a module |
-| [Frontend modules](docs/frontend-modules.md) | pages, and how to add one |
-| [Customization](docs/customization.md) | theme, shell, tables, pages |
-| [Integration contracts](docs/integration-contracts.md) | what the API promises |
-| [Security](SECURITY.md) | the security model |
+| [Installation](docs/installation.md), [reverse proxy](docs/reverse-proxy.md) | getting it to run |
+| [Connections](docs/connections.md), [credentials](docs/credentials.md), [network rules](docs/network-policies.md) | setting it up |
+| [Security](docs/security.md) | what is protected from whom |
+| [Architecture](docs/architecture.md), [IronRDP](docs/ironrdp.md), [capabilities](docs/ironrdp-capabilities.md) | how it works |
+| [Troubleshooting](docs/troubleshooting.md) | when it does not |
 
-MIT licensed.
+All pages: `make docs-dev`, or the [docs](docs) directory.
+
+## Licence
+
+[Apache License 2.0](LICENSE). [NOTICE](NOTICE) names what is inside.

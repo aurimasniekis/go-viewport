@@ -21,6 +21,8 @@ the latest one.
 
 Of particular interest:
 
+- a session that reaches a machine the rules forbid, or another person's session,
+- the RDP worker leaving its confinement,
 - authentication, session, CSRF or setup-token weaknesses,
 - an account, API token, MCP client or Terraform run doing more than its
   permissions allow,

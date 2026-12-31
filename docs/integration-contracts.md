@@ -36,6 +36,11 @@ what is stable and why. Everything is below `/api/v1`.
 | `GET /pulse/status`, `POST /pulse/test` | pulse | |
 | `/webhooks`, `/webhooks/{id}`, `/webhooks/{id}/test`, `/webhooks/{id}/rotate-secret`, `/webhook-deliveries`, `/webhook-deliveries/{id}/retry`, `/event-types` | webhooks | versioned; create and rotate-secret answer with `secret`, which is shown only then |
 | `GET /terralink` | terralink | what the Link serves, its resource types and their attributes |
-| `/resources`, `/resources/{id}` | example | the removable example: server-side `q`, `tag`, `enabled`, `sort`, `limit`, `cursor` |
+| `/connections`, `/folders`, `/profiles`, `/credentials`, `/favorites` | viewport | versioned; `q`, `tag`, `folder_id`, `favorites`, `archived` filter connections |
+| `/connections/{id}/effective`, `/options/inherited` | viewport | options with the origin of each; `locked` marks what a session cannot turn on |
+| `/certificates`, `/certificates/{id}/trust` | viewport | seen and trusted ones |
+| `/import/preview`, `/import`, `/export`, `/export/yaml`, `/connections/{id}/rdp` | viewport | never with passwords |
+| `/sessions`, `/sessions/{id}` and below | viewport | starting, attaching and files need a browser's session, not a token; the WebSocket is described in [Transport](transport.md) |
+| `/history` | viewport | newest first, paged |
 
 A disabled module's endpoints are not registered and answer 404 as a problem.
