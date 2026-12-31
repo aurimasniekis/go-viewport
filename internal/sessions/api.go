@@ -29,8 +29,9 @@ type Ticket struct {
 
 // Status is what is known about a connection without connecting.
 type Status struct {
-	Open []View `json:"open" doc:"Your sessions on it that are open now"`
-	Last *View  `json:"last,omitempty" doc:"The latest session of it that you may see"`
+	Open       []View `json:"open" doc:"Your sessions on it that are open now"`
+	Last       *View  `json:"last,omitempty" doc:"The latest session of it that you may see"`
+	SavedLogin bool   `json:"saved_login" doc:"Your password for it is saved, so none has to be typed"`
 }
 
 func op(id, method, path, summary string) huma.Operation {
@@ -107,10 +108,11 @@ func (m *Manager) Operations(ops *httpapi.Operations) {
 				Username string `json:"username" required:"false" maxLength:"255"`
 				Domain   string `json:"domain" required:"false" maxLength:"255"`
 				Password string `json:"password,omitempty" required:"false" writeOnly:"true" maxLength:"1024" doc:"Leave it out to use the same one"`
+				Remember bool   `json:"remember" required:"false" doc:"Save this password once the machine took it"`
 			}
 		}) (*httpapi.Body[View], error) {
 			return with(ctx, m, in.ID, func(s *Session) error {
-				return s.Retry(strings.TrimSpace(in.Body.Username), strings.TrimSpace(in.Body.Domain), in.Body.Password)
+				return s.Retry(ctx, strings.TrimSpace(in.Body.Username), strings.TrimSpace(in.Body.Domain), in.Body.Password, in.Body.Remember)
 			})
 		})
 	httpapi.Add(ops, browser("reconnect-session", "POST", "/sessions/{id}/reconnect", "Connect a session again, for options or a size that need it"), connect,
@@ -242,11 +244,15 @@ func (m *Manager) statusOperations(ops *httpapi.Operations) {
 		})
 	httpapi.Add(ops, op("get-connection-status", "GET", "/connections/{id}/status", "Get your open sessions and the last one of a connection"), read,
 		func(ctx context.Context, in *httpapi.ByID) (*httpapi.Body[Status], error) {
-			if _, err := m.Library.Connection(ctx, in.ID); err != nil {
+			x, err := m.Library.Connection(ctx, in.ID)
+			if err != nil {
 				return nil, err
 			}
 			p, _ := webapi.PrincipalFrom(ctx)
 			out := Status{Open: []View{}}
+			if out.SavedLogin, err = m.Library.Remembered(ctx, x); err != nil {
+				return nil, err
+			}
 			for _, v := range m.Live(p.UserID) {
 				if v.ConnectionID == in.ID {
 					out.Open = append(out.Open, v)

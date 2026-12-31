@@ -40,6 +40,9 @@ file or the position of the pointer, since a picture alone proves little.
 | Network level authentication, wrong and right password | ✓ | | |
 | Caddy, Nginx, Traefik, direct | ✓ | | |
 
+H.264 with 4112 × 2658 was decoded and compared with ffmpeg, pixel by pixel. That is
+the size macrdp sends with HiDPI.
+
 ## What nobody has tested
 
 - **Windows**, any version. This is the largest gap.

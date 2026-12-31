@@ -726,6 +726,76 @@ mod tests {
         }
     }
 
+    /// The screen of a Mac with every pixel has more than level 5.2 of H.264
+    /// allows, and OpenH264 as it is published refuses it.
+    #[test]
+    fn a_desktop_of_eleven_million_pixels_is_decoded() {
+        let mut decoder = ironrdp_client::h264::H264DecoderFactory::platform_default().unwrap().create().unwrap();
+        let picture = decoder.decode_yuv420(include_bytes!("../tests/data/retina.h264")).unwrap();
+        assert_eq!((picture.width(), picture.height()), (4112, 2658));
+        let light = |x: usize, y: usize| picture.luma_row(y).unwrap()[x];
+        assert!(light(4050, 2550) > 220, "the white square in the last slice, got {}", light(4050, 2550));
+        assert!((110..140).contains(&light(100, 100)), "the grey around it, got {}", light(100, 100));
+    }
+
+    /// Splits an Annex B stream before each picture.
+    fn pictures(stream: &[u8]) -> Vec<&[u8]> {
+        let starts: Vec<usize> = (0..stream.len() - 4).filter(|&i| stream[i..i + 3] == [0, 0, 1]).collect();
+        let (mut cuts, mut shown) = (vec![0], false);
+        for &i in &starts {
+            let kind = stream[i + 3] & 31;
+            let first = kind <= 5 && stream[i + 4] & 0x80 != 0;
+            if shown && (kind > 5 || first) {
+                cuts.push(i);
+                shown = false;
+            }
+            shown |= kind <= 5;
+        }
+        cuts.push(stream.len());
+        cuts.windows(2).map(|c| &stream[c[0]..c[1]]).collect()
+    }
+
+    #[test]
+    #[ignore = "a measurement, VIEWPORT_H264 names an Annex B file; run with --release --ignored --nocapture"]
+    fn measure_h264() {
+        let stream = std::fs::read(std::env::var("VIEWPORT_H264").unwrap()).unwrap();
+        let mut decoder = ironrdp_client::h264::H264DecoderFactory::platform_default().unwrap().create().unwrap();
+        let mut picture = ironrdp_egfx::decode::Yuv420Frame::default();
+        let screen = Screen::new(Quality::default());
+        let mut encoder = Encoder::default();
+        let (mut times, mut bytes, mut n) = ([0f32; 5], 0, 0f32);
+        for unit in pictures(&stream) {
+            let mut at = Instant::now();
+            let mut lap = |i: usize| {
+                times[i] += at.elapsed().as_secs_f32() * 1000.0;
+                at = Instant::now();
+            };
+            decoder.decode_yuv420_into(unit, &mut picture).unwrap();
+            lap(0);
+            let rgba = picture.to_rgba();
+            lap(1);
+            let packed: Vec<u32> =
+                rgba.data().as_chunks::<4>().0.iter().map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]])).collect();
+            lap(2);
+            let extent = (rgba.width() as usize, rgba.height() as usize);
+            screen.update(extent, 0, 0, extent, &packed);
+            lap(3);
+            bytes += frame(&mut encoder, &mut screen.shared.lock().unwrap(), false, &Quality::default()).len();
+            lap(4);
+            n += 1.0;
+        }
+        let t = times.map(|t| t / n);
+        println!(
+            "{n} frames: decode {:.1} convert {:.1} pack {:.1} copy {:.1} encode {:.1} ms, {} KiB",
+            t[0],
+            t[1],
+            t[2],
+            t[3],
+            t[4],
+            bytes / 1024 / n as usize
+        );
+    }
+
     fn noise_at(i: usize) -> bool {
         (i as u32).wrapping_mul(0x9E37_79B1) >> 31 == 1
     }

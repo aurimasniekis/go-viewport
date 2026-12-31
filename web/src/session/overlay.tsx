@@ -101,7 +101,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
   const p = s.problem
   const [title, advice] = problemText(p?.class)
   const mayTrust = useCan('certificates:trust')
-  const retry = useAppMutation({ mutationFn: (body: { username: string; domain: string; password?: string }) => api.post('/sessions/{id}/retry', { path: { id: s.id }, body }), silentErrors: true })
+  const retry = useAppMutation({ mutationFn: (body: { username: string; domain: string; password?: string; remember?: boolean }) => api.post('/sessions/{id}/retry', { path: { id: s.id }, body }), silentErrors: true })
   const again = () => retry.mutate({ username: '', domain: '' })
   const cert = p?.certificate
   const trust = useAppMutation({
@@ -145,7 +145,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
             </Text>
           )}
           {signIn && p?.retry ? (
-            <SignInForm username={s.remote_user} submitLabel="Sign in" busy={retry.isPending} onSubmit={(v) => retry.mutate(v)} />
+            <SignInForm username={s.remote_user} submitLabel="Sign in" mayRemember={!!s.connection_id} busy={retry.isPending} onSubmit={(v) => retry.mutate(v)} />
           ) : (
             <div className="flex flex-wrap justify-end gap-2">
               {cert && mayTrust && (

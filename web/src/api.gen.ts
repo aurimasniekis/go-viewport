@@ -2829,6 +2829,8 @@ export interface components {
             domain?: string;
             /** @description Leave it out to use the same one */
             password?: string;
+            /** @description Save this password once the machine took it */
+            remember?: boolean;
             username?: string;
         };
         SchedulerStatus: {
@@ -2958,12 +2960,14 @@ export interface components {
             host?: string;
             /** @description Choices for this session only */
             options?: components["schemas"]["Options"];
-            /** @description Kept in memory while the session lasts, to reconnect. Never stored. */
+            /** @description Kept in memory while the session lasts, to reconnect. Stored only with remember. */
             password?: string;
             /** Format: int64 */
             port?: number;
             /** @description Profile for a quick connection */
             profile_id?: string;
+            /** @description Save the password for you and this connection, encrypted, once the machine took it */
+            remember?: boolean;
             /**
              * Format: int64
              * @description Scale of the screen in percent
@@ -2981,6 +2985,8 @@ export interface components {
             last?: components["schemas"]["SessionsView"];
             /** @description Your sessions on it that are open now */
             open: components["schemas"]["SessionsView"][] | null;
+            /** @description Your password for it is saved, so none has to be typed */
+            saved_login: boolean;
         };
         SessionsTicket: {
             subprotocol: string;

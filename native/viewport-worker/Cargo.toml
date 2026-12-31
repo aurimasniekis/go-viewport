@@ -13,6 +13,7 @@ ironrdp-propertyset = { git = "https://github.com/Devolutions/IronRDP", rev = "c
 ironrdp-client = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", default-features = false, features = ["rustls", "clipboard", "openh264", "parallel-graphics"] }
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-input = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
@@ -45,3 +46,7 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 debug = false
+
+# Decodes desktops of more than 9.4 million pixels; see vendor/README.md.
+[patch.crates-io]
+openh264-sys2 = { path = "vendor/openh264-sys2" }

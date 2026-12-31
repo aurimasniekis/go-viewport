@@ -28,7 +28,7 @@ function Connect() {
   const [again, setAgain] = React.useState(false)
   const c = connection.data?.data
   const open = status.data?.open ?? []
-  const saved = !!c?.credential_id
+  const saved = !!c?.credential_id || !!status.data?.saved_login
   const hidpi = effective.data?.options.hidpi ?? true
   const { mutate } = start
   const begun = React.useRef(false)
@@ -87,6 +87,7 @@ function Connect() {
               username={c.username}
               domain={c.domain}
               credentials={(credentials.data ?? []).filter((x) => !x.shared)}
+              mayRemember
               busy={start.isPending}
               error={start.isError ? errorMessage(start.error) : undefined}
               onSubmit={(v) => mutate({ connection_id: id, hidpi, ...v })}

@@ -452,12 +452,16 @@ type Login struct{ Username, Domain, Password string }
 // SavedLogin opens the credential of a connection for the caller. ok is false
 // when it has none and the password must be asked for.
 func (s *Service) SavedLogin(ctx context.Context, x Connection) (l Login, ok bool, err error) {
-	if x.CredentialID == "" {
-		return Login{Username: x.Username, Domain: x.Domain}, false, nil
-	}
 	c, err := s.caller(ctx)
 	if err != nil {
 		return l, false, err
+	}
+	if x.CredentialID == "" {
+		own, found, err := s.remembered(ctx, s.st.Read(), c, x)
+		if err != nil || !found {
+			return Login{Username: x.Username, Domain: x.Domain}, false, err
+		}
+		x.CredentialID = own.ID
 	}
 	cr, err := getCredential(ctx, s.st.Read(), x.CredentialID)
 	if err != nil {

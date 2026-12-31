@@ -227,6 +227,52 @@ func TestAWrongPasswordCanBeTriedAgain(t *testing.T) {
 	c.Want(409, "POST", "/api/v1/sessions/"+id+"/retry", object{}, nil)
 }
 
+// Only a password the machine took is saved, for one person and one machine.
+func TestAPasswordIsRemembered(t *testing.T) {
+	t.Parallel()
+	s := server(t)
+	c := s.Admin()
+	conn := connection(c, nil)
+	saved := func(c *apptest.Client) bool {
+		var out sessions.Status
+		c.Want(200, "GET", "/api/v1/connections/"+conn+"/status", nil, &out)
+		return out.SavedLogin
+	}
+	var v sessions.View
+	c.Want(201, "POST", "/api/v1/sessions", object{"connection_id": conn, "username": "ona", "password": "wrong", "remember": true}, &v)
+	b := attach(t, s, c, v.ID)
+	b.state("failed")
+	if saved(c) {
+		t.Error("a wrong password was saved")
+	}
+	c.Want(200, "POST", "/api/v1/sessions/"+v.ID+"/retry", object{"password": "right", "remember": true}, nil)
+	b.state("connected")
+	for end := time.Now().Add(5 * time.Second); !saved(c); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the password was not saved")
+		}
+	}
+	c.Want(204, "DELETE", "/api/v1/sessions/"+v.ID, nil, nil)
+
+	c.Want(201, "POST", "/api/v1/sessions", object{"connection_id": conn}, &v)
+	if v := attach(t, s, c, v.ID).state("connected"); v.RemoteUser != "ona" {
+		t.Errorf("signed in as %q", v.RemoteUser)
+	}
+	c.Want(201, "POST", "/api/v1/users", object{"username": "jonas", "password": "correct horse battery staple", "roles": []string{"editor"}}, nil)
+	other := s.SignIn("jonas", "correct horse battery staple")
+	if saved(other) {
+		t.Error("somebody else has it too")
+	}
+	other.Want(422, "POST", "/api/v1/sessions", object{"connection_id": conn, "username": "ona"}, nil)
+
+	// Whoever changes the address does not get the password sent there.
+	c.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": "elsewhere.example.com"}, nil)
+	if saved(c) {
+		t.Error("it would go to another machine")
+	}
+	c.Want(422, "POST", "/api/v1/sessions", object{"connection_id": conn, "username": "ona"}, nil)
+}
+
 func TestCertificates(t *testing.T) {
 	t.Parallel()
 	s := server(t)

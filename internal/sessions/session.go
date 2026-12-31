@@ -38,6 +38,7 @@ type Session struct {
 	eff              options.Effective
 	maxFPS           int
 	limits           Limits
+	remember         bool // save the password once the machine took it
 	state            string
 	reason, message  string
 	problem          *Problem
@@ -406,7 +407,14 @@ func (s *Session) changed(run int, c rdp.StateChange) {
 		s.setState("connected")
 		s.offerAgain()
 		s.tell()
+		remember, login := s.remember, s.login
+		s.remember = false
 		s.mu.Unlock()
+		if remember {
+			if err := s.m.Library.Remember(library.As(s.background(), s.userID), s.conn, login); err != nil {
+				s.m.Log.Error("a password could not be saved", "session", s.id, "error", err)
+			}
+		}
 		if first {
 			s.m.meters.connected.Inc()
 			s.save(s.background(), "connected")
@@ -522,14 +530,20 @@ func endMessage(reason string) string {
 }
 
 // Retry connects a session that failed again, with a new password if given.
-func (s *Session) Retry(username, domain, password string) error {
+func (s *Session) Retry(ctx context.Context, username, domain, password string, remember bool) error {
+	remember = remember && password != ""
+	if remember {
+		if err := s.m.mayRemember(library.As(ctx, s.userID), s.conn); err != nil {
+			return err
+		}
+	}
 	s.mu.Lock()
 	if s.failed.IsZero() || !s.ended.IsZero() {
 		s.mu.Unlock()
 		return apperr.New(apperr.CodeConflict, "the session is not waiting to be tried again")
 	}
 	if password != "" {
-		s.login.Password = password
+		s.login.Password, s.remember = password, remember
 		if username != "" {
 			s.login.Username, s.login.Domain = username, domain
 		}

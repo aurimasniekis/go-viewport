@@ -115,7 +115,8 @@ type StartInput struct {
 	CredentialID string `json:"credential_id" required:"false" doc:"One of your own credentials, in place of a password"`
 	Username     string `json:"username" required:"false" maxLength:"255"`
 	Domain       string `json:"domain" required:"false" maxLength:"255"`
-	Password     string `json:"password,omitempty" required:"false" writeOnly:"true" maxLength:"1024" doc:"Kept in memory while the session lasts, to reconnect. Never stored."`
+	Password     string `json:"password,omitempty" required:"false" writeOnly:"true" maxLength:"1024" doc:"Kept in memory while the session lasts, to reconnect. Stored only with remember."`
+	Remember     bool   `json:"remember" required:"false" doc:"Save the password for you and this connection, encrypted, once the machine took it"`
 	Width        int    `json:"width" required:"false" minimum:"0" maximum:"16384" doc:"Size of the window in pixels"`
 	Height       int    `json:"height" required:"false" minimum:"0" maximum:"16384"`
 	Scale        int    `json:"scale" required:"false" minimum:"0" maximum:"500" doc:"Scale of the screen in percent"`
@@ -175,6 +176,12 @@ func (m *Manager) Start(ctx context.Context, userID string, in StartInput, clien
 	if err != nil {
 		return View{}, err
 	}
+	remember := in.Remember && in.Password != "" && in.CredentialID == ""
+	if remember {
+		if err := m.mayRemember(ctx, conn); err != nil {
+			return View{}, err
+		}
+	}
 	if in.Options != nil {
 		var v apperr.Validation
 		in.Options.Check(&v, "options.")
@@ -191,7 +198,7 @@ func (m *Manager) Start(ctx context.Context, userID string, in StartInput, clien
 		return View{}, err
 	}
 	now := time.Now()
-	s := &Session{m: m, id: id, userID: userID, username: u.Username, conn: conn, login: login, state: "created", clientIP: clientIP.String(),
+	s := &Session{m: m, id: id, userID: userID, username: u.Username, conn: conn, login: login, remember: remember, state: "created", clientIP: clientIP.String(),
 		created: now, detached: now, lastInput: now, session: in.Options, windowW: in.Width, windowH: in.Height, scale: in.Scale, resizable: true,
 		limits: limits, dir: filepath.Join(m.Dir, id), reads: map[uint32]chan []byte{}}
 	if !clientIP.IsValid() {
@@ -231,6 +238,13 @@ func (m *Manager) login(ctx context.Context, conn library.Connection, in StartIn
 	v.Check(l.Username != "", "username", "is missing")
 	v.Check(l.Password != "", "password", "is missing")
 	return l, v.Err()
+}
+
+func (m *Manager) mayRemember(ctx context.Context, conn library.Connection) error {
+	if conn.ID == "" {
+		return apperr.New(apperr.CodeInvalid, "a password can only be saved for a connection of the library")
+	}
+	return m.Library.MayRemember(ctx)
 }
 
 // denied notes in the audit log that somebody tried to reach what the rules

@@ -2126,6 +2126,9 @@ components:
           maxLength: 1024
           type: string
           writeOnly: true
+        remember:
+          description: Save this password once the machine took it
+          type: boolean
         username:
           maxLength: 255
           type: string
@@ -2348,7 +2351,7 @@ components:
           $ref: "#/components/schemas/Options"
           description: Choices for this session only
         password:
-          description: Kept in memory while the session lasts, to reconnect. Never stored.
+          description: Kept in memory while the session lasts, to reconnect. Stored only with remember.
           maxLength: 1024
           type: string
           writeOnly: true
@@ -2360,6 +2363,9 @@ components:
         profile_id:
           description: Profile for a quick connection
           type: string
+        remember:
+          description: Save the password for you and this connection, encrypted, once the machine took it
+          type: boolean
         scale:
           description: Scale of the screen in percent
           format: int64
@@ -2389,8 +2395,12 @@ components:
           type:
             - array
             - "null"
+        saved_login:
+          description: Your password for it is saved, so none has to be typed
+          type: boolean
       required:
         - open
+        - saved_login
       type: object
     SessionsTicket:
       additionalProperties: false

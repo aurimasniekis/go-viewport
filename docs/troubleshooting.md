@@ -34,6 +34,17 @@ what lies behind the messages.
   browser wants a click first. Use the button in the clipboard panel.
 - **No sound**: click into the desktop once. Browsers want that.
 
+## Remote desktop of a Mac (macrdp)
+
+Leave **HiDPI off in macrdp** (`HIDPI=0`) and "Sharp on high-density screens" on in
+ViewPort. ViewPort asks for exactly the pixels of your window, and macrdp takes them
+from the Retina screen, so text is sharp. With HiDPI on, macrdp ignores the size that
+was asked for and sends its whole screen: 11 million pixels for a MacBook Pro,
+four times the work for every change, and then the browser makes it small again.
+
+It works with HiDPI too, but wants a fast line and at least two processor cores for
+each session.
+
 ## Looking closer
 
 - Settings → Health says whether the worker was found and which version it is.

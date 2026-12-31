@@ -62,3 +62,24 @@ test('two desktops in one window', async ({ page }) => {
   await arrives('cat tab.txt', /^tab\n$/)
   await page.context().request.delete(`/api/v1/sessions/${second.split('/session/')[1]}`, { headers: await csrf(page) })
 })
+
+test('a remembered password is not asked again', async ({ page }) => {
+  await desktop(page)
+  await closeDesktop(page)
+  const open = async () => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Test machine', exact: true }).first().click()
+  }
+  await open()
+  await page.getByRole('textbox', { name: 'User name' }).fill('tester6')
+  await page.getByLabel('Password', { exact: true }).fill('Test-1234')
+  await page.getByRole('switch', { name: 'Remember the password' }).click()
+  await picture(page, 'connect-remember')
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
+  await closeDesktop(page)
+  await open()
+  await expect(page).toHaveURL(/\/session\//)
+  await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
+  await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
+})

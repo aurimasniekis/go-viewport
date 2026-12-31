@@ -48,6 +48,20 @@ One whole desktop that changed completely; usually only parts do.
 
 It uses several cores. On a small server expect several times as long.
 
+### Desktops that arrive as H.264
+
+ViewPort decodes H.264 on the processor; it needs no graphics hardware. Time for one
+picture in which everything scrolls, in a Linux container on an Apple M1 Max. The
+cores of a small virtual server are often half as fast.
+
+| Desktop | 2 cores | 1 core |
+| ------- | ------- | ------ |
+| 1290 × 2232 (a phone) | 13 ms | 18 ms |
+| 4112 × 2658 (a Mac with HiDPI) | 37 ms | 51 ms |
+
+Such a picture of 4112 × 2658 has about 1.1 MB on its way to the browser, so the
+line is the limit before the processor is.
+
 ## Not measured
 
 Many sessions at once, the memory of a long session, Windows, and phones on a
