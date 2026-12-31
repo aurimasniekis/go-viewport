@@ -73,6 +73,8 @@ export async function desktop(page: Page) {
   await page.context().addCookies(state.cookies)
   await connect(page, 'Test machine')
   await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
+  // The remote desktop outlives a test: a menu that is still open would take the keys.
+  inside('xdotool key Escape key Escape')
   // A terminal of its own, in an empty folder.
   inside(`cd; rm -rf t; mkdir t; cd t; pkill -u ${me()} -x xterm; setsid xterm -geometry 80x24+20+20 -fa "DejaVu Sans Mono" -fs 11 >/dev/null 2>&1 &`)
   // The window exists seconds before it can take keys, when fonts are read for the first time.
