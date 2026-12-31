@@ -57,6 +57,7 @@ While there is no account the log has a one-time token for the setup page. Or se
 ## How large
 
 Each open session is a process. In our tests one took 70 MB of memory with a
-desktop of 1280 × 860; larger desktops take more. It uses the processor only while
+desktop of 1280 × 860, and one with a real machine was seen at 370 MB. Plan for
+400 MB. It uses the processor only while
 something moves. A server with many sessions was not measured. See
 [Performance](performance.md).
