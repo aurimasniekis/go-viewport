@@ -4493,6 +4493,51 @@ paths:
         - Import and export
       x-mcp-class: excluded
       x-mcp-permission: connections:read
+  /export/yaml:
+    get:
+      description: Requires `connections:read`.
+      operationId: export-connections-yaml
+      parameters:
+        - description: Only these connections
+          explode: false
+          in: query
+          name: ids
+          schema:
+            description: Only these connections
+            items:
+              type: string
+            type:
+              - array
+              - "null"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Export the connections you see as YAML, without passwords
+      tags:
+        - Import and export
+      x-mcp-class: excluded
+      x-mcp-permission: connections:read
   /favorites:
     get:
       description: Requires `connections:read`.
@@ -5098,6 +5143,42 @@ paths:
       tags:
         - Library
       x-mcp-class: write
+      x-mcp-permission: connections:read
+  /options/inherited:
+    get:
+      description: Requires `connections:read`.
+      operationId: get-inherited-options
+      parameters:
+        - explode: false
+          in: query
+          name: profile_id
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: folder_id
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OptionsEffective"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get the options a new connection would inherit, and where each comes from
+      tags:
+        - Library
+      x-mcp-class: excluded
       x-mcp-permission: connections:read
   /preferences:
     get:

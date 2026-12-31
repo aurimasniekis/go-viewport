@@ -6,6 +6,12 @@ import type { RealtimeProviderProps } from '@aurimasniekis/ts-x-ui/realtime'
  */
 export const affected: RealtimeProviderProps['affected'] = {
   user: [['users']],
-  settings: [['settings'], ['features']],
+  connection: [['connections']],
+  folder: [['folders'], ['connections']],
+  profile: [['profiles'], ['connections']],
+  credential: [['credentials']],
+  certificate: [['certificates']],
+  session: [['sessions'], ['connections', 'list'], ['connections', 'favorites']],
+  settings: [['settings'], ['features'], ['connections']],
   webhook: [['webhooks'], ['webhook-deliveries']],
 }

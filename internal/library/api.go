@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/aurimasniekis/go-x/apperr"
 	"github.com/aurimasniekis/go-x/humakit"
@@ -171,6 +173,14 @@ func (s *Service) Operations(ops *httpapi.Operations) {
 		func(ctx context.Context, in *struct{ Body options.Options }) (*httpapi.Body[options.Options], error) {
 			return httpapi.BodyOf(s.SetUserOptions(ctx, in.Body))
 		})
+	inherited := op("get-inherited-options", "GET", "/options/inherited", "Get the options a new connection would inherit, and where each comes from", "Library")
+	inherited.Extensions = noTools()
+	httpapi.Add(ops, inherited, read, func(ctx context.Context, in *struct {
+		ProfileID string `query:"profile_id"`
+		FolderID  string `query:"folder_id"`
+	}) (*httpapi.Body[options.Effective], error) {
+		return httpapi.BodyOf(s.Inherited(ctx, in.ProfileID, in.FolderID))
+	})
 	s.credentialOperations(ops)
 	s.certificateOperations(ops)
 	s.fileOperations(ops)
@@ -289,29 +299,24 @@ func (s *Service) fileOperations(ops *httpapi.Operations) {
 	}) (*httpapi.List[Connection], error) {
 		return httpapi.ListOf(s.Import(ctx, in.Body.Connections, in.Body.Shared))
 	})
+	type exportInput struct {
+		IDs []string `query:"ids" doc:"Only these connections"`
+	}
 	httpapi.Add(ops, hide(op("export-connections", "GET", "/export", "Export the connections you see, without passwords", tag)), read,
-		func(ctx context.Context, in *struct {
-			IDs []string `query:"ids" doc:"Only these connections"`
-		}) (*httpapi.Body[Exported], error) {
-			list, err := s.Connections(ctx, Filter{})
-			out := Exported{Format: "viewport/1", Connections: []ConnectionInput{}}
-			for _, x := range list {
-				if len(in.IDs) > 0 && !slices.Contains(in.IDs, x.ID) {
-					continue
-				}
-				c := x.ConnectionInput
-				// IDs and people mean nothing to another installation.
-				c.FolderID, c.ProfileID, c.CredentialID, c.Access = "", "", "", []string{}
-				out.Connections = append(out.Connections, c)
+		func(ctx context.Context, in *exportInput) (*httpapi.Body[Exported], error) {
+			return httpapi.BodyOf(s.export(ctx, in.IDs))
+		})
+	httpapi.Add(ops, hide(op("export-connections-yaml", "GET", "/export/yaml", "Export the connections you see as YAML, without passwords", tag)), read,
+		func(ctx context.Context, in *exportInput) (*download, error) {
+			e, err := s.export(ctx, in.IDs)
+			if err != nil {
+				return nil, err
 			}
-			return httpapi.BodyOf(out, err)
+			body, err := toYAML(e)
+			return &download{ContentType: "application/yaml", Disposition: `attachment; filename="viewport-connections.yaml"`, Body: body}, err
 		})
 	httpapi.Add(ops, hide(op("export-rdp-file", "GET", "/connections/{id}/rdp", "Export a connection as a .rdp file, without a password", tag)), read,
-		func(ctx context.Context, in *httpapi.ByID) (*struct {
-			ContentType string `header:"Content-Type"`
-			Disposition string `header:"Content-Disposition"`
-			Body        []byte
-		}, error) {
+		func(ctx context.Context, in *httpapi.ByID) (*download, error) {
 			x, err := s.Connection(ctx, in.ID)
 			if err != nil {
 				return nil, err
@@ -320,14 +325,56 @@ func (s *Service) fileOperations(ops *httpapi.Operations) {
 			if err != nil {
 				return nil, err
 			}
-			out := &struct {
-				ContentType string `header:"Content-Type"`
-				Disposition string `header:"Content-Disposition"`
-				Body        []byte
-			}{ContentType: "application/x-rdp", Disposition: `attachment; filename="` + asciiName(x.Name) + `.rdp"`}
-			out.Body = rdpfile.Write(x.Host, x.Port, x.Username, x.Domain, eff.Options)
-			return out, nil
+			return &download{ContentType: "application/x-rdp", Disposition: `attachment; filename="` + asciiName(x.Name) + `.rdp"`,
+				Body: rdpfile.Write(x.Host, x.Port, x.Username, x.Domain, eff.Options)}, nil
 		})
+}
+
+// download is a file for people.
+type download struct {
+	ContentType string `header:"Content-Type"`
+	Disposition string `header:"Content-Disposition"`
+	Body        []byte
+}
+
+func (s *Service) export(ctx context.Context, ids []string) (Exported, error) {
+	list, err := s.Connections(ctx, Filter{})
+	out := Exported{Format: "viewport/1", Connections: []ConnectionInput{}}
+	for _, x := range list {
+		if len(ids) > 0 && !slices.Contains(ids, x.ID) {
+			continue
+		}
+		c := x.ConnectionInput
+		// IDs and people mean nothing to another installation.
+		c.FolderID, c.ProfileID, c.CredentialID, c.Access = "", "", "", []string{}
+		out.Connections = append(out.Connections, c)
+	}
+	return out, err
+}
+
+// toYAML goes through JSON, so that both formats have the same names.
+func toYAML(v any) ([]byte, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var plain any
+	if err := yaml.Unmarshal(b, &plain); err != nil {
+		return nil, err
+	}
+	return yaml.Marshal(plain)
+}
+
+func fromYAML(b []byte, v any) error {
+	var plain any
+	if err := yaml.Unmarshal(b, &plain); err != nil {
+		return err
+	}
+	j, err := json.Marshal(plain)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(j, v)
 }
 
 func asciiName(s string) string {
@@ -345,9 +392,13 @@ func readFile(name string, content []byte) []ImportItem {
 	failed := func(err error) []ImportItem {
 		return []ImportItem{{File: name, Error: err.Error(), Notes: []rdpfile.Note{}, Connection: emptyInput()}}
 	}
-	if strings.HasSuffix(strings.ToLower(name), ".json") {
+	if ext := strings.ToLower(filepath.Ext(name)); ext == ".json" || ext == ".yaml" || ext == ".yml" {
+		read := json.Unmarshal
+		if ext != ".json" {
+			read = fromYAML
+		}
 		var e Exported
-		if err := json.Unmarshal(content, &e); err != nil || e.Format != "viewport/1" {
+		if err := read(content, &e); err != nil || e.Format != "viewport/1" {
 			return failed(errors.New("this is not an export of ViewPort"))
 		}
 		out := []ImportItem{}

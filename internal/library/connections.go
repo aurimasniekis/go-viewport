@@ -389,6 +389,32 @@ func (s *Service) Effective(ctx context.Context, x Connection, session *options.
 	return options.Resolve(layers...), nil
 }
 
+// Inherited resolves what a connection with this profile and folder has
+// before its own options, for the editor.
+func (s *Service) Inherited(ctx context.Context, profileID, folderID string) (options.Effective, error) {
+	var layers []options.Layer
+	if profileID != "" {
+		p, err := getProfile(ctx, s.st.Read(), profileID)
+		if err != nil {
+			return options.Effective{}, err
+		}
+		layers = append(layers, options.Layer{Source: "profile", Name: p.Name, Options: p.Options})
+	}
+	if folderID != "" {
+		if _, err := s.Folder(ctx, folderID); err != nil { // only one the caller sees
+			return options.Effective{}, err
+		}
+		t, err := loadTree(ctx, s.st.Read())
+		if err != nil {
+			return options.Effective{}, err
+		}
+		for _, f := range t.chain(folderID) {
+			layers = append(layers, options.Layer{Source: "folder", Name: f.Name, Options: f.Options})
+		}
+	}
+	return options.Resolve(layers...), nil
+}
+
 // OwnLogin opens a personal credential the caller chose for a connection.
 func (s *Service) OwnLogin(ctx context.Context, x Connection, credentialID string) (Login, error) {
 	c, err := s.caller(ctx)

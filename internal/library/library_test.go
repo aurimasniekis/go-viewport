@@ -157,6 +157,10 @@ func TestEffectiveOptions(t *testing.T) {
 			t.Errorf("%s is from %v, want %s", name, e.Origins[name], want)
 		}
 	}
+	c.Want(200, "GET", "/api/v1/options/inherited?profile_id="+profile+"&folder_id="+folder, nil, &e)
+	if e.Origins["audio"].Name != "LAN" || e.Origins["files"].Name != "F" || e.Origins["scaling"].Source != "default" {
+		t.Errorf("inherited: %+v", e.Origins)
+	}
 	c.Want(409, "DELETE", "/api/v1/profiles/"+profile, nil, nil)
 }
 
@@ -185,8 +189,16 @@ func TestImportAndExport(t *testing.T) {
 	c.Want(201, "POST", "/api/v1/import", object{"connections": []any{items.Items[0].Connection}}, nil)
 	var out json.RawMessage
 	c.Want(200, "GET", "/api/v1/export", nil, &out)
-	c.Want(200, "POST", "/api/v1/import/preview", object{"files": []object{{"name": "export.json", "content": enc(string(out))}}}, &items)
-	if len(items.Items) != 2 || items.Items[0].Error != "" {
-		t.Errorf("an export came back as %+v", items.Items)
+	res := c.Do(t.Context(), "GET", "/api/v1/export/yaml", nil, nil)
+	inYAML, err := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if err != nil || !strings.HasPrefix(string(inYAML), "connections:") {
+		t.Fatalf("%v: %s", err, inYAML)
+	}
+	for name, content := range map[string]string{"export.json": string(out), "export.yaml": string(inYAML)} {
+		c.Want(200, "POST", "/api/v1/import/preview", object{"files": []object{{"name": name, "content": enc(content)}}}, &items)
+		if len(items.Items) != 2 || items.Items[0].Error != "" || items.Items[0].Connection.Host != "pc.example.com" {
+			t.Errorf("%s came back as %+v", name, items.Items)
+		}
 	}
 }

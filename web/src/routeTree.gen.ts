@@ -13,19 +13,32 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppHistoryRouteImport } from './routes/_app.history'
+import { Route as AppSessionsRouteImport } from './routes/_app.sessions'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as ConnectIdRouteImport } from './routes/connect.$id'
+import { Route as SessionIdRouteImport } from './routes/session.$id'
+import { Route as AppConnectionsIdRouteImport } from './routes/_app.connections.$id'
+import { Route as AppConnectionsNewRouteImport } from './routes/_app.connections.new'
 import { Route as AppSettingsAboutRouteImport } from './routes/_app.settings.about'
 import { Route as AppSettingsAccountRouteImport } from './routes/_app.settings.account'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/_app.settings.appearance'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app.settings.audit'
+import { Route as AppSettingsCertificatesRouteImport } from './routes/_app.settings.certificates'
+import { Route as AppSettingsCredentialsRouteImport } from './routes/_app.settings.credentials'
+import { Route as AppSettingsDesktopRouteImport } from './routes/_app.settings.desktop'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app.settings.general'
 import { Route as AppSettingsHealthRouteImport } from './routes/_app.settings.health'
 import { Route as AppSettingsJobsRouteImport } from './routes/_app.settings.jobs'
 import { Route as AppSettingsMcpRouteImport } from './routes/_app.settings.mcp'
+import { Route as AppSettingsNetworkRouteImport } from './routes/_app.settings.network'
+import { Route as AppSettingsPolicyRouteImport } from './routes/_app.settings.policy'
+import { Route as AppSettingsProfilesRouteImport } from './routes/_app.settings.profiles'
 import { Route as AppSettingsPulseRouteImport } from './routes/_app.settings.pulse'
 import { Route as AppSettingsRetentionRouteImport } from './routes/_app.settings.retention'
 import { Route as AppSettingsRolesRouteImport } from './routes/_app.settings.roles'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.security'
+import { Route as AppSettingsSessionsRouteImport } from './routes/_app.settings.sessions'
 import { Route as AppSettingsStorageRouteImport } from './routes/_app.settings.storage'
 import { Route as AppSettingsTerraformRouteImport } from './routes/_app.settings.terraform'
 import { Route as AppSettingsTokensRouteImport } from './routes/_app.settings.tokens'
@@ -51,9 +64,39 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppHistoryRoute = AppHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSessionsRoute = AppSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const ConnectIdRoute = ConnectIdRouteImport.update({
+  id: '/connect/$id',
+  path: '/connect/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionIdRoute = SessionIdRouteImport.update({
+  id: '/session/$id',
+  path: '/session/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppConnectionsIdRoute = AppConnectionsIdRouteImport.update({
+  id: '/connections/$id',
+  path: '/connections/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppConnectionsNewRoute = AppConnectionsNewRouteImport.update({
+  id: '/connections/new',
+  path: '/connections/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsAboutRoute = AppSettingsAboutRouteImport.update({
@@ -76,6 +119,21 @@ const AppSettingsAuditRoute = AppSettingsAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsCertificatesRoute = AppSettingsCertificatesRouteImport.update({
+  id: '/certificates',
+  path: '/certificates',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsCredentialsRoute = AppSettingsCredentialsRouteImport.update({
+  id: '/credentials',
+  path: '/credentials',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsDesktopRoute = AppSettingsDesktopRouteImport.update({
+  id: '/desktop',
+  path: '/desktop',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
   id: '/general',
   path: '/general',
@@ -96,6 +154,21 @@ const AppSettingsMcpRoute = AppSettingsMcpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsNetworkRoute = AppSettingsNetworkRouteImport.update({
+  id: '/network',
+  path: '/network',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsPolicyRoute = AppSettingsPolicyRouteImport.update({
+  id: '/policy',
+  path: '/policy',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsProfilesRoute = AppSettingsProfilesRouteImport.update({
+  id: '/profiles',
+  path: '/profiles',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsPulseRoute = AppSettingsPulseRouteImport.update({
   id: '/pulse',
   path: '/pulse',
@@ -114,6 +187,11 @@ const AppSettingsRolesRoute = AppSettingsRolesRouteImport.update({
 const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsSessionsRoute = AppSettingsSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsStorageRoute = AppSettingsStorageRouteImport.update({
@@ -146,19 +224,32 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/history': typeof AppHistoryRoute
+  '/sessions': typeof AppSessionsRoute
   '/settings': typeof AppSettingsRouteWithChildren
+  '/connect/$id': typeof ConnectIdRoute
+  '/session/$id': typeof SessionIdRoute
+  '/connections/$id': typeof AppConnectionsIdRoute
+  '/connections/new': typeof AppConnectionsNewRoute
   '/settings/about': typeof AppSettingsAboutRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/audit': typeof AppSettingsAuditRoute
+  '/settings/certificates': typeof AppSettingsCertificatesRoute
+  '/settings/credentials': typeof AppSettingsCredentialsRoute
+  '/settings/desktop': typeof AppSettingsDesktopRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/health': typeof AppSettingsHealthRoute
   '/settings/jobs': typeof AppSettingsJobsRoute
   '/settings/mcp': typeof AppSettingsMcpRoute
+  '/settings/network': typeof AppSettingsNetworkRoute
+  '/settings/policy': typeof AppSettingsPolicyRoute
+  '/settings/profiles': typeof AppSettingsProfilesRoute
   '/settings/pulse': typeof AppSettingsPulseRoute
   '/settings/retention': typeof AppSettingsRetentionRoute
   '/settings/roles': typeof AppSettingsRolesRoute
   '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/sessions': typeof AppSettingsSessionsRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/terraform': typeof AppSettingsTerraformRoute
   '/settings/tokens': typeof AppSettingsTokensRoute
@@ -168,20 +259,33 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/history': typeof AppHistoryRoute
+  '/sessions': typeof AppSessionsRoute
   '/settings': typeof AppSettingsRouteWithChildren
+  '/connect/$id': typeof ConnectIdRoute
+  '/session/$id': typeof SessionIdRoute
   '/': typeof AppIndexRoute
+  '/connections/$id': typeof AppConnectionsIdRoute
+  '/connections/new': typeof AppConnectionsNewRoute
   '/settings/about': typeof AppSettingsAboutRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/audit': typeof AppSettingsAuditRoute
+  '/settings/certificates': typeof AppSettingsCertificatesRoute
+  '/settings/credentials': typeof AppSettingsCredentialsRoute
+  '/settings/desktop': typeof AppSettingsDesktopRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/health': typeof AppSettingsHealthRoute
   '/settings/jobs': typeof AppSettingsJobsRoute
   '/settings/mcp': typeof AppSettingsMcpRoute
+  '/settings/network': typeof AppSettingsNetworkRoute
+  '/settings/policy': typeof AppSettingsPolicyRoute
+  '/settings/profiles': typeof AppSettingsProfilesRoute
   '/settings/pulse': typeof AppSettingsPulseRoute
   '/settings/retention': typeof AppSettingsRetentionRoute
   '/settings/roles': typeof AppSettingsRolesRoute
   '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/sessions': typeof AppSettingsSessionsRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/terraform': typeof AppSettingsTerraformRoute
   '/settings/tokens': typeof AppSettingsTokensRoute
@@ -193,20 +297,33 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/_app/history': typeof AppHistoryRoute
+  '/_app/sessions': typeof AppSessionsRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
+  '/connect/$id': typeof ConnectIdRoute
+  '/session/$id': typeof SessionIdRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/connections/$id': typeof AppConnectionsIdRoute
+  '/_app/connections/new': typeof AppConnectionsNewRoute
   '/_app/settings/about': typeof AppSettingsAboutRoute
   '/_app/settings/account': typeof AppSettingsAccountRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/audit': typeof AppSettingsAuditRoute
+  '/_app/settings/certificates': typeof AppSettingsCertificatesRoute
+  '/_app/settings/credentials': typeof AppSettingsCredentialsRoute
+  '/_app/settings/desktop': typeof AppSettingsDesktopRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/settings/health': typeof AppSettingsHealthRoute
   '/_app/settings/jobs': typeof AppSettingsJobsRoute
   '/_app/settings/mcp': typeof AppSettingsMcpRoute
+  '/_app/settings/network': typeof AppSettingsNetworkRoute
+  '/_app/settings/policy': typeof AppSettingsPolicyRoute
+  '/_app/settings/profiles': typeof AppSettingsProfilesRoute
   '/_app/settings/pulse': typeof AppSettingsPulseRoute
   '/_app/settings/retention': typeof AppSettingsRetentionRoute
   '/_app/settings/roles': typeof AppSettingsRolesRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
+  '/_app/settings/sessions': typeof AppSettingsSessionsRoute
   '/_app/settings/storage': typeof AppSettingsStorageRoute
   '/_app/settings/terraform': typeof AppSettingsTerraformRoute
   '/_app/settings/tokens': typeof AppSettingsTokensRoute
@@ -219,19 +336,32 @@ export interface FileRouteTypes {
     | '/'
     | '/setup'
     | '/sign-in'
+    | '/history'
+    | '/sessions'
     | '/settings'
+    | '/connect/$id'
+    | '/session/$id'
+    | '/connections/$id'
+    | '/connections/new'
     | '/settings/about'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/audit'
+    | '/settings/certificates'
+    | '/settings/credentials'
+    | '/settings/desktop'
     | '/settings/general'
     | '/settings/health'
     | '/settings/jobs'
     | '/settings/mcp'
+    | '/settings/network'
+    | '/settings/policy'
+    | '/settings/profiles'
     | '/settings/pulse'
     | '/settings/retention'
     | '/settings/roles'
     | '/settings/security'
+    | '/settings/sessions'
     | '/settings/storage'
     | '/settings/terraform'
     | '/settings/tokens'
@@ -241,20 +371,33 @@ export interface FileRouteTypes {
   to:
     | '/setup'
     | '/sign-in'
+    | '/history'
+    | '/sessions'
     | '/settings'
+    | '/connect/$id'
+    | '/session/$id'
     | '/'
+    | '/connections/$id'
+    | '/connections/new'
     | '/settings/about'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/audit'
+    | '/settings/certificates'
+    | '/settings/credentials'
+    | '/settings/desktop'
     | '/settings/general'
     | '/settings/health'
     | '/settings/jobs'
     | '/settings/mcp'
+    | '/settings/network'
+    | '/settings/policy'
+    | '/settings/profiles'
     | '/settings/pulse'
     | '/settings/retention'
     | '/settings/roles'
     | '/settings/security'
+    | '/settings/sessions'
     | '/settings/storage'
     | '/settings/terraform'
     | '/settings/tokens'
@@ -265,20 +408,33 @@ export interface FileRouteTypes {
     | '/_app'
     | '/setup'
     | '/sign-in'
+    | '/_app/history'
+    | '/_app/sessions'
     | '/_app/settings'
+    | '/connect/$id'
+    | '/session/$id'
     | '/_app/'
+    | '/_app/connections/$id'
+    | '/_app/connections/new'
     | '/_app/settings/about'
     | '/_app/settings/account'
     | '/_app/settings/appearance'
     | '/_app/settings/audit'
+    | '/_app/settings/certificates'
+    | '/_app/settings/credentials'
+    | '/_app/settings/desktop'
     | '/_app/settings/general'
     | '/_app/settings/health'
     | '/_app/settings/jobs'
     | '/_app/settings/mcp'
+    | '/_app/settings/network'
+    | '/_app/settings/policy'
+    | '/_app/settings/profiles'
     | '/_app/settings/pulse'
     | '/_app/settings/retention'
     | '/_app/settings/roles'
     | '/_app/settings/security'
+    | '/_app/settings/sessions'
     | '/_app/settings/storage'
     | '/_app/settings/terraform'
     | '/_app/settings/tokens'
@@ -290,6 +446,8 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
+  ConnectIdRoute: typeof ConnectIdRoute
+  SessionIdRoute: typeof SessionIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -322,11 +480,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/history': {
+      id: '/_app/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof AppHistoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sessions': {
+      id: '/_app/sessions'
+      path: '/sessions'
+      fullPath: '/sessions'
+      preLoaderRoute: typeof AppSessionsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/connect/$id': {
+      id: '/connect/$id'
+      path: '/connect/$id'
+      fullPath: '/connect/$id'
+      preLoaderRoute: typeof ConnectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/session/$id': {
+      id: '/session/$id'
+      path: '/session/$id'
+      fullPath: '/session/$id'
+      preLoaderRoute: typeof SessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/connections/$id': {
+      id: '/_app/connections/$id'
+      path: '/connections/$id'
+      fullPath: '/connections/$id'
+      preLoaderRoute: typeof AppConnectionsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/connections/new': {
+      id: '/_app/connections/new'
+      path: '/connections/new'
+      fullPath: '/connections/new'
+      preLoaderRoute: typeof AppConnectionsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/about': {
@@ -357,6 +557,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAuditRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/certificates': {
+      id: '/_app/settings/certificates'
+      path: '/certificates'
+      fullPath: '/settings/certificates'
+      preLoaderRoute: typeof AppSettingsCertificatesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/credentials': {
+      id: '/_app/settings/credentials'
+      path: '/credentials'
+      fullPath: '/settings/credentials'
+      preLoaderRoute: typeof AppSettingsCredentialsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/desktop': {
+      id: '/_app/settings/desktop'
+      path: '/desktop'
+      fullPath: '/settings/desktop'
+      preLoaderRoute: typeof AppSettingsDesktopRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/general': {
       id: '/_app/settings/general'
       path: '/general'
@@ -385,6 +606,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMcpRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/network': {
+      id: '/_app/settings/network'
+      path: '/network'
+      fullPath: '/settings/network'
+      preLoaderRoute: typeof AppSettingsNetworkRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/policy': {
+      id: '/_app/settings/policy'
+      path: '/policy'
+      fullPath: '/settings/policy'
+      preLoaderRoute: typeof AppSettingsPolicyRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/profiles': {
+      id: '/_app/settings/profiles'
+      path: '/profiles'
+      fullPath: '/settings/profiles'
+      preLoaderRoute: typeof AppSettingsProfilesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/pulse': {
       id: '/_app/settings/pulse'
       path: '/pulse'
@@ -411,6 +653,13 @@ declare module '@tanstack/react-router' {
       path: '/security'
       fullPath: '/settings/security'
       preLoaderRoute: typeof AppSettingsSecurityRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/sessions': {
+      id: '/_app/settings/sessions'
+      path: '/sessions'
+      fullPath: '/settings/sessions'
+      preLoaderRoute: typeof AppSettingsSessionsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/storage': {
@@ -456,14 +705,21 @@ interface AppSettingsRouteChildren {
   AppSettingsAccountRoute: typeof AppSettingsAccountRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
+  AppSettingsCertificatesRoute: typeof AppSettingsCertificatesRoute
+  AppSettingsCredentialsRoute: typeof AppSettingsCredentialsRoute
+  AppSettingsDesktopRoute: typeof AppSettingsDesktopRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppSettingsHealthRoute: typeof AppSettingsHealthRoute
   AppSettingsJobsRoute: typeof AppSettingsJobsRoute
   AppSettingsMcpRoute: typeof AppSettingsMcpRoute
+  AppSettingsNetworkRoute: typeof AppSettingsNetworkRoute
+  AppSettingsPolicyRoute: typeof AppSettingsPolicyRoute
+  AppSettingsProfilesRoute: typeof AppSettingsProfilesRoute
   AppSettingsPulseRoute: typeof AppSettingsPulseRoute
   AppSettingsRetentionRoute: typeof AppSettingsRetentionRoute
   AppSettingsRolesRoute: typeof AppSettingsRolesRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
+  AppSettingsSessionsRoute: typeof AppSettingsSessionsRoute
   AppSettingsStorageRoute: typeof AppSettingsStorageRoute
   AppSettingsTerraformRoute: typeof AppSettingsTerraformRoute
   AppSettingsTokensRoute: typeof AppSettingsTokensRoute
@@ -476,14 +732,21 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAccountRoute: AppSettingsAccountRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsAuditRoute: AppSettingsAuditRoute,
+  AppSettingsCertificatesRoute: AppSettingsCertificatesRoute,
+  AppSettingsCredentialsRoute: AppSettingsCredentialsRoute,
+  AppSettingsDesktopRoute: AppSettingsDesktopRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppSettingsHealthRoute: AppSettingsHealthRoute,
   AppSettingsJobsRoute: AppSettingsJobsRoute,
   AppSettingsMcpRoute: AppSettingsMcpRoute,
+  AppSettingsNetworkRoute: AppSettingsNetworkRoute,
+  AppSettingsPolicyRoute: AppSettingsPolicyRoute,
+  AppSettingsProfilesRoute: AppSettingsProfilesRoute,
   AppSettingsPulseRoute: AppSettingsPulseRoute,
   AppSettingsRetentionRoute: AppSettingsRetentionRoute,
   AppSettingsRolesRoute: AppSettingsRolesRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
+  AppSettingsSessionsRoute: AppSettingsSessionsRoute,
   AppSettingsStorageRoute: AppSettingsStorageRoute,
   AppSettingsTerraformRoute: AppSettingsTerraformRoute,
   AppSettingsTokensRoute: AppSettingsTokensRoute,
@@ -496,13 +759,21 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppHistoryRoute: typeof AppHistoryRoute
+  AppSessionsRoute: typeof AppSessionsRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
+  AppConnectionsIdRoute: typeof AppConnectionsIdRoute
+  AppConnectionsNewRoute: typeof AppConnectionsNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppHistoryRoute: AppHistoryRoute,
+  AppSessionsRoute: AppSessionsRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
+  AppConnectionsIdRoute: AppConnectionsIdRoute,
+  AppConnectionsNewRoute: AppConnectionsNewRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -511,6 +782,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
+  ConnectIdRoute: ConnectIdRoute,
+  SessionIdRoute: SessionIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

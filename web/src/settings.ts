@@ -1,5 +1,5 @@
 import { createSettingsRegistry } from '@aurimasniekis/ts-x-ui/settings'
-import { Activity, Blocks, CalendarClock, HardDrive, Info, KeyRound, Palette, Radio, ScrollText, ShieldCheck, SlidersHorizontal, Timer, UserRound, Users, UsersRound, Webhook } from 'lucide-react'
+import { Network, Monitor, MonitorPlay, Lock, IdCard, FileSliders, KeySquare, Activity, Blocks, CalendarClock, HardDrive, Info, KeyRound, Palette, Radio, ScrollText, ShieldCheck, SlidersHorizontal, Timer, UserRound, Users, UsersRound, Webhook } from 'lucide-react'
 
 /**
  * The settings pages. Remove the ones the application does not need together
@@ -9,6 +9,7 @@ import { Activity, Blocks, CalendarClock, HardDrive, Info, KeyRound, Palette, Ra
 export const settings = createSettingsRegistry({
   groups: [
     { id: 'account', label: 'Your account' },
+    { id: 'desktops', label: 'Remote desktops' },
     { id: 'application', label: 'Application' },
     { id: 'integrations', label: 'Integrations' },
     { id: 'system', label: 'System' },
@@ -18,6 +19,13 @@ export const settings = createSettingsRegistry({
     { id: 'security', group: 'account', to: '/settings/security', label: 'Security', icon: ShieldCheck, description: 'Password, two-factor sign-in and sessions', keywords: ['password', '2fa', 'totp', 'sessions'], sections: ['Password', 'Two-factor authentication', 'Sessions'] },
     { id: 'tokens', group: 'account', to: '/settings/tokens', label: 'API tokens', icon: KeyRound, description: 'Access for scripts and assistants' },
     { id: 'appearance', group: 'account', to: '/settings/appearance', label: 'Appearance', icon: Palette, description: 'Dark or light, and how dense', keywords: ['theme', 'dark', 'light'], sections: ['Mode', 'Density', 'Accent', 'Theme'] },
+    { id: 'desktop', group: 'account', to: '/settings/desktop', label: 'Remote desktop', icon: Monitor, description: 'Your preferences for every connection', keywords: ['keyboard', 'touch', 'gestures', 'toolbar', 'quality'], sections: ['Sound', 'Gestures', 'Buttons of the toolbar'] },
+    { id: 'profiles', group: 'desktops', to: '/settings/profiles', label: 'Profiles', icon: FileSliders, description: 'Options that connections share', permission: 'connections:read' },
+    { id: 'credentials', group: 'desktops', to: '/settings/credentials', label: 'Credentials', icon: KeySquare, description: 'Accounts on the machines', permission: 'connections:read', keywords: ['password'] },
+    { id: 'certificates', group: 'desktops', to: '/settings/certificates', label: 'Certificates', icon: IdCard, description: 'Machines that are trusted', permission: 'connections:read', keywords: ['fingerprint', 'tls'] },
+    { id: 'network', group: 'desktops', to: '/settings/network', label: 'Network', icon: Network, description: 'Which machines may be reached', permission: 'settings:read', keywords: ['hosts', 'ports'], sections: ['Machines'] },
+    { id: 'policy', group: 'desktops', to: '/settings/policy', label: 'Policy', icon: Lock, description: 'The most any session may do', permission: 'settings:read', keywords: ['clipboard', 'files', 'audio'], sections: ['Data', 'Safety', 'Load'] },
+    { id: 'sessions', group: 'desktops', to: '/settings/sessions', label: 'Sessions', icon: MonitorPlay, description: 'Limits and time-outs', permission: 'settings:read', sections: ['Number', 'Duration', 'Clipboard and files'] },
     { id: 'general', group: 'application', to: '/settings/general', label: 'General', icon: SlidersHorizontal, description: 'Name and time zone', permission: 'settings:read', sections: ['Installation'] },
     { id: 'users', group: 'application', to: '/settings/users', label: 'Users', icon: Users, description: 'Who can sign in', permission: 'users:manage' },
     { id: 'roles', group: 'application', to: '/settings/roles', label: 'Roles', icon: UsersRound, description: 'What each role may do', permission: 'users:manage', sections: ['Roles', 'Effective permissions'] },

@@ -441,6 +441,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List certificates machines showed
+         * @description Requires `certificates:trust`.
+         */
+        get: operations["list-certificates"];
+        put?: never;
+        /**
+         * Trust a fingerprint for a machine
+         * @description Requires `certificates:trust`.
+         */
+        post: operations["add-certificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget a certificate
+         * @description Requires `certificates:trust`.
+         */
+        delete: operations["delete-certificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{id}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trust a certificate a machine showed
+         * @description Requires `certificates:trust`.
+         */
+        post: operations["trust-certificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List and search connections
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-connections"];
+        put?: never;
+        /**
+         * Create a connection
+         * @description Requires `connections:read`.
+         */
+        post: operations["create-connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a connection
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-connection"];
+        /**
+         * Replace a connection
+         * @description Requires `connections:read`.
+         */
+        put: operations["update-connection"];
+        post?: never;
+        /**
+         * Delete a connection
+         * @description Requires `connections:read`.
+         */
+        delete: operations["delete-connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the options a session of yours would have, and where each comes from
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-effective-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a connection to your favorites
+         * @description Requires `connections:read`.
+         */
+        put: operations["add-favorite"];
+        post?: never;
+        /**
+         * Take a connection out of your favorites
+         * @description Requires `connections:read`.
+         */
+        delete: operations["remove-favorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}/rdp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a connection as a .rdp file, without a password
+         * @description Requires `connections:read`.
+         */
+        get: operations["export-rdp-file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your open sessions and the last one of a connection
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-connection-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the address that opens a connection in a browser
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-connection-url"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List credentials, without their passwords
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-credentials"];
+        put?: never;
+        /**
+         * Save a credential
+         * @description Requires `connections:read`.
+         */
+        post: operations["create-credential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/credentials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a credential, without its password
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-credential"];
+        /**
+         * Replace a credential; without a password the stored one stays
+         * @description Requires `connections:read`.
+         */
+        put: operations["update-credential"];
+        post?: never;
+        /**
+         * Delete a credential
+         * @description Requires `connections:read`.
+         */
+        delete: operations["delete-credential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/event-types": {
         parameters: {
             query?: never;
@@ -454,6 +726,70 @@ export interface paths {
          */
         get: operations["list-event-types"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the connections you see, without passwords
+         * @description Requires `connections:read`.
+         */
+        get: operations["export-connections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/export/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the connections you see as YAML, without passwords
+         * @description Requires `connections:read`.
+         */
+        get: operations["export-connections-yaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your favorite connections in your order
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-favorites"];
+        /**
+         * Replace your favorites and their order
+         * @description Requires `connections:read`.
+         */
+        put: operations["set-favorites"];
         post?: never;
         delete?: never;
         options?: never;
@@ -478,6 +814,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List folders
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-folders"];
+        put?: never;
+        /**
+         * Create a folder
+         * @description Requires `connections:read`.
+         */
+        post: operations["create-folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a folder
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-folder"];
+        /**
+         * Replace a folder
+         * @description Requires `connections:read`.
+         */
+        put: operations["update-folder"];
+        post?: never;
+        /**
+         * Delete an empty folder
+         * @description Requires `connections:read`.
+         */
+        delete: operations["delete-folder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -492,6 +880,66 @@ export interface paths {
         get: operations["get-health"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List sessions, the newest first
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-connection-history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create several connections, all or none
+         * @description Requires `connections:read`.
+         */
+        post: operations["import-connections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read .rdp files or an export without saving anything
+         * @description Requires `connections:read`.
+         */
+        post: operations["preview-import"];
         delete?: never;
         options?: never;
         head?: never;
@@ -584,6 +1032,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your preferences for every connection
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-my-options"];
+        /**
+         * Replace your preferences for every connection
+         * @description Requires `connections:read`.
+         */
+        put: operations["set-my-options"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/options/inherited": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the options a new connection would inherit, and where each comes from
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-inherited-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/preferences": {
         parameters: {
             query?: never;
@@ -597,6 +1089,58 @@ export interface paths {
         put: operations["update-preferences"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List connection profiles
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-connection-profiles"];
+        put?: never;
+        /**
+         * Create a connection profile
+         * @description Requires `profiles:manage`.
+         */
+        post: operations["create-connection-profile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a connection profile
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-connection-profile"];
+        /**
+         * Replace a connection profile
+         * @description Requires `profiles:manage`.
+         */
+        put: operations["update-connection-profile"];
+        post?: never;
+        /**
+         * Delete a connection profile
+         * @description Requires `profiles:manage`.
+         */
+        delete: operations["delete-connection-profile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -638,6 +1182,218 @@ export interface paths {
          *     Requires `settings:manage`.
          */
         post: operations["test-pulse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open sessions
+         * @description Requires `connections:read`.
+         */
+        get: operations["list-my-sessions"];
+        put?: never;
+        /**
+         * Open a remote desktop
+         * @description Requires `connections:connect`.
+         */
+        post: operations["start-session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a session, open or ended
+         * @description Requires `connections:read`.
+         */
+        get: operations["get-session-status"];
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a session. Programs on the remote machine keep running.
+         * @description Requires `connections:read`.
+         */
+        delete: operations["end-session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a ticket to show a session in this browser
+         * @description Requires `connections:connect`.
+         */
+        post: operations["attach-session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/downloads/{transfer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a download
+         * @description Requires `files:download`.
+         */
+        delete: operations["cancel-download"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change options of a running session
+         * @description Requires `connections:connect`.
+         */
+        patch: operations["set-session-options"];
+        trace?: never;
+    };
+    "/sessions/{id}/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a session again, for options or a size that need it
+         * @description Requires `connections:connect`.
+         */
+        post: operations["reconnect-session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a session that failed again
+         * @description Requires `connections:connect`.
+         */
+        post: operations["retry-session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce files to send to the remote machine
+         * @description Requires `files:upload`.
+         */
+        post: operations["start-upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/uploads/{upload}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an upload and remove its files from the server
+         * @description Requires `files:upload`.
+         */
+        delete: operations["cancel-upload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Destinations settings
+         * @description Requires `settings:read`.
+         */
+        get: operations["get-settings-destinations"];
+        /**
+         * Change the destinations settings
+         * @description Requires `settings:manage`.
+         */
+        put: operations["update-settings-destinations"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -692,6 +1448,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session policy settings
+         * @description Requires `settings:read`.
+         */
+        get: operations["get-settings-policy"];
+        /**
+         * Change the session policy settings
+         * @description Requires `settings:manage`.
+         */
+        put: operations["update-settings-policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pulse": {
         parameters: {
             query?: never;
@@ -737,6 +1517,30 @@ export interface paths {
          * @description Requires `settings:manage`.
          */
         put: operations["update-settings-retention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions settings
+         * @description Requires `settings:read`.
+         */
+        get: operations["get-settings-sessions"];
+        /**
+         * Change the sessions settings
+         * @description Requires `settings:manage`.
+         */
+        put: operations["update-settings-sessions"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1081,6 +1885,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        "Add-certificateRequest": {
+            host: string;
+            /** Format: int64 */
+            port: number;
+            /** @description SHA-256 fingerprint, with or without colons */
+            sha256: string;
+        };
         ApperrFieldError: {
             field: string;
             message: string;
@@ -1119,6 +1930,10 @@ export interface components {
             /** Format: int64 */
             pruned_through?: number;
         };
+        "BodyStruct { URL string \"json:\\\"url\\\" doc:\\\"The person has to be signed in to ViewPort\\\"\" }Body": {
+            /** @description The person has to be signed in to ViewPort */
+            url: string;
+        };
         BuildinfoInfo: {
             commit?: string;
             date?: string;
@@ -1127,6 +1942,22 @@ export interface components {
             name?: string;
             platform: string;
             version: string;
+        };
+        DestinationValues: {
+            /** @description Allow the machine ViewPort itself runs on */
+            allow_loopback: boolean;
+            /** @description Names or patterns such as *.example.com, or addresses. Empty: every host the networks allow. */
+            allowed_hosts: string[] | null;
+            /** @description Networks such as 10.0.0.0/8. Empty: every private and public network. */
+            allowed_networks: string[] | null;
+            /** @description Ports that may be connected to. Empty: every port. */
+            allowed_ports: number[] | null;
+            /** @description Names or patterns that are always refused */
+            denied_hosts: string[] | null;
+            /** @description Networks that are always refused */
+            denied_networks: string[] | null;
+            /** @description Allow connecting to an address that is not in the library */
+            quick_connect: boolean;
         };
         HealthCheckResult: {
             code?: string;
@@ -1384,11 +2215,258 @@ export interface components {
             updated_at: string;
             username: string;
         };
+        "Import-connectionsRequest": {
+            connections: components["schemas"]["LibraryConnectionInput"][] | null;
+            shared?: boolean;
+        };
+        Item: {
+            /** @description The file in Base64 */
+            content: string;
+            name: string;
+        };
+        LibraryCertificate: {
+            /** @description Entity tag of this version: send it as If-Match when updating */
+            etag?: string;
+            host: string;
+            id: string;
+            issuer: string;
+            /** Format: date-time */
+            not_after?: string;
+            /** Format: date-time */
+            not_before?: string;
+            /** Format: int64 */
+            port: number;
+            /** Format: date-time */
+            seen_at: string;
+            /** @description Fingerprint of the certificate */
+            sha256: string;
+            subject: string;
+            trusted: boolean;
+            /** Format: date-time */
+            trusted_at?: string;
+            trusted_by: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LibraryConnection: {
+            /** @description Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder. */
+            access?: string[] | null;
+            /** @description Keep it out of the library without deleting it */
+            archived?: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Saved credential to sign in with; empty: ask for the password at every connection */
+            credential_id?: string;
+            description?: string;
+            domain?: string;
+            /** @description You may change it */
+            editable: boolean;
+            /** @description Entity tag of this version: send it as If-Match when updating */
+            etag?: string;
+            /** @description One of your favorites */
+            favorite: boolean;
+            folder_id?: string;
+            /** @description Name or address of the machine */
+            host: string;
+            id: string;
+            /**
+             * Format: date-time
+             * @description When you last connected
+             */
+            last_connected_at?: string;
+            name: string;
+            options?: components["schemas"]["Options"];
+            /**
+             * Format: int64
+             * @default 3389
+             */
+            port: number;
+            /**
+             * Format: int64
+             * @description Place among your favorites, from 1
+             */
+            position: number;
+            /** @description Profile the connection inherits options from */
+            profile_id?: string;
+            /** @description Belongs to everyone who has access and not to one person */
+            shared: boolean;
+            /** @description Lower-case letters, digits and dashes */
+            tags?: string[] | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description User name to offer when no credential is saved */
+            username?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LibraryConnectionInput: {
+            /** @description Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder. */
+            access?: string[] | null;
+            /** @description Keep it out of the library without deleting it */
+            archived?: boolean;
+            /** @description Saved credential to sign in with; empty: ask for the password at every connection */
+            credential_id?: string;
+            description?: string;
+            domain?: string;
+            folder_id?: string;
+            /** @description Name or address of the machine */
+            host: string;
+            name: string;
+            options?: components["schemas"]["Options"];
+            /**
+             * Format: int64
+             * @default 3389
+             */
+            port: number;
+            /** @description Profile the connection inherits options from */
+            profile_id?: string;
+            /** @description Lower-case letters, digits and dashes */
+            tags?: string[] | null;
+            /** @description User name to offer when no credential is saved */
+            username?: string;
+        };
+        LibraryCredential: {
+            /**
+             * Format: int64
+             * @description How many connections use it
+             */
+            connections: number;
+            /** Format: date-time */
+            created_at: string;
+            domain?: string;
+            /** @description Entity tag of this version: send it as If-Match when updating */
+            etag?: string;
+            has_password: boolean;
+            /** @description Hosts it may be used for, as names, patterns or networks. A shared credential goes only to these, unless somebody with credentials:manage attached it. */
+            hosts?: string[] | null;
+            id: string;
+            /**
+             * @description password: ViewPort keeps it, encrypted. external: ViewPort reads it from a file on the server at every connection.
+             * @enum {string}
+             */
+            kind: "password" | "external";
+            /** Format: date-time */
+            last_used_at?: string;
+            name: string;
+            /** @description Never returned; has_password says one is stored. Leave it out to keep it. */
+            password?: string;
+            /** @description Name of the file in the secrets directory, for the external kind */
+            reference?: string;
+            shared: boolean;
+            /** Format: date-time */
+            updated_at: string;
+            username?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LibraryCredentialInput: {
+            domain?: string;
+            /** @description Hosts it may be used for, as names, patterns or networks. A shared credential goes only to these, unless somebody with credentials:manage attached it. */
+            hosts?: string[] | null;
+            /**
+             * @description password: ViewPort keeps it, encrypted. external: ViewPort reads it from a file on the server at every connection.
+             * @enum {string}
+             */
+            kind: "password" | "external";
+            name: string;
+            /** @description Never returned; has_password says one is stored. Leave it out to keep it. */
+            password?: string;
+            /** @description Name of the file in the secrets directory, for the external kind */
+            reference?: string;
+            username?: string;
+        };
+        LibraryExported: {
+            connections: components["schemas"]["LibraryConnectionInput"][] | null;
+            /** @enum {string} */
+            format: "viewport/1";
+        };
+        LibraryFolder: {
+            /** @description Who sees a shared folder, as role:<role> or user:<id>. Empty: as its parent, and at the top everyone. */
+            access?: string[] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Entity tag of this version: send it as If-Match when updating */
+            etag?: string;
+            id: string;
+            name: string;
+            /** @description Options its connections inherit */
+            options?: components["schemas"]["Options"];
+            /** @description Folder this one is in; empty: the top */
+            parent_id?: string;
+            /** @description Belongs to everyone and not to one person */
+            shared: boolean;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LibraryFolderInput: {
+            /** @description Who sees a shared folder, as role:<role> or user:<id>. Empty: as its parent, and at the top everyone. */
+            access?: string[] | null;
+            name: string;
+            /** @description Options its connections inherit */
+            options?: components["schemas"]["Options"];
+            /** @description Folder this one is in; empty: the top */
+            parent_id?: string;
+        };
+        LibraryImportItem: {
+            connection: components["schemas"]["LibraryConnectionInput"];
+            /** @description Name of a connection that leads to the same machine already */
+            duplicate?: string;
+            /** @description Why the file cannot be used */
+            error?: string;
+            file: string;
+            notes: components["schemas"]["RdpfileNote"][] | null;
+        };
+        LibraryProfile: {
+            /**
+             * Format: int64
+             * @description How many connections use it
+             */
+            connections: number;
+            /** Format: date-time */
+            created_at: string;
+            description?: string;
+            /** @description Entity tag of this version: send it as If-Match when updating */
+            etag?: string;
+            id: string;
+            /** @description Unique, whatever the case */
+            name: string;
+            options?: components["schemas"]["Options"];
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            version: number;
+        };
+        LibraryProfileInput: {
+            description?: string;
+            /** @description Unique, whatever the case */
+            name: string;
+            options?: components["schemas"]["Options"];
+        };
+        ListCertificateBody: {
+            items: components["schemas"]["LibraryCertificate"][] | null;
+        };
+        ListConnectionBody: {
+            items: components["schemas"]["LibraryConnection"][] | null;
+        };
+        ListCredentialBody: {
+            items: components["schemas"]["LibraryCredential"][] | null;
+        };
         ListEventTypeBody: {
             items: components["schemas"]["PublishEventType"][] | null;
         };
+        ListFolderBody: {
+            items: components["schemas"]["LibraryFolder"][] | null;
+        };
+        ListImportItemBody: {
+            items: components["schemas"]["LibraryImportItem"][] | null;
+        };
         ListMCPToolBody: {
             items: components["schemas"]["HttpapiMCPTool"][] | null;
+        };
+        ListProfileBody: {
+            items: components["schemas"]["LibraryProfile"][] | null;
         };
         ListStatusBody: {
             items: components["schemas"]["SchedulerStatus"][] | null;
@@ -1396,8 +2474,185 @@ export interface components {
         ListUserBody: {
             items: components["schemas"]["IdentityUser"][] | null;
         };
+        ListViewBody: {
+            items: components["schemas"]["SessionsView"][] | null;
+        };
         ListWebhookBody: {
             items: components["schemas"]["PublishWebhook"][] | null;
+        };
+        Options: {
+            /** @description Ask for the administrative session */
+            admin_session?: boolean;
+            /** @description Program to start instead of the desktop, when the server allows it */
+            alternate_shell?: string;
+            /** @description Show menu and window animations */
+            animations?: boolean;
+            /**
+             * @description local: play sound in the browser. remote: play it on the remote machine.
+             * @enum {string}
+             */
+            audio?: "local" | "remote" | "off";
+            /** @description Connect again when the line to the remote machine breaks */
+            auto_reconnect?: boolean;
+            /** @description Name of the client the remote machine sees */
+            client_name?: string;
+            /**
+             * @description Directions clipboard text may take
+             * @enum {string}
+             */
+            clipboard?: "disabled" | "local_to_remote" | "remote_to_local" | "bidirectional";
+            /**
+             * @description What the Command key of a Mac is
+             * @enum {string}
+             */
+            command_key?: "control" | "windows";
+            /** @description Allow desktop composition */
+            composition?: boolean;
+            /**
+             * Format: int64
+             * @description Seconds to wait for the remote machine
+             */
+            connect_timeout?: number;
+            /**
+             * Format: int64
+             * @description Detail of pictures and video for the custom quality; 100: exact
+             */
+            detail?: number;
+            /**
+             * @description dynamic: the remote desktop takes the size of the window. fixed: it keeps width and height.
+             * @enum {string}
+             */
+            display_mode?: "dynamic" | "fixed";
+            /**
+             * @description Directions files may take
+             * @enum {string}
+             */
+            files?: "disabled" | "upload_only" | "download_only" | "bidirectional";
+            /** @description Smooth the edges of text */
+            font_smoothing?: boolean;
+            /**
+             * Format: int64
+             * @description Frames each second for the custom quality; 0: no limit
+             */
+            fps?: number;
+            /**
+             * Format: int64
+             * @description Height of the desktop in pixels, for the fixed mode
+             */
+            height?: number;
+            /** @description Use every pixel of a high-density screen, with larger text on the remote machine */
+            hidpi?: boolean;
+            /** @description Windows ID of the keyboard layout, such as 0x00000427 for Lithuanian; empty: the remote machine's */
+            keyboard_layout?: string;
+            /**
+             * @description physical: keys by their position, as shortcuts need. text: the characters the local layout makes.
+             * @enum {string}
+             */
+            keyboard_mode?: "physical" | "text";
+            /** @description Routing token for a connection broker */
+            load_balance_info?: string;
+            /**
+             * Format: int64
+             * @description The most pixels a dynamic desktop may have
+             */
+            max_pixels?: number;
+            /** @description Turn the direction of the wheel around */
+            natural_scroll?: boolean;
+            /** @description Accept only certificates trusted for this address, also when an authority signed another */
+            pinned_only?: boolean;
+            /**
+             * Format: int64
+             * @description Speed of the pointer in touchpad mode, in percent
+             */
+            pointer_speed?: number;
+            /**
+             * @description How much detail is kept when the line is slow
+             * @enum {string}
+             */
+            quality?: "automatic" | "low_bandwidth" | "balanced" | "high" | "maximum" | "mobile" | "custom";
+            /** @description Release pressed keys when the window loses the focus */
+            release_on_blur?: boolean;
+            /** @description Refuse a server without network level authentication */
+            require_nla?: boolean;
+            /**
+             * @description How a desktop that does not match the window is shown
+             * @enum {string}
+             */
+            scaling?: "fit" | "actual" | "fit_width" | "fit_height";
+            /**
+             * Format: int64
+             * @description Speed of scrolling, in percent
+             */
+            scroll_speed?: number;
+            /** @description Show the statistics overlay at the start */
+            show_statistics?: boolean;
+            /** @description Show the remote desktop's themes */
+            themes?: boolean;
+            /** @description Hide the toolbar while it is not used */
+            toolbar_auto_hide?: boolean;
+            /**
+             * @description Edge of the screen the toolbar is at
+             * @enum {string}
+             */
+            toolbar_placement?: "top" | "bottom" | "left" | "right";
+            /**
+             * @description touchpad: the finger moves the pointer. direct: the finger is the pointer.
+             * @enum {string}
+             */
+            touch_mode?: "touchpad" | "direct";
+            /** @description Show the desktop without sending keyboard, mouse or touch */
+            view_only?: boolean;
+            /** @description Show the remote desktop's wallpaper */
+            wallpaper?: boolean;
+            /**
+             * Format: int64
+             * @description Width of the desktop in pixels, for the fixed mode
+             */
+            width?: number;
+            /** @description Show the contents of a window while it moves */
+            window_drag?: boolean;
+            /** @description Folder that program starts in */
+            work_dir?: string;
+        };
+        OptionsEffective: {
+            options: components["schemas"]["Options"];
+            origins: {
+                [key: string]: components["schemas"]["OptionsOrigin"];
+            };
+        };
+        OptionsOrigin: {
+            /** @description Name of the profile or folder */
+            name?: string;
+            /** @enum {string} */
+            source: "default" | "profile" | "folder" | "connection" | "user" | "session" | "policy";
+        };
+        OptionsPolicy: {
+            /** @description Allow the sound of the remote machine in the browser */
+            audio: boolean;
+            /**
+             * @description Directions clipboard text may take at most
+             * @enum {string}
+             */
+            clipboard: "disabled" | "local_to_remote" | "remote_to_local" | "bidirectional";
+            /**
+             * @description Directions files may take at most
+             * @enum {string}
+             */
+            files: "disabled" | "upload_only" | "download_only" | "bidirectional";
+            /**
+             * Format: int64
+             * @description Frames each second at most; 0: no limit
+             */
+            max_fps: number;
+            /**
+             * Format: int64
+             * @description The most pixels any desktop may have
+             */
+            max_pixels: number;
+            /** @description Accept only certificates trusted for their address, everywhere */
+            pinned_only: boolean;
+            /** @description Refuse every server without network level authentication */
+            require_nla: boolean;
         };
         PageAuditEvent: {
             items: components["schemas"]["HttpapiAuditEvent"][] | null;
@@ -1413,6 +2668,14 @@ export interface components {
             items: components["schemas"]["HttpapiMCPCall"][] | null;
             /** @description Cursor of the next page; absent on the last page */
             next_cursor?: string;
+        };
+        PageView: {
+            items: components["schemas"]["SessionsView"][] | null;
+            /** @description Cursor of the next page; absent on the last page */
+            next_cursor?: string;
+        };
+        "Preview-importRequest": {
+            files: components["schemas"]["Item"][] | null;
         };
         ProblemError: {
             /** @description Stable machine-readable error code */
@@ -1533,6 +2796,21 @@ export interface components {
             action: string;
             object: string;
         };
+        RdpfileNote: {
+            key: string;
+            /**
+             * @description applied: taken over. unsupported: ViewPort cannot do this. ignored: it does not matter here. security: it concerns safety, look at it. conflict: another line says something else. invalid: the value makes no sense.
+             * @enum {string}
+             */
+            kind: "applied" | "unsupported" | "ignored" | "security" | "conflict" | "invalid";
+            message: string;
+        };
+        "Reconnect-sessionRequest": {
+            /** Format: int64 */
+            height?: number;
+            /** Format: int64 */
+            width?: number;
+        };
         ReportDatabaseStruct: {
             /** Format: int64 */
             size_bytes: number;
@@ -1544,6 +2822,12 @@ export interface components {
             free_bytes: number;
             /** Format: int64 */
             total_bytes: number;
+        };
+        "Retry-sessionRequest": {
+            domain?: string;
+            /** @description Leave it out to use the same one */
+            password?: string;
+            username?: string;
         };
         SchedulerStatus: {
             description: string;
@@ -1575,6 +2859,223 @@ export interface components {
              * @description Finished runs since the server started
              */
             runs: number;
+        };
+        SessionsChange: {
+            name: string;
+            /**
+             * @description applied: at once. reconnect: with the next connection. restricted: the policy or your permissions keep it as it is.
+             * @enum {string}
+             */
+            result: "applied" | "reconnect" | "restricted";
+        };
+        SessionsLimits: {
+            /**
+             * Format: int64
+             * @description The largest clipboard text
+             */
+            clipboard_kib: number;
+            /**
+             * Format: int64
+             * @description How long a session goes on without a browser
+             */
+            detach_seconds: number;
+            /**
+             * Format: int64
+             * @description The largest file
+             */
+            file_mib: number;
+            /**
+             * Format: int64
+             * @description Minutes without keyboard, mouse or touch until a session ends; 0: never
+             */
+            idle_minutes: number;
+            /**
+             * Format: int64
+             * @description Hours until a session ends in any case; 0: never
+             */
+            max_hours: number;
+            /**
+             * Format: int64
+             * @description Sessions to one machine at the same time; 0: no limit
+             */
+            max_per_host: number;
+            /**
+             * Format: int64
+             * @description Sessions of one person at the same time
+             */
+            max_per_user: number;
+            /**
+             * Format: int64
+             * @description Sessions at the same time
+             */
+            max_sessions: number;
+            /**
+             * Format: int64
+             * @description How often a broken connection is tried again
+             */
+            reconnect_attempts: number;
+            /**
+             * Format: int64
+             * @description Uploaded files one session may hold on the server
+             */
+            session_files_mib: number;
+            /**
+             * Format: int64
+             * @description Downloads of one session at the same time
+             */
+            transfers: number;
+        };
+        SessionsNewFile: {
+            name: string;
+            /** Format: int64 */
+            size: number;
+        };
+        SessionsOptionsResult: {
+            changes: components["schemas"]["SessionsChange"][] | null;
+            session: components["schemas"]["SessionsView"];
+        };
+        SessionsProblem: {
+            /** @description The certificate that is not trusted */
+            certificate?: components["schemas"]["LibraryCertificate"];
+            /** @description What kind of problem it is, such as authentication, certificate or timeout */
+            class: string;
+            message: string;
+            /** @description What is wrong with it */
+            reason?: string;
+            /** @description The session can be tried again */
+            retry: boolean;
+        };
+        SessionsStartInput: {
+            /** @description Connection of the library; leave it out for a quick connection to host */
+            connection_id?: string;
+            /** @description One of your own credentials, in place of a password */
+            credential_id?: string;
+            domain?: string;
+            /** Format: int64 */
+            height?: number;
+            host?: string;
+            /** @description Choices for this session only */
+            options?: components["schemas"]["Options"];
+            /** @description Kept in memory while the session lasts, to reconnect. Never stored. */
+            password?: string;
+            /** Format: int64 */
+            port?: number;
+            /** @description Profile for a quick connection */
+            profile_id?: string;
+            /**
+             * Format: int64
+             * @description Scale of the screen in percent
+             */
+            scale?: number;
+            username?: string;
+            /**
+             * Format: int64
+             * @description Size of the window in pixels
+             */
+            width?: number;
+        };
+        SessionsStatus: {
+            /** @description The latest session of it that you may see */
+            last?: components["schemas"]["SessionsView"];
+            /** @description Your sessions on it that are open now */
+            open: components["schemas"]["SessionsView"][] | null;
+        };
+        SessionsTicket: {
+            subprotocol: string;
+            /** @description Send it as the second WebSocket subprotocol, ticket.<value>, within 30 seconds */
+            ticket: string;
+        };
+        SessionsTransfer: {
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            direction: "upload" | "download";
+            /** Format: int64 */
+            done: number;
+            id: string;
+            /** Format: int64 */
+            index: number;
+            name: string;
+            session_id: string;
+            /** Format: int64 */
+            size: number;
+            /**
+             * @description ready: it is on the clipboard of the remote machine and can be pasted there
+             * @enum {string}
+             */
+            state: "running" | "ready" | "completed" | "failed" | "canceled";
+            /**
+             * Format: int32
+             * @description The upload the file belongs to
+             */
+            upload?: number;
+        };
+        SessionsUploadView: {
+            /**
+             * Format: int64
+             * @description Send every file in pieces of at most this many bytes, in order
+             */
+            chunk_size: number;
+            files: components["schemas"]["SessionsTransfer"][] | null;
+            /** Format: int32 */
+            upload: number;
+        };
+        SessionsView: {
+            /** @description A browser shows it now */
+            attached: boolean;
+            /**
+             * Format: int64
+             * @description Which try to reconnect this is
+             */
+            attempt?: number;
+            /** Format: int64 */
+            bytes_sent: number;
+            client_ip: string;
+            /** Format: date-time */
+            connected_at?: string;
+            /** @description Empty for a quick connection */
+            connection_id: string;
+            /** Format: date-time */
+            created_at: string;
+            end_message: string;
+            end_reason: string;
+            /** Format: date-time */
+            ended_at?: string;
+            /** Format: int64 */
+            height?: number;
+            host: string;
+            id: string;
+            /**
+             * Format: int64
+             * @description The largest file in bytes
+             */
+            max_file?: number;
+            /**
+             * Format: int64
+             * @description The longest clipboard text in bytes
+             */
+            max_text?: number;
+            name: string;
+            options?: components["schemas"]["OptionsEffective"];
+            /** Format: int64 */
+            port: number;
+            problem?: components["schemas"]["SessionsProblem"];
+            /** Format: int64 */
+            reconnects: number;
+            remote_user: string;
+            /** @description The remote desktop changes its size without a new connection */
+            resizable: boolean;
+            /** @enum {string} */
+            state: "created" | "authorizing" | "connecting" | "connected" | "detached" | "reconnecting" | "disconnected" | "failed" | "expired";
+            user_id: string;
+            username: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: int64 */
+            width?: number;
+        };
+        "Set-favoritesRequest": {
+            connection_ids: string[] | null;
         };
         SettingsGeneralValues: {
             /** @description Name of this installation, shown in the interface */
@@ -1619,12 +3120,25 @@ export interface components {
              * @description The log of MCP tool calls; 0: keep forever
              */
             mcp_days: number;
+            /**
+             * Format: int64
+             * @description The history of ended sessions; 0: keep forever
+             */
+            sessions_days: number;
+            /**
+             * Format: int64
+             * @description Names and sizes of transferred files; 0: keep forever
+             */
+            transfers_days: number;
         };
         SettingsWebhooksValues: {
             /** @description Allow http:// addresses, not only https:// */
             allow_http: boolean;
             /** @description Private networks webhooks may reach, such as 10.0.5.0/24; public addresses are always allowed */
             allowed_networks: string[] | null;
+        };
+        "Start-uploadRequest": {
+            files: components["schemas"]["SessionsNewFile"][] | null;
         };
         StorageCategoryUsage: {
             /**
@@ -1657,6 +3171,10 @@ export interface components {
             checked_at: string;
             database: components["schemas"]["ReportDatabaseStruct"];
             disk: components["schemas"]["ReportDiskStruct"];
+        };
+        "Trust-certificateRequest": {
+            /** @description Trust the others of this machine no longer */
+            replace?: boolean;
         };
         WebapiConfirmation: {
             me?: components["schemas"]["WebapiMe"];
@@ -2488,6 +4006,659 @@ export interface operations {
             };
         };
     };
+    "list-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCertificateBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "add-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Add-certificateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCertificate"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "delete-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "trust-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Trust-certificateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCertificate"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "list-connections": {
+        parameters: {
+            query?: {
+                /** @description Words the name, description, host, tags or folder contain */
+                q?: string;
+                tag?: string;
+                folder_id?: string;
+                /** @description Only your favorites */
+                favorites?: boolean;
+                /** @description The archived connections instead of the others */
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConnectionBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "create-connection": {
+        parameters: {
+            query?: {
+                /** @description Make it for everyone with access instead of only for you. Needs connections:write; without it connections:personal. */
+                shared?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-connection": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "delete-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-effective-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsEffective"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "add-favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "remove-favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "export-rdp-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-connection-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-connection-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyStruct { URL string \"json:\\\"url\\\" doc:\\\"The person has to be signed in to ViewPort\\\"\" }Body"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "list-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCredentialBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "create-credential": {
+        parameters: {
+            query?: {
+                /** @description For shared connections. Needs credentials:manage; without it credentials:personal. */
+                shared?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryCredentialInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCredential"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCredential"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-credential": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryCredentialInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCredential"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "delete-credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
     "list-event-types": {
         parameters: {
             query?: never;
@@ -2505,6 +4676,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListEventTypeBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "export-connections": {
+        parameters: {
+            query?: {
+                /** @description Only these connections */
+                ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryExported"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "export-connections-yaml": {
+        parameters: {
+            query?: {
+                /** @description Only these connections */
+                ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "list-favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConnectionBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "set-favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-favoritesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -2546,6 +4843,172 @@ export interface operations {
             };
         };
     };
+    "list-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListFolderBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "create-folder": {
+        parameters: {
+            query?: {
+                /** @description Make it for everyone with access. Needs folders:manage; without it connections:personal. */
+                shared?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryFolderInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFolder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFolder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-folder": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryFolderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFolder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "delete-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
     "get-health": {
         parameters: {
             query?: never;
@@ -2562,6 +5025,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-connection-history": {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the next_cursor of a previous page */
+                cursor?: string;
+                /** @description Maximum number of items */
+                limit?: number;
+                connection_id?: string;
+                /** @description How the session ended */
+                state?: "disconnected" | "failed" | "expired";
+                /** @description Those of everybody. Needs sessions:read-all. */
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "import-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Import-connectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConnectionBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "preview-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preview-importRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListImportItemBody"];
                 };
             };
             /** @description Error */
@@ -2701,6 +5269,100 @@ export interface operations {
             };
         };
     };
+    "get-my-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "set-my-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Options"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-inherited-options": {
+        parameters: {
+            query?: {
+                profile_id?: string;
+                folder_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsEffective"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
     "get-preferences": {
         parameters: {
             query?: never;
@@ -2763,6 +5425,169 @@ export interface operations {
             };
         };
     };
+    "list-connection-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListProfileBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "create-connection-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryProfile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-connection-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryProfile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-connection-profile": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryProfileInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryProfile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "delete-connection-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
     "get-pulse-status": {
         parameters: {
             query?: never;
@@ -2808,6 +5633,429 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublishPulseStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "list-my-sessions": {
+        parameters: {
+            query?: {
+                /** @description Those of everybody. Needs sessions:read-all. */
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListViewBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "start-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionsStartInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-session-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "end-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "attach-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsTicket"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "cancel-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                transfer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "set-session-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Options"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsOptionsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "reconnect-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reconnect-sessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "retry-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Retry-sessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "start-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Start-uploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsUploadView"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "cancel-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-settings-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationValues"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-settings-destinations": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationValues"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationValues"];
                 };
             };
             /** @description Error */
@@ -2955,6 +6203,73 @@ export interface operations {
             };
         };
     };
+    "get-settings-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsPolicy"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-settings-policy": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionsPolicy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsPolicy"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
     "get-settings-pulse": {
         parameters: {
             query?: never;
@@ -3076,6 +6391,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsRetentionValues"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "get-settings-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsLimits"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemError"];
+                };
+            };
+        };
+    };
+    "update-settings-sessions": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the resource version this update is based on */
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionsLimits"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsLimits"];
                 };
             };
             /** @description Error */
