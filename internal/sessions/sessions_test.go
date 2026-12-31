@@ -367,6 +367,10 @@ func TestTheServerKeepsTheRules(t *testing.T) {
 	if fmt.Sprint(out.Changes) != "[{quality applied} {wallpaper reconnect}]" {
 		t.Errorf("got %v", out.Changes)
 	}
+	c.Want(200, "PATCH", "/api/v1/sessions/"+id+"/options", object{"view_only": false, "clipboard": "bidirectional", "files": "bidirectional"}, &out)
+	if fmt.Sprint(out.Changes) != "[{view_only restricted} {clipboard restricted} {files restricted}]" {
+		t.Errorf("a session lifted the connection's restrictions: %v", out.Changes)
+	}
 	b.until("the quality", 0x20, func(m []byte) bool { return strings.HasPrefix(string(m), "85 ") })
 	c.Want(422, "PATCH", "/api/v1/sessions/"+id+"/options", object{"require_nla": false}, nil)
 

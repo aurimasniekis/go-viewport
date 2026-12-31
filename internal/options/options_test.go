@@ -32,11 +32,41 @@ func TestTheLastLayerWins(t *testing.T) {
 		Layer{Source: "folder", Name: "Servers", Options: Options{Quality: ptr("balanced")}},
 		Layer{Source: "connection", Options: Options{ViewOnly: ptr(true)}},
 	)
-	if *e.Options.Quality != "balanced" || e.Origins["quality"] != (Origin{"folder", "Servers"}) {
+	if *e.Options.Quality != "balanced" || e.Origins["quality"] != (Origin{Source: "folder", Name: "Servers"}) {
 		t.Errorf("quality is %s from %v", *e.Options.Quality, e.Origins["quality"])
 	}
 	if *e.Options.Audio != "off" || e.Origins["audio"].Name != "Office" || e.Origins["view_only"].Source != "connection" || e.Origins["fps"].Source != "default" {
 		t.Errorf("%+v", e.Origins)
+	}
+}
+
+// Who may only use a connection cannot lift what those who may change it set.
+func TestAPersonCannotLiftRestrictions(t *testing.T) {
+	want := Options{Clipboard: ptr("bidirectional"), Files: ptr("bidirectional"), Audio: ptr("local"), ViewOnly: ptr(false)}
+	for _, from := range []string{"profile", "folder", "connection"} {
+		e := Resolve(
+			Layer{Source: from, Options: Options{Clipboard: ptr("disabled"), Files: ptr("upload_only"), Audio: ptr("off"), ViewOnly: ptr(true)}},
+			Layer{Source: "user", Options: Options{ViewOnly: ptr(false)}},
+			Layer{Source: "session", Options: want},
+		)
+		o := e.Options
+		if *o.Clipboard != "disabled" || *o.Files != "upload_only" || *o.Audio != "off" || !*o.ViewOnly {
+			t.Errorf("%s: lifted to %s", from, o.Stored())
+		}
+		for name, locked := range map[string]bool{"clipboard": true, "files": false, "audio": true, "view_only": true} {
+			if got := e.Origins[name]; got.Source != from || got.Locked != locked {
+				t.Errorf("%s: %s is from %+v", from, name, got)
+			}
+			if o.Has(name, want) {
+				t.Errorf("%s: %s counts as changed", from, name)
+			}
+		}
+	}
+	// Less is always possible.
+	e := Resolve(Layer{Source: "connection", Options: Options{Clipboard: ptr("remote_to_local")}},
+		Layer{Source: "session", Options: Options{Clipboard: ptr("local_to_remote"), Files: ptr("download_only"), ViewOnly: ptr(true)}})
+	if o := e.Options; *o.Clipboard != "disabled" || *o.Files != "download_only" || !*o.ViewOnly || e.Origins["files"].Source != "session" {
+		t.Errorf("got %s", o.Stored())
 	}
 }
 

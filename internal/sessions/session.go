@@ -724,7 +724,7 @@ func (s *Session) SetOptions(ctx context.Context, in options.Options) (View, []C
 	changes := []Change{}
 	for _, n := range in.Names() {
 		c := Change{Name: n, Result: "reconnect"}
-		if s.eff.Origins[n].Source == "policy" {
+		if s.eff.Origins[n].Source == "policy" || !s.eff.Options.Has(n, in) {
 			c.Result = "restricted"
 		} else if slices.Contains(options.Live, n) || s.worker == nil {
 			c.Result = "applied"

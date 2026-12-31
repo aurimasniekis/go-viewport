@@ -208,7 +208,7 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
   )
 }
 
-const results: Record<Schemas['SessionsChange']['result'], string> = { applied: '', reconnect: 'Changes when the session connects again.', restricted: 'The policy or your permissions keep it as it is.' }
+const results: Record<Schemas['SessionsChange']['result'], string> = { applied: '', reconnect: 'Changes when the session connects again.', restricted: 'The connection, the policy or your permissions do not allow this.' }
 
 function OptionsPart({ client, state }: { client: DesktopClient; state: State }) {
   const s = state.session

@@ -1666,6 +1666,9 @@ components:
     OptionsOrigin:
       additionalProperties: false
       properties:
+        locked:
+          description: "Turned off for the connection: neither preferences nor a session can turn it on"
+          type: boolean
         name:
           description: Name of the profile or folder
           type: string

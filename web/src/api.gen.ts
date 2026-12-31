@@ -2621,6 +2621,8 @@ export interface components {
             };
         };
         OptionsOrigin: {
+            /** @description Turned off for the connection: neither preferences nor a session can turn it on */
+            locked?: boolean;
             /** @description Name of the profile or folder */
             name?: string;
             /** @enum {string} */

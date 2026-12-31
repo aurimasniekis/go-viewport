@@ -49,9 +49,9 @@ function OptionControl({ field: f, value, onChange, inherited, disabled, error }
   const from = inherited?.origins[f.name]
   const fallback = inherited ? describe(f, inherited.options[f.name]) : ''
   const where = from ? ` (${sourceText(from)})` : ''
-  const locked = disabled || from?.source === 'policy'
+  const locked = disabled || from?.source === 'policy' || !!from?.locked
   return (
-    <Field label={f.label} hint={from?.source === 'policy' ? `An administrator decides this: ${fallback}.` : f.hint} error={error}>
+    <Field label={f.label} hint={from?.source === 'policy' ? `An administrator decides this: ${fallback}.` : from?.locked ? `Set for this connection: ${fallback}. Only somebody who may edit it can change that.` : f.hint} error={error}>
       {(p) => {
         if (f.kind === 'number')
           return <NumberInput {...p} integer unit={f.unit} min={f.min} max={f.max} disabled={locked} placeholder={fallback && `${fallback}${where}`} value={own as number | undefined} onValueChange={set} />

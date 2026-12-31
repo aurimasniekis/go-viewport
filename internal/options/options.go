@@ -114,6 +114,7 @@ type Layer struct {
 type Origin struct {
 	Source string `json:"source" enum:"default,profile,folder,connection,user,session,policy"`
 	Name   string `json:"name,omitempty" doc:"Name of the profile or folder"`
+	Locked bool   `json:"locked,omitempty" doc:"Turned off for the connection: neither preferences nor a session can turn it on"`
 }
 
 // Effective are complete options with the origin of each.
@@ -135,7 +136,16 @@ func fields(o *Options, f func(name string, v reflect.Value)) {
 func Resolve(layers ...Layer) Effective {
 	e := Effective{Options: Defaults(), Origins: map[string]Origin{}}
 	fields(&e.Options, func(name string, _ reflect.Value) { e.Origins[name] = Origin{Source: "default"} })
+	var base *Options // what the connection says, once a person's own layers begin
 	for _, l := range layers {
+		if l.Source == "user" || l.Source == "session" {
+			if base == nil {
+				b := e.Options
+				base = &b
+				e.lock()
+			}
+			l.Options = l.Options.within(*base)
+		}
 		out := reflect.ValueOf(&e.Options).Elem()
 		in := reflect.ValueOf(&l.Options).Elem()
 		for i := range in.NumField() {
@@ -148,6 +158,56 @@ func Resolve(layers ...Layer) Effective {
 		}
 	}
 	return e
+}
+
+// lock marks what a person cannot change, because the connection, its folder
+// or its profile turned it off.
+func (e *Effective) lock() {
+	o := e.Options
+	for name, off := range map[string]bool{"clipboard": *o.Clipboard == "disabled", "files": *o.Files == "disabled", "audio": *o.Audio == "off", "view_only": *o.ViewOnly} {
+		if off {
+			from := e.Origins[name]
+			from.Locked = true
+			e.Origins[name] = from
+		}
+	}
+}
+
+// within drops from o what would allow more than b does. Whoever may use a
+// connection must not lift the restrictions of those who may change it.
+func (o Options) within(b Options) Options {
+	mode := func(asked, most *string, only [2]string) *string {
+		if asked == nil {
+			return nil
+		}
+		if got := meet(*asked, *most, only); got != *most || got == *asked {
+			return &got
+		}
+		return nil
+	}
+	o.Clipboard = mode(o.Clipboard, b.Clipboard, [2]string{"local_to_remote", "remote_to_local"})
+	o.Files = mode(o.Files, b.Files, [2]string{"upload_only", "download_only"})
+	if o.Audio != nil && (*b.Audio == "off" || *b.Audio == "remote" && *o.Audio == "local") {
+		o.Audio = nil
+	}
+	if *b.ViewOnly {
+		o.ViewOnly = nil
+	}
+	return o
+}
+
+// Has reports whether o has the value that want sets for an option.
+func (o Options) Has(name string, want Options) bool {
+	var same bool
+	fields(&o, func(n string, v reflect.Value) {
+		if n != name || v.IsNil() {
+			return
+		}
+		fields(&want, func(n string, w reflect.Value) {
+			same = same || n == name && !w.IsNil() && v.Elem().Interface() == w.Elem().Interface()
+		})
+	})
+	return same
 }
 
 // Only returns o with nothing but the named options.
