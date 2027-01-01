@@ -36,7 +36,7 @@ worker-check:
 RDP_PROJECTS ?= --project=desktop --project=android --project=chrome
 test-rdp: test-rdp-up web/node_modules
 	VIEWPORT_TEST_RDP=127.0.0.1:13389,127.0.0.1:13390 $(GO) test -count=1 -run TestLive -v ./internal/sessions
-	$(WEB) exec env VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test desktop touch network several video app-mode $(RDP_PROJECTS)
+	$(WEB) exec env VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test desktop touch network several video app-mode editor $(RDP_PROJECTS)
 
 # xrdp shows pasted files in a file system of its own, so its container may mount.
 test-rdp-up:
