@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.1 - 2027-01-01
+
+Saving works behind a proxy that compresses answers, such as Nginx with gzip, Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and every save was refused as if somebody else had changed the thing. This holds for everything that is edited, also through the API.
+
 ## 0.1.0 - 2027-01-01
 
 The first release: remote desktops over RDP in the browser, from your own server.
