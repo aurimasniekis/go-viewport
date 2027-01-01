@@ -207,6 +207,15 @@ describe('saving a file of the machine', () => {
     await screen.findByRole('button', { name: 'Share' })
   })
 
+  it('compares a size known before loading with a compressed answer', async () => {
+    const file = stream({ 'Content-Encoding': 'gzip' })
+    dialog({ size: 6 })
+    await file.send('abc')
+    await file.end()
+    await screen.findByText('The file did not arrive. Check the connection and try again.')
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+  })
+
   it('keeps Escape from what is behind it', async () => {
     stream()
     const behind = vi.fn()
