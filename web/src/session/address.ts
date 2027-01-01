@@ -45,8 +45,8 @@ export const installed = () => (navigator as { standalone?: boolean }).standalon
 const START = 'viewport.app.start'
 
 /**
- * The manifest of a connection starts its app at /connect/<id>?app=1. The mark
- * tells that app from a window that a link opened at the same connection, such
+ * The manifest of a connection starts its app at /connect/<id>?app=1. Except on
+ * an iPhone or iPad, the mark alone tells that app from a window that a link opened at the same connection, such
  * as the library's. It is read once and taken out of the address, so that no
  * copied link has it. Single sign-on leaves the app and comes back, so the
  * answer is kept.
@@ -58,8 +58,10 @@ function begin() {
   if (installed() && read(KEY) === null) {
     const iphone = (navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios')
     if (iphone) write(START, url.pathname)
-    // An iPhone that saved the install address saved the app of that connection.
-    write(KEY, (marked || (iphone && install) ? id : undefined) ?? '')
+    // An iPhone or iPad may have saved the address of the connection, or of its
+    // install page, without the mark. This rests on iOS not opening links inside
+    // of apps on the Home Screen: a window that starts there is that app.
+    write(KEY, (marked || iphone ? id : undefined) ?? '')
   }
   if (marked) {
     url.searchParams.delete('app')

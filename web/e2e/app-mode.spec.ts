@@ -166,6 +166,8 @@ test('an app keeps a session within its scope', async ({ page, context, browser,
   // asks instead of taking the session over.
   const linked = await context.newPage()
   await asApp(linked)
+  // Not as an iPhone: there an app that starts here was saved with this address.
+  await linked.addInitScript((value) => Object.defineProperty(navigator, 'userAgent', { value }), devices['Pixel 7'].userAgent)
   await linked.goto(app)
   await expect(linked.getByRole('button', { name: 'Open another one' })).toBeVisible()
   await expect(linked.getByRole('link', { name: 'Back to the library' })).toBeVisible()

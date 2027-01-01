@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextInApp, sessionIn } from './address'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 
 /** The module as a page has it that has just loaded `path`. */
@@ -49,6 +50,29 @@ describe('the app of a connection', () => {
     expect(a.appConnection()).toBeUndefined()
     expect(address()).toBe('/connect/con_1?x=2#y')
     expect(sessionStorage.length).toBe(0)
+  })
+
+  it('is that of an iPhone app that was saved with the plain address', async () => {
+    app(IPHONE)
+    expect((await load('/connect/con_1')).appConnection()).toBe('con_1')
+    expect((await load('/connect/con_1/session/ses_1')).appConnection()).toBe('con_1')
+  })
+
+  it.each([
+    ['a Mac', () => app(MAC)],
+    ['Android', () => {
+      vi.stubGlobal('navigator', { userAgent: ANDROID })
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    }],
+  ])('needs the mark on %s', async (_, device) => {
+    device()
+    expect((await load('/connect/con_1')).appConnection()).toBeUndefined()
+  })
+
+  it('stays the library on an iPhone that reloads on the page of a connection', async () => {
+    app(IPHONE)
+    expect((await load('/')).appConnection()).toBeUndefined()
+    expect((await load('/connect/con_1')).appConnection()).toBeUndefined()
   })
 
   it('is that of an iPhone app that was saved with the install address', async () => {
