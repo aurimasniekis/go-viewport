@@ -69,6 +69,16 @@ jobs:
       - run: make web worker build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit chrome
         working-directory: web
+      # The runner has no sound device, and Firefox then plays nothing: the test
+      # that listens for sound needs an output, even one that goes nowhere.
+      - name: Virtual sound output
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci
+          pactl set-default-sink ci
       - run: make test-rdp RDP_PROJECTS=
 
   web:
@@ -115,7 +125,9 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - run: make web build
+      # Without the worker the server answers 503 to every new session.
+      - run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
+      - run: make web worker build
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: web
       - run: make e2e
