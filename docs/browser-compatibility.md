@@ -1,23 +1,37 @@
-# Browsers
+# Compatibility
 
-A browser from 2024 or later. What the tests did, against xrdp:
+## Browsers
 
-| | Chromium | Firefox | WebKit |
-| - | -------- | ------- | ------ |
-| Connecting, keys, mouse, live size | yes | yes | yes |
-| Clipboard text both ways | yes | yes | yes, by button |
+A browser from 2024 or later, over **HTTPS** or on localhost. Without HTTPS the
+browser allows neither clipboard nor sound, and no H.264.
+
+| | Chrome, Edge (Chromium) | Firefox | Safari (WebKit) |
+| - | ----------------------- | ------- | --------------- |
+| Desktop, keyboard, mouse, live size | yes | yes | yes |
+| Clipboard text both ways | yes | yes, after a click | by button |
 | Files both ways | yes | yes | yes |
-| Reload and return | yes | yes | yes |
-| Sound | yes | yes | not tested |
-| Touch gestures | yes, as Android | – | not tested |
-| Screen keyboard and key bar | yes, as Android | – | yes, as iPhone |
+| Reload and return to the same desktop | yes | yes | yes |
+| H.264 of the machine as it is | yes | not on a Mac | up to 9.4 million pixels |
 
-The tests use the engines that Playwright brings, on a computer. Safari itself,
-and real phones and tablets, were not tested.
+[Sound](audio.md) plays in Chrome, Edge and Firefox. Phones and tablets have
+[touch gestures](touch.md), the screen keyboard and a [bar of extra keys](mobile.md).
 
-HTTPS, or localhost, is needed for the clipboard, for sound, and for H.264.
+A browser that cannot take the H.264 of the machine gets the desktop as ViewPort
+encodes it. There is nothing to choose: the statistics of the toolbar say who
+encodes.
 
-H.264 of the machine is passed on only to a browser that decodes it in the right
-colours. Chrome does. Firefox on a Mac does not, so it gets the desktop as ViewPort
-encodes it. WebKit passed a test of its decoder, but not above 9.4 million pixels.
-Nobody has to choose: the statistics of the toolbar say who encoded.
+## Machines
+
+ViewPort speaks standard RDP through [IronRDP](ironrdp.md). It works with:
+
+| Server | Sign-in | Picture |
+| ------ | ------- | ------- |
+| Windows | network level authentication | |
+| xrdp 0.10 on Linux | TLS | changes its size live |
+| FreeRDP shadow server | network level authentication | H.264 |
+| [macrdp](troubleshooting.md#remote-desktop-of-a-mac-macrdp) on macOS | | H.264 |
+
+What depends on the server is in the [capabilities](ironrdp-capabilities.md), and how
+it is tested in [Testing](testing.md). If a machine makes trouble, please
+[open an issue](https://github.com/aurimasniekis/go-viewport/issues) with its name and
+version.

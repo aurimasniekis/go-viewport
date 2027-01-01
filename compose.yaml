@@ -1,9 +1,10 @@
-# docker compose up --build
+# docker compose up -d
 # Then open http://localhost:8090. Without VIEWPORT_BOOTSTRAP_PASSWORD the setup
 # page asks for the one-time token from "docker compose logs viewport".
 services:
   viewport:
-    build: .
+    # "docker compose up --build" with "build: ." instead makes it from the source.
+    image: aurimasniekis/viewport:0.1
     ports:
       - "127.0.0.1:8090:8090"
     environment:

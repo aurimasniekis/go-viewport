@@ -8,7 +8,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'line',
   use: { contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 5_000, navigationTimeout: 10_000, trace: 'retain-on-failure', timezoneId: 'UTC', locale: 'en-GB', ignoreHTTPSErrors: !!process.env.VIEWPORT_TEST_URL },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch|video/ },
+    // The pictures of the documentation: "make screenshots".
+    ...(process.env.SCREENSHOTS ? [{ name: 'screenshots', use: { ...devices['Desktop Chrome'] }, testMatch: /screenshots/ }] : []),
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch|video|screenshots/ },
     { name: 'phone', use: { ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /pages/ },
     // A real desktop in the other browsers, only when there is a machine for it.
     ...(process.env.VIEWPORT_TEST_CONTAINER

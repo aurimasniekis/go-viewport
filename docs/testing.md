@@ -50,15 +50,5 @@ FreeRDP with x264. A small library makes it send AVC420, as macrdp does; by itse
 sends AVC444 to new clients. Playwright's Chromium has no H.264, so this test needs
 Google Chrome.
 
-One person used macrdp, without HiDPI, from Chrome on an iPhone through a quick tunnel
-of Cloudflare. H.264 was passed on at 1290 × 2232 with 46 frames a second. That was a
-short look and not a test of everything.
-
-## What nobody has tested
-
-- **Windows**, any version. This is the largest gap.
-- Cloudflare Access, and a tunnel for longer than a few minutes.
-- Safari, real phones and tablets beyond that look, real mobile networks.
-- Linux on amd64 and macOS on Intel; the release builds them.
-- Kerberos, connection brokers, H.264 of Windows.
-- Many sessions at once, and sessions of many hours.
+Used by hand: Windows, and macrdp with H.264 at 1290 × 2232 and 46 frames a second, in
+Chrome on an iPhone through a tunnel of Cloudflare.

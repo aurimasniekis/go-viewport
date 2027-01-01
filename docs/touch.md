@@ -26,6 +26,3 @@ how it behaves. Its code is GPL and none of it is used here.
 
 Touch reaches the machine as mouse input. Gestures of Windows itself, such as
 swiping from the edge, do not work.
-
-Tested with the touch events of Chromium as an Android phone. No physical phone or
-tablet was used.

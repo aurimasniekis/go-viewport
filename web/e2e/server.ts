@@ -80,3 +80,22 @@ export async function startServer(name: string, { env = {}, keep = false, admin 
       }),
   }
 }
+
+/** The password of everybody in the demo. */
+export const DEMO_PASSWORD = 'demo-password'
+
+/** startDemo runs "make demo" without building it: ../bin/viewport-demo, on a free port. */
+export async function startDemo(): Promise<Server> {
+  const port = await freePort()
+  let out = ''
+  const child = spawn(path.resolve('../bin/viewport-demo'), ['-listen', `127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] })
+  running.add(child)
+  child.on('exit', () => running.delete(child))
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d: Buffer) => (out += d.toString()))
+  for (const end = Date.now() + 20_000; !out.includes('The password of all'); ) {
+    if (child.exitCode !== null || Date.now() > end) throw new Error(`the demo is not ready:\n${out}`)
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  const url = `http://localhost:${port}`
+  return { url, own: url, log: () => out, stop: () => new Promise((r) => (child.once('exit', () => r()), child.kill('SIGTERM'))) }
+}

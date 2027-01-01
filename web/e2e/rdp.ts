@@ -85,10 +85,10 @@ export async function desktop(page: Page) {
 
 
 /** The way of somebody new: a connection, the password, a certificate nobody knows, the desktop. */
-export async function create(page: Page, port = PORT) {
+export async function create(page: Page, port = PORT, name = 'Test machine') {
   await prepare(page)
   await page.goto('/connections/new')
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Test machine')
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
   await page.getByRole('textbox', { name: 'Machine', exact: true }).fill(MACHINE)
   await page.getByRole('textbox', { name: 'Port' }).fill(String(port))
   await picture(page, 'connection-new')
@@ -97,7 +97,7 @@ export async function create(page: Page, port = PORT) {
   await picture(page, 'connection-security')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
-  await connect(page, 'Test machine')
+  await connect(page, name)
   const ask = page.getByRole('alertdialog')
   await expect(ask).toContainText('SHA-256')
   await picture(page, 'session-certificate')

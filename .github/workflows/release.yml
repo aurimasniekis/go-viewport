@@ -1,7 +1,9 @@
 # Actions are pinned by commit SHA.
 #
 # A pushed tag such as v1.2.0 makes archives for Linux and macOS, a container
-# image on ghcr.io and a draft of the GitHub release to look over and publish.
+# image on ghcr.io and Docker Hub, and a draft of the GitHub release to look over
+# and publish. DOCKERHUB_TOKEN is a secret of the repository or of the environment
+# docker-hub.
 name: release
 
 on:
@@ -75,6 +77,7 @@ jobs:
 
   image:
     needs: archives
+    environment: docker-hub
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -94,10 +97,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: aurimasniekis
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository_owner }}/viewport
+          images: |
+            ghcr.io/${{ github.repository_owner }}/viewport
+            docker.io/aurimasniekis/viewport
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

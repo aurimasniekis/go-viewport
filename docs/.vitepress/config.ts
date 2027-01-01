@@ -15,21 +15,31 @@ export default defineConfig({
     logo: '/logo.svg',
     search: { provider: 'local' },
     nav: [
-      { text: 'Guide', link: '/getting-started', activeMatch: '^/(?!reference/)' },
+      { text: 'Guide', link: '/introduction', activeMatch: '^/(?!reference/|tour|installation|changelog)' },
+      { text: 'Tour', link: '/tour' },
+      { text: 'Install', link: '/installation' },
       { text: 'Reference', link: '/reference/environment', activeMatch: '^/reference/' },
     ],
     sidebar: [
       {
         text: 'Start',
         items: [
-          { text: 'Getting started', link: '/getting-started' },
+          { text: 'What is ViewPort?', link: '/introduction' },
+          { text: 'Try it', link: '/getting-started' },
+          { text: 'Tour in pictures', link: '/tour' },
+          { text: 'Compatibility', link: '/browser-compatibility' },
+        ],
+      },
+      {
+        text: 'Operate',
+        items: [
           { text: 'Installation', link: '/installation' },
           { text: 'Configuration', link: '/configuration' },
+          { text: 'Environment variables', link: '/reference/environment' },
           { text: 'Reverse proxy', link: '/reverse-proxy' },
           { text: 'Cloudflare Tunnel', link: '/cloudflare-tunnel' },
           { text: 'Backup and restore', link: '/backup-restore' },
           { text: 'Troubleshooting', link: '/troubleshooting' },
-          { text: 'Environment variables', link: '/reference/environment' },
         ],
       },
       {
@@ -46,7 +56,6 @@ export default defineConfig({
           { text: 'Clipboard', link: '/clipboard' },
           { text: 'Files', link: '/file-transfer' },
           { text: 'Sound', link: '/audio' },
-          { text: 'Browsers', link: '/browser-compatibility' },
         ],
       },
       {
@@ -71,6 +80,7 @@ export default defineConfig({
       },
       {
         text: 'How it works',
+        collapsed: true,
         items: [
           { text: 'Architecture', link: '/architecture' },
           { text: 'Decision: a native worker', link: '/adr/0001-native-worker' },
@@ -84,17 +94,17 @@ export default defineConfig({
       },
       {
         text: 'Build on it',
+        collapsed: true,
         items: [
           { text: 'Development', link: '/development' },
           { text: 'Testing', link: '/testing' },
-          { text: 'Implementation plan', link: '/implementation-plan' },
           { text: 'Backend modules', link: '/backend-modules' },
           { text: 'Frontend modules', link: '/frontend-modules' },
           { text: 'Customization', link: '/customization' },
           { text: 'Integration contracts', link: '/integration-contracts' },
         ],
       },
-      { text: 'Project', items: [{ text: 'Changelog', link: '/changelog' }] },
+      { text: 'Project', items: [{ text: 'Roadmap', link: '/roadmap' }, { text: 'Changelog', link: '/changelog' }] },
     ],
     outline: [2, 3],
     socialLinks: [{ icon: 'github', link: repository }],

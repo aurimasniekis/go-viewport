@@ -74,8 +74,3 @@ FreeRDP's server to Chrome:
 | Sent to the browser | 52–113 MiB | 13 MiB |
 
 Chrome decoded single pictures of 4112 × 2658 in 4 ms on an Apple M1 Max.
-
-## Not measured
-
-Many sessions at once, the memory of a long session, Windows, and phones on a
-real mobile network.

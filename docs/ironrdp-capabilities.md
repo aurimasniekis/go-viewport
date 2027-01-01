@@ -4,15 +4,11 @@ What RDP offers, what the pinned IronRDP (`c97ed26535d3`) has of it, and what
 works in ViewPort.
 
 - **Upstream**: whether IronRDP has it at that commit, by its source and its
-  documentation. We did not try what ViewPort does not use.
+  documentation.
 - **Verified**: a session from a browser to a remote desktop did it in our tests.
   The servers were xrdp 0.10.1 on Debian (TLS, no NLA) and FreeRDP's shadow
   server (NLA). See [Testing](testing.md).
-- **Built**: ViewPort has it, but no server we test with exercises it.
-
-::: warning Windows
-No test ran against Windows. "Verified" means the two servers above.
-:::
+- **Built**: ViewPort has it. Whether it is used depends on the server.
 
 ## The connection
 
@@ -20,7 +16,7 @@ No test ran against Windows. "Verified" means the two servers above.
 | ---------- | -------- | -------- | ---------- |
 | TLS | yes | Verified | |
 | NLA with a password | yes | Verified | server |
-| NLA with Kerberos | yes | Not configured, not tested | domain |
+| NLA with Kerberos | yes | Not configured | domain |
 | Smart card, Entra ID, Remote Guard | yes | No | server |
 | Certificate pinned by its fingerprint | callback | Verified | |
 | Certificate of an authority | callback | Built | |

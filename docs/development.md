@@ -8,7 +8,7 @@ You need Go 1.27, Rust 1.94, Node 24, pnpm 11 and a C++ compiler. `make worker`
 builds the worker into `bin/`, where the server looks for it.
 
 `make demo` builds the interface and runs the server with demo data on
-<http://localhost:8098>, in a temporary directory: it starts the same every
+<http://localhost:8198>, in a temporary directory: it starts the same every
 time. `DEMO_LISTEN=127.0.0.1:9000` picks another address. Whoever reaches the
 address can sign in, so keep it on your machine.
 
@@ -29,7 +29,9 @@ source, then run the workflow by hand.
 
 Move the entries in `CHANGELOG.md` below the new version, commit, and push a tag
 such as `v1.2.0`. `.github/workflows/release.yml` then builds the worker on a machine
-of each kind, the archives and the container image and drafts the GitHub release; read it and publish it there.
+of each kind, the archives and the container image, which goes to Docker Hub and ghcr.io, and drafts
+the GitHub release; read it and publish it there. Docker Hub needs the secret
+`DOCKERHUB_TOKEN`.
 `make release-check` builds the archives on your machine.
 
 ## Generated files
@@ -49,6 +51,9 @@ of each kind, the archives and the container image and drafts the GitHub release
 `make build` embeds the interface that `make web` built last, so run both
 before `e2e`. Once before: `cd web && pnpm exec playwright install chromium`.
 Real remote desktops, proxies and measurements: [Testing](testing.md).
+
+`make screenshots` takes the pictures of the README and the site again, in both
+themes. `make docs` fails when a page shows one that is missing.
 
 Pictures of every page are in `web/test-results/pictures`; look at them after a
 visual change, since a test cannot see that something is ugly.

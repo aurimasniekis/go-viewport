@@ -33,7 +33,7 @@ func main() {
 func demo(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("demo", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	listen := fs.String("listen", "127.0.0.1:8098", "`address` to listen on; everyone who reaches it can sign in")
+	listen := fs.String("listen", "127.0.0.1:8198", "`address` to listen on; everyone who reaches it can sign in")
 	public := fs.String("url", "", "the `address` people open, when a proxy or tunnel on this computer stands in front")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

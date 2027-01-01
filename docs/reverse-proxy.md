@@ -69,7 +69,7 @@ http:
           - url: http://127.0.0.1:8090
 ```
 
-## Tested
+## How this is tested
 
 `make test-proxy` runs the container image directly and behind each of the three,
 with a real desktop: connecting, input, clipboard, files of several MiB, reload

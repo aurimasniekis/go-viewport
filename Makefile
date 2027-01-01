@@ -59,6 +59,14 @@ measure: test-rdp-up web/node_modules
 	$(WEB) exec env VIEWPORT_MEASURE=1 VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test measure --project=desktop | grep -E 'MEASURED|passed|failed'
 	cd native/viewport-worker && cargo test --release --locked -- --ignored --nocapture measure
 
+# The pictures of the README and the documentation, in docs/public/screenshots:
+# the demo, and a real desktop in a container. After "make web worker".
+.PHONY: screenshots
+screenshots: test-rdp-up web/node_modules
+	$(GO) build -trimpath -o bin/viewport-demo ./cmd/demo
+	mkdir -p docs/public/screenshots
+	$(WEB) exec env SCREENSHOTS=1 VIEWPORT_TEST_CONTAINER=viewport-xrdp VIEWPORT_TEST_USER=tester playwright test --project=screenshots --workers=1
+
 test-rdp-down:
 	docker rm -f viewport-xrdp viewport-freerdp viewport-h264
 
@@ -138,12 +146,12 @@ dev-frontend: web/node_modules
 	cd web && VIEWPORT_API=http://127.0.0.1:8097 pnpm exec vite --host $(DEV_HOST) --port $(DEV_PORT) --strictPort
 
 # The server with made-up accounts and data, to look around in it, on
-# http://localhost:8098. Everything is gone when it stops. The data is in
+# http://localhost:8198. Everything is gone when it stops. The data is in
 # cmd/demo/data.go.
 .PHONY: demo
 DEMO_LISTEN ?= 127.0.0.1:8198
 demo: web worker
-	$(GO) run ./cmd/demo -listen $(DEMO_LISTEN)
+	$(GO) run ./cmd/demo -listen $(DEMO_LISTEN) $(DEMO_FLAGS)
 
 # ---- The documentation site (needs Node and pnpm) ----
 

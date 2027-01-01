@@ -5,9 +5,22 @@ their RDP port, and browsers need to reach it over HTTPS.
 
 ## Container
 
+Images for Linux on amd64 and arm64 are on Docker Hub (`aurimasniekis/viewport`) and
+GitHub (`ghcr.io/aurimasniekis/viewport`). With the
+[`compose.yaml`](https://github.com/aurimasniekis/go-viewport/blob/main/compose.yaml)
+of the repository:
+
 ```sh
-docker build -t viewport .
 VIEWPORT_HTTP_EXTERNAL_URL=https://desktops.example.com docker compose up -d
+```
+
+Or without it:
+
+```sh
+docker run -d --name viewport -p 127.0.0.1:8090:8090 -v viewport-data:/data \
+  -e VIEWPORT_HTTP_EXTERNAL_URL=https://desktops.example.com \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  aurimasniekis/viewport:0.1
 ```
 
 `compose.yaml` runs it as an unprivileged user with a read-only file system and
@@ -16,19 +29,13 @@ the volume `/data`.
 
 ## Archive
 
-An archive has two programs: `viewport`, the server, and `viewport-worker`, which
+The [releases](https://github.com/aurimasniekis/go-viewport/releases) have archives for
+Linux and macOS, each on amd64 and arm64. An archive has two programs: `viewport`, the server, and `viewport-worker`, which
 speaks RDP. Keep them next to each other.
 
 ```sh
 ./viewport serve
 ```
-
-| Platform | Built by the release | Tested |
-| -------- | -------------------- | ------ |
-| Linux arm64 | yes | yes, as a container |
-| Linux amd64 | yes | no |
-| macOS arm64 | yes | yes |
-| macOS amd64 | yes | no |
 
 The worker for Linux needs glibc 2.36 or later (Debian 12, Ubuntu 24.04, Fedora
 37). Alpine is not supported.
@@ -59,5 +66,4 @@ While there is no account the log has a one-time token for the setup page. Or se
 Each open session is a process. In our tests one took 70 MB of memory with a
 desktop of 1280 × 860, and one with a real machine was seen at 370 MB. Plan for
 400 MB. It uses the processor only while
-something moves. A server with many sessions was not measured. See
-[Performance](performance.md).
+something moves. See [Performance](performance.md).

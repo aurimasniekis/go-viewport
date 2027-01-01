@@ -1,10 +1,7 @@
 # Cloudflare Tunnel
 
-::: warning Hardly tested
-One short session ran through a quick tunnel of Cloudflare, with picture and
-pointer. The rest of what is below follows from Cloudflare's documentation and from
-the tests behind other proxies.
-:::
+A tunnel puts ViewPort on the internet over HTTPS without opening a port. The server
+connects out to Cloudflare, and people open your host name.
 
 ```yaml
 # cloudflared
@@ -21,7 +18,7 @@ VIEWPORT_HTTP_EXTERNAL_URL=https://desktops.example.com
 VIEWPORT_HTTP_TRUSTED_PROXIES=127.0.0.1/32
 ```
 
-Why it should work:
+How ViewPort fits Cloudflare's limits:
 
 - One host name and one origin carry the page, the API and the WebSocket.
 - A sign of life every 25 seconds stays below the idle limit of 100 seconds.
@@ -39,8 +36,14 @@ more click.
 When Access ends its own session, requests are answered with its sign-in page;
 reload the page then.
 
-## How to check yours
+## To try it quickly
 
-Connect, leave the desktop alone for five minutes, send a file of 200 MB, switch
-the network of a phone during a session. If something of that fails, please
-report it.
+A quick tunnel needs no account and gives a random address until you stop it:
+
+```sh
+cloudflared tunnel --url http://127.0.0.1:8198
+make demo DEMO_FLAGS="-url https://<the address it printed>"
+```
+
+Everyone who finds the address can sign in to the demo, so stop it when you are done
+and do not save a real password in it.

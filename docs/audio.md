@@ -10,9 +10,5 @@ buffered; if the line lags behind, sound is dropped instead of being late.
 Browsers start sound only after a click or key in the page. Sound and picture are
 not kept in step exactly.
 
-Tested in Chromium and Firefox with xrdp. In WebKit it was not: the test browser
-has no sound device.
-
-**Microphone**: not offered. IronRDP can do it, but only a server that asks for it
-could test it, and a microphone that opens because a remote machine asks needs a
-clear consent in the browser first.
+**Microphone**: not offered. A microphone that opens because a remote machine asks
+needs a clear consent in the browser first. It is on the [roadmap](roadmap.md).

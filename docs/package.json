@@ -5,10 +5,12 @@
   "packageManager": "pnpm@11.23.0",
   "scripts": {
     "dev": "vitepress dev",
-    "build": "vitepress build",
+    "build": "node scripts/check-shots.mjs && vitepress build",
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
     "vitepress": "1.6.4"
   }
 }

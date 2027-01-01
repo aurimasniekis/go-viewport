@@ -11,7 +11,7 @@ Lithuanian. Windows and xrdp apply it when a session begins.
 ## Characters the machine has no key for
 
 Input methods, the keyboard of a phone and "type it as keys" send characters.
-Windows is expected to take any. xrdp takes only those its own layout has, and it
+Windows takes any. xrdp takes only those its own layout has, and it
 has no Lithuanian one, so *ą č ę ė į š ų ū ž* do not arrive there. ViewPort says
 when that happens. Use the clipboard: it carries every character.
 

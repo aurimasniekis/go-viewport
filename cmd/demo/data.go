@@ -72,10 +72,10 @@ func library(admin, mara *person) {
 
 	reception := admin.add(shared("/connections"), object{"name": "Reception", "description": "The computer at the entrance.", "host": "reception.office.example", "folder_id": office,
 		"credential_id": account, "tags": []string{"windows"}})
-	admin.add(shared("/connections"), object{"name": "Meeting room", "host": "meeting.office.example", "folder_id": office, "tags": []string{"windows", "touch"}})
-	admin.add(shared("/connections"), object{"name": "Accounting", "description": "Close the books before the 10th.", "host": "accounting.office.example", "folder_id": finance, "profile_id": locked, "tags": []string{"windows", "critical"}})
+	meeting := admin.add(shared("/connections"), object{"name": "Meeting room", "host": "meeting.office.example", "folder_id": office, "tags": []string{"windows", "touch"}})
+	accounting := admin.add(shared("/connections"), object{"name": "Accounting", "description": "Close the books before the 10th.", "host": "accounting.office.example", "folder_id": finance, "profile_id": locked, "tags": []string{"windows", "critical"}})
 	build := admin.add(shared("/connections"), object{"name": "Build server", "host": "build.lab.example", "folder_id": lab, "username": "ci", "tags": []string{"linux"}})
-	admin.add(shared("/connections"), object{"name": "Weather station", "description": "On the roof, over LTE.", "host": "192.0.2.40", "port": 3390, "folder_id": lab, "profile_id": thrifty, "tags": []string{"linux"}})
+	weather := admin.add(shared("/connections"), object{"name": "Weather station", "description": "On the roof, over LTE.", "host": "192.0.2.40", "port": 3390, "folder_id": lab, "profile_id": thrifty, "tags": []string{"linux"}})
 	admin.add(shared("/connections"), object{"name": "Old print server", "host": "print.office.example", "folder_id": office, "archived": true})
 
 	home := mara.add("/connections", object{"name": "My workstation", "host": "mara.office.example", "username": "mara", "domain": "OFFICE", "tags": []string{"windows"},
@@ -83,6 +83,9 @@ func library(admin, mara *person) {
 	for _, p := range []*person{admin, mara} {
 		p.favorite(reception)
 		p.favorite(build)
+	}
+	for _, id := range []string{meeting, accounting, weather} {
+		admin.favorite(id)
 	}
 	mara.favorite(home)
 }
