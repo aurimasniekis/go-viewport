@@ -145,6 +145,8 @@ pub struct Counters {
     pub bytes_per_second: f32,
     pub saving: u8,
     pub inflight: usize,
+    /// The size, and whether somebody looks.
+    pub desktop: (usize, usize, bool),
 }
 
 impl Screen {
@@ -336,6 +338,7 @@ impl Screen {
         c.bytes_per_second = s.pace.bytes_per_second;
         c.saving = s.pace.saving;
         c.inflight = s.inflight.len();
+        c.desktop = (s.width, s.height, s.visible);
         c
     }
 
@@ -348,6 +351,10 @@ impl Screen {
             let quality = loop {
                 if s.closed {
                     return;
+                }
+                if !s.visible && encoder.width > 0 {
+                    // Nobody looks, and who comes back gets everything anew.
+                    encoder = Encoder::default();
                 }
                 let now = Instant::now();
                 let quality = effective(&s.quality, s.pace.saving);

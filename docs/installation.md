@@ -63,7 +63,20 @@ While there is no account the log has a one-time token for the setup page. Or se
 
 ## How large
 
-Each open session is a process. In our tests one took 70 MB of memory with a
-desktop of 1280 × 860, and one with a real machine was seen at 370 MB. Plan for
-400 MB. It uses the processor only while
-something moves. See [Performance](performance.md).
+Each open session is a process. What it takes depends on the size of the desktop and
+on how the machine sends it. Measured while the whole desktop changed, and some
+seconds after:
+
+| Desktop | xrdp | H.264, decoded by ViewPort | H.264, passed on to the browser |
+| ------- | ---- | -------------------------- | ------------------------------- |
+| 1920 × 1080 | 104 MB, then 92 | 117 MB, then 109 | 47 MB, then 42 |
+| 2880 × 1800 | 222 MB, then 191 | 239 MB, then 226 | 70 MB, then 66 |
+| 3840 × 2160 | 319 MB, then 288 | 360 MB, then 339 | 95 MB, then 91 |
+
+The H.264 came from FreeRDP. With recorded data of the size of a Mac with a dense
+screen, 4112 × 2658, the graphics part alone took up to 474 MB, and 337 MB at rest.
+Windows was not measured. Version 0.1.0 was seen with up to 930 MB in real use.
+
+Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one. The
+largest size in the [settings for the display](display.md) limits it. A session uses
+the processor only while something moves. See [Performance](performance.md).

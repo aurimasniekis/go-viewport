@@ -1135,4 +1135,204 @@ mod tests {
         let pipeline = Pipeline::new(Arc::new(Mutex::new(graphics)));
         assert!(pipeline.as_any().is::<GraphicsPipelineClient>());
     }
+
+    /// What a desktop takes: VIEWPORT_CASE is "h264" or "progressive", and
+    /// VIEWPORT_SIZE its size. VIEWPORT_KEEP leaves the allocator as it is.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[test]
+    #[ignore = "a measurement, run alone with --release --ignored --nocapture"]
+    fn measure_memory() {
+        let ours = std::env::var_os("VIEWPORT_KEEP").is_none();
+        if ours {
+            crate::memory::at_start();
+        }
+        let size = std::env::var("VIEWPORT_SIZE").unwrap_or("1920x1080".into());
+        let (w, h) = size.split_once('x').map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap())).unwrap();
+        let h264 = std::env::var("VIEWPORT_CASE").is_ok_and(|c| c == "h264");
+        let sizes = [(w, h), ((w * 3 / 4) & !15, (h * 3 / 4) & !15)];
+        let pictures = sizes.map(|(w, h)| if h264 { noisy_h264(w, h) } else { vec![noisy_tiles(w, h)] });
+
+        let screen = Screen::new(Quality { fps: 0, ..Quality::default() });
+        let out = Out::start(std::io::sink());
+        let mut graphics = Graphics::new(Arc::clone(&screen), out.clone(), Arc::new(OnceLock::new()), true);
+        graphics.start(7).unwrap();
+        std::thread::spawn({
+            let screen = Arc::clone(&screen);
+            move || screen.encode(&out)
+        });
+        let mut keeper = crate::memory::Keeper::default();
+        let tell = |what: &str| {
+            let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+            let anonymous = rollup.lines().find(|l| l.starts_with("Anonymous:")).unwrap();
+            let anonymous: usize = anonymous.split_whitespace().nth(1).unwrap().parse().unwrap();
+            // SAFETY: only reads the counters of the allocator.
+            let m = unsafe { libc::mallinfo2() };
+            let (used, free) = ((m.uordblks + m.hblkhd) >> 20, m.fordblks >> 20);
+            println!("{size} {what}: {} MiB resident, {used} in use, {free} free", anonymous / 1024);
+        };
+        println!("{size} frames of {} KiB", pictures[0].iter().map(Vec::len).max().unwrap() / 1024);
+        tell("before");
+        let (mut frame_id, mut now) = (0, Instant::now());
+        let (mut decoding, mut giving, mut timed) = (Duration::ZERO, Duration::ZERO, 0);
+        for round in 0..11 {
+            for (i, (w, h)) in sizes.into_iter().enumerate() {
+                let id = (round * 2 + i) as u16 + 1;
+                let mut pdus = vec![GfxPdu::ResetGraphics(ResetGraphicsPdu {
+                    width: w as u32,
+                    height: h as u32,
+                    monitors: Vec::new(),
+                })];
+                if id > 1 {
+                    pdus.push(GfxPdu::DeleteSurface(DeleteSurfacePdu { surface_id: id - 1 }));
+                }
+                let pixel_format = PixelFormat::XRgb;
+                let (width, height) = (w as u16, h as u16);
+                pdus.push(GfxPdu::CreateSurface(CreateSurfacePdu { surface_id: id, width, height, pixel_format }));
+                pdus.push(GfxPdu::MapSurfaceToOutput(MapSurfaceToOutputPdu {
+                    surface_id: id,
+                    output_origin_x: 0,
+                    output_origin_y: 0,
+                }));
+                for n in 0..if round == 0 { 80 } else { 8 } {
+                    frame_id += 1;
+                    let timestamp = Timestamp { milliseconds: 0, seconds: 0, minutes: 0, hours: 0 };
+                    pdus.push(GfxPdu::StartFrame(StartFramePdu { timestamp, frame_id }));
+                    let data = pictures[i][n % pictures[i].len()].clone();
+                    pdus.push(if h264 {
+                        GfxPdu::WireToSurface1(WireToSurface1Pdu {
+                            surface_id: id,
+                            codec_id: Codec1Type::Avc420,
+                            pixel_format,
+                            destination_rectangle: ExclusiveRectangle { left: 0, top: 0, right: width, bottom: height },
+                            bitmap_data: encode_avc420_bitmap_stream(
+                                &[Avc420Region::new(0, 0, width, height, 22, 100)],
+                                &data,
+                            ),
+                        })
+                    } else {
+                        GfxPdu::WireToSurface2(ironrdp_egfx::pdu::WireToSurface2Pdu {
+                            surface_id: id,
+                            codec_id: ironrdp_egfx::pdu::Codec2Type::RemoteFxProgressive,
+                            codec_context_id: 1,
+                            pixel_format,
+                            bitmap_data: data,
+                        })
+                    });
+                    pdus.push(GfxPdu::EndFrame(EndFramePdu { frame_id }));
+                    let data = zgfx::wrap_uncompressed(&pdus.iter().flat_map(bytes).collect::<Vec<u8>>());
+                    let at = Instant::now();
+                    graphics.process(&data).unwrap();
+                    decoding += at.elapsed();
+                    timed += 1;
+                    pdus.clear();
+                    std::thread::sleep(Duration::from_millis(60));
+                    (0..40).for_each(|back| screen.acknowledge((screen.counters().frames as u32).saturating_sub(back)));
+                }
+                if (round, i) == (0, 0) {
+                    let c = screen.counters();
+                    println!(
+                        "{size} {:.1} ms to decode a frame, {:.1} ms to encode one",
+                        decoding.as_secs_f32() * 1000.0 / timed as f32,
+                        c.encode_us as f32 / 1000.0 / c.frames as f32,
+                    );
+                }
+                if i == 0 {
+                    tell(&format!("after {round} changes and back"));
+                }
+                if ours {
+                    let at = Instant::now();
+                    now += Duration::from_secs(10);
+                    keeper.look_at((w, h, true), u64::from(frame_id), now);
+                    keeper.look_at((w, h, true), u64::from(frame_id), now + Duration::from_secs(5));
+                    giving += at.elapsed();
+                }
+                if i == 0 {
+                    tell("  at rest");
+                }
+            }
+        }
+        println!("{size} {:.1} ms to give memory back", giving.as_secs_f32() * 1000.0 / 22.0);
+        graphics.set_visible(false);
+        std::thread::sleep(Duration::from_millis(200));
+        keeper.look_at((w, h, false), 0, now + Duration::from_secs(20));
+        keeper.look_at((w, h, false), 0, now + Duration::from_secs(40));
+        tell("the smaller size, with nobody looking");
+    }
+
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    fn noisy_h264(w: usize, h: usize) -> Vec<Vec<u8>> {
+        if (w, h) == (4112, 2658) {
+            // More than the encoder can do.
+            return vec![include_bytes!("../tests/data/retina.h264").to_vec()];
+        }
+        let mut encoder = openh264::encoder::Encoder::new().unwrap();
+        let mut random = Random(7);
+        let blocks: Vec<u8> = (0..w * h / 64 + 999).map(|_| random.below(256) as u8).collect();
+        let picture = |n: usize| {
+            let rgb: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let (x, y) = (i % w / 8, (i / w + n * 24) / 8);
+                    [blocks[(y * (w / 8) + x) % blocks.len()], (x * 3) as u8, (y * 5) as u8]
+                })
+                .collect();
+            openh264::formats::YUVBuffer::from_rgb_source(openh264::formats::RgbSliceU8::new(&rgb, (w, h)))
+        };
+        (0..8)
+            .map(|n| {
+                if n == 0 {
+                    encoder.force_intra_frame();
+                }
+                encoder.encode(&picture(n)).unwrap().to_vec()
+            })
+            .collect()
+    }
+
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    fn noisy_tiles(w: usize, h: usize) -> Vec<u8> {
+        use ironrdp_graphics::progressive::{COEFFICIENTS_PER_COMPONENT, encode_first_pass};
+        use ironrdp_pdu::codecs::rfx::RfxRectangle;
+        use ironrdp_pdu::codecs::rfx::progressive::{
+            ComponentCodecQuant, ProgressiveBlock, ProgressiveContextPdu, ProgressiveFrameBeginPdu,
+            ProgressiveFrameEndPdu, ProgressiveRegion, ProgressiveSyncPdu, ProgressiveTile, TileSimple,
+            encode_progressive_stream,
+        };
+        let mut random = Random(5);
+        let mut samples = [0i16; COEFFICIENTS_PER_COMPONENT];
+        // About 2 MB for the whole of 2880 x 1800, as a photo has.
+        samples.iter_mut().step_by(64).for_each(|s| *s = random.below(200) as i16 - 100);
+        let quant = ComponentCodecQuant::LOSSLESS;
+        let mut data = vec![0; 32 * 1024];
+        let len = encode_first_pass(&mut samples, &mut data, &quant, &quant, false).unwrap();
+        let data = &data[..len];
+        let tile = |x_idx, y_idx| {
+            ProgressiveTile::Simple(TileSimple {
+                quant_idx_y: 0,
+                quant_idx_cb: 0,
+                quant_idx_cr: 0,
+                x_idx,
+                y_idx,
+                flags: 0,
+                y_data: data,
+                cb_data: data,
+                cr_data: data,
+                tail_data: &[],
+            })
+        };
+        let (columns, rows) = (w.div_ceil(64) as u16, h.div_ceil(64) as u16);
+        encode_progressive_stream(&[
+            ProgressiveBlock::Sync(ProgressiveSyncPdu),
+            ProgressiveBlock::Context(ProgressiveContextPdu { context_id: 0, tile_size: 0x40, flags: 0 }),
+            ProgressiveBlock::FrameBegin(ProgressiveFrameBeginPdu { frame_index: 0, region_count: 1 }),
+            ProgressiveBlock::Region(ProgressiveRegion {
+                tile_size: 0x40,
+                rects: vec![RfxRectangle { x: 0, y: 0, width: w as u16, height: h as u16 }],
+                quant_vals: vec![quant],
+                quant_prog_vals: vec![],
+                flags: 0,
+                tiles: (0..rows).flat_map(|y| (0..columns).map(move |x| (x, y))).map(|(x, y)| tile(x, y)).collect(),
+            }),
+            ProgressiveBlock::FrameEnd(ProgressiveFrameEndPdu),
+        ])
+        .unwrap()
+    }
 }
