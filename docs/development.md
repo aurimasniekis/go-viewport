@@ -46,7 +46,7 @@ the GitHub release; read it and publish it there. Docker Hub needs the secret
 | ------- | ---- |
 | `make test`, `make race`, `make worker-check` | Go, most of it through HTTP against a whole server |
 | `make web-check` | types, lint and unit tests of the interface |
-| `make web build e2e` | a browser against the binary: every page on a desktop and a phone with accessibility checks, and whole journeys |
+| `make web worker build e2e` | a browser against the binary: every page on a desktop and a phone with accessibility checks, and whole journeys |
 
 `make build` embeds the interface that `make web` built last, so run both
 before `e2e`. Once before: `cd web && pnpm exec playwright install chromium`.
