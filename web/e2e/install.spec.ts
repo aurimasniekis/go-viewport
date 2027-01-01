@@ -89,11 +89,10 @@ installable('the library can be installed', async ({ app }) => {
   await app.route('**/manifest.webmanifest', (route) => route.fulfill({ contentType: 'application/manifest+json', body: '{' }))
   breaking.add(app)
   await app.reload()
-  // A round trip first: the syntax error is logged as the page loads, and arrives before the answer.
-  await app.evaluate(() => {})
-  breaking.delete(app)
   await expect(app.locator('link[rel="manifest"]')).toHaveCount(1)
   expect(await installability(app), 'installability of a broken manifest').not.toEqual([])
+  // Not before: the manifest is read after the page has loaded, and the check waits for it.
+  breaking.delete(app)
 })
 
 // A connection's app has a manifest of its own, with the scope of the connection.

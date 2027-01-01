@@ -1,5 +1,5 @@
 import { devices, type Browser, type Page } from '@playwright/test'
-import { ADMIN, csrf, expect, picture, signIn, test } from './fixtures'
+import { ADMIN, csrf, expect, goto, picture, reload, signIn, test } from './fixtures'
 import { container, drawn, prepare, tool } from './rdp'
 
 // The app of a connection has the scope /connect/<id>. A browser is told here
@@ -153,12 +153,12 @@ test('an app keeps a session within its scope', async ({ page, context, browser,
   await shows()
   const session = path(page)
 
-  await page.reload()
+  await reload(page)
   await shows()
   expect(path(page)).toBe(session)
 
   // Started again, the app goes straight back to the one session.
-  await page.goto(startOf(id))
+  await goto(page, startOf(id))
   await expect(page).toHaveURL(new RegExp(`${session}$`))
   await shows()
 
