@@ -65,6 +65,7 @@ const (
 	pingEvery    = 25 * time.Second
 	pingTimeout  = 15 * time.Second
 	writeTimeout = 30 * time.Second
+	closeTimeout = 10 * time.Second // for what is on its way, the close and its answer
 	stableAfter  = 30 * time.Second
 	warnBefore   = time.Minute
 )

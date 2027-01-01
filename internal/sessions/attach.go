@@ -1,9 +1,11 @@
 package sessions
 
 import (
+	"bufio"
 	"context"
 	"encoding/binary"
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -66,13 +68,14 @@ type attachment struct {
 	// by the mutex of the session.
 	decodes bool
 	conn    *websocket.Conn
+	line    net.Conn // below conn, for its deadline
 	cancel  context.CancelFunc
 
 	mu     sync.Mutex
 	wake   chan struct{}
 	queues [lanes][][]byte
 	size   int
-	last   bool // close when everything is sent
+	last   bool // close when everything is sent, see endLocked
 	code   websocket.StatusCode
 	text   string
 }
@@ -90,7 +93,7 @@ func (a *attachment) push(l lane, msg []byte) {
 		*q = (*q)[1:] // late sound is worse than a gap
 	}
 	if l == laneControl && len(*q) >= maxControl || a.size+len(msg) > maxOutgoing {
-		a.last, a.code, a.text = true, closeSlow, "the browser does not keep up"
+		a.endLocked(closeSlow, "the browser does not keep up")
 		a.queues, a.size = [lanes][][]byte{}, 0
 	} else {
 		*q = append(*q, msg)
@@ -106,12 +109,26 @@ func (a *attachment) kick() {
 	}
 }
 
+// endLocked makes the writer close once everything is sent. The deadline is on
+// the line because the close handshake does not end with a context. The caller
+// holds mu.
+func (a *attachment) endLocked(code websocket.StatusCode, text string) {
+	a.last, a.code, a.text = true, code, text
+	_ = a.line.SetDeadline(time.Now().Add(closeTimeout))
+}
+
+func (a *attachment) ending() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.last
+}
+
 // close sends what waits on the control lane and then closes.
 func (a *attachment) close(code websocket.StatusCode, text string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.last {
-		a.last, a.code, a.text = true, code, text
+		a.endLocked(code, text)
 		a.queues[laneGraphics], a.queues[laneAudio] = nil, nil
 	}
 	a.kick()
@@ -159,6 +176,18 @@ func (a *attachment) write(ctx context.Context, sent func(int)) {
 	}
 }
 
+// hijacked keeps the connection that a WebSocket takes over.
+type hijacked struct {
+	http.ResponseWriter
+	line net.Conn
+}
+
+func (h *hijacked) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	line, rw, err := http.NewResponseController(h.ResponseWriter).Hijack()
+	h.line = line
+	return line, rw, err
+}
+
 // ServeWS connects a browser to a session.
 func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	p, ok := webapi.PrincipalFrom(r.Context())
@@ -190,7 +219,8 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := drain.Context(r.Context())
 	defer cancel()
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{Subprotocol}, InsecureSkipVerify: true /* checked above */, CompressionMode: websocket.CompressionDisabled})
+	hw := &hijacked{ResponseWriter: w}
+	conn, err := websocket.Accept(hw, r, &websocket.AcceptOptions{Subprotocols: []string{Subprotocol}, InsecureSkipVerify: true /* checked above */, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		return
 	}
@@ -199,7 +229,7 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close(websocket.StatusPolicyViolation, "another version of the interface; reload the page")
 		return
 	}
-	a := &attachment{conn: conn, cancel: cancel, wake: make(chan struct{}, 1)}
+	a := &attachment{conn: conn, line: hw.line, cancel: cancel, wake: make(chan struct{}, 1)}
 	if !s.attach(a) {
 		_ = conn.Close(closeEnded, "the session ended")
 		return
@@ -214,7 +244,9 @@ func (m *Manager) ServeWS(w http.ResponseWriter, r *http.Request) {
 	})
 	wg.Go(func() { s.heartbeat(ctx, a, guard.Signal, guard.Check) })
 	s.read(ctx, a)
-	cancel()
+	if !a.ending() { // else the writer cancels, once the browser knows why
+		cancel()
+	}
 	wg.Wait()
 }
 
