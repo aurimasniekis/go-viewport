@@ -4,17 +4,27 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/aurimasniekis/go-viewport/internal/appicon"
 	"github.com/aurimasniekis/go-viewport/internal/apptest"
 	"github.com/aurimasniekis/go-viewport/internal/config"
 )
 
 // behindProxy is a server that believes the test's X-Forwarded-For, so that a
-// test can ask from several addresses.
-func behindProxy(t *testing.T) *apptest.Client {
+// test can ask from several addresses. The time of its icon limit stands still,
+// so nothing refills and the counts do not depend on the machine. It draws
+// nothing, as real drawing is slow with the race detector.
+func behindProxy(t *testing.T) (*apptest.Server, *apptest.Client) {
 	t.Helper()
-	return apptest.New(t, func(c *config.Config) { c.HTTP.TrustedProxies = []string{"127.0.0.1"} }).Anonymous()
+	s := apptest.New(t, func(c *config.Config) { c.HTTP.TrustedProxies = []string{"127.0.0.1"} })
+	now := time.Now()
+	s.Library.ReplaceIconClock(func() time.Time { return now })
+	s.Library.ReplaceIconDrawing(func(string, string, appicon.Size) ([]byte, error) { return []byte("icon"), nil })
+	return s, s.Anonymous()
 }
 
 // icon asks for an icon from an address and returns the status.
@@ -31,20 +41,22 @@ func icon(t *testing.T, c *apptest.Client, from, path string) int {
 	return res.StatusCode
 }
 
-// flood asks until the answer is 429. The limits refill meanwhile, so how many
-// get through depends on the machine.
-func flood(t *testing.T, c *apptest.Client, from func(i int) string) {
+// flood sends 100 requests at once, more than any burst, and wants exactly so
+// many of them answered.
+func flood(t *testing.T, c *apptest.Client, want int, from func(i int) string) {
 	t.Helper()
-	for i := range 500 {
-		switch status := icon(t, c, from(i), "/red/180"); status {
-		case http.StatusOK:
-		case http.StatusTooManyRequests:
-			return
-		default:
-			t.Fatalf("got %d", status)
-		}
+	const n = 100
+	status := make(chan int)
+	for i := range n {
+		go func() { status <- icon(t, c, from(i), "/red/180") }()
 	}
-	t.Fatal("a flood is never refused")
+	got := map[int]int{}
+	for range n {
+		got[<-status]++
+	}
+	if got[http.StatusOK] != want || got[http.StatusTooManyRequests] != n-want {
+		t.Errorf("of %d requests at once: %v by status, want %d answered and the others 429", n, got, want)
+	}
 }
 
 func one(address string) func(int) string { return func(int) string { return address } }
@@ -66,7 +78,7 @@ func install(t *testing.T, c *apptest.Client, from string) {
 
 func TestInstallingAppsIsNotLimited(t *testing.T) {
 	t.Parallel()
-	c := behindProxy(t)
+	_, c := behindProxy(t)
 	for range 10 {
 		install(t, c, "192.0.2.1")
 	}
@@ -74,33 +86,78 @@ func TestInstallingAppsIsNotLimited(t *testing.T) {
 
 func TestOneClientDoesNotUseUpTheShareOfOthers(t *testing.T) {
 	t.Parallel()
-	c := behindProxy(t)
-	flood(t, c, one("192.0.2.1"))
+	_, c := behindProxy(t)
+	flood(t, c, 40, one("192.0.2.1"))
 	install(t, c, "192.0.2.2")
 }
 
 func TestIconsOfAllClientsTogetherAreLimited(t *testing.T) {
 	t.Parallel()
-	c := behindProxy(t)
-	flood(t, c, func(i int) string { return netip.AddrFrom4([4]byte{198, 51, 100, byte(i % 250)}).String() })
+	_, c := behindProxy(t)
+	flood(t, c, 80, func(i int) string { return netip.AddrFrom4([4]byte{198, 51, 100, byte(i)}).String() })
 }
 
 // An IPv6 host has a whole /64 to ask from.
 func TestIconLimitCountsAnIPv6NetworkAsOne(t *testing.T) {
 	t.Parallel()
-	c := behindProxy(t)
-	// 40 addresses of one network use up the burst of one client, which is
+	_, c := behindProxy(t)
+	// Many addresses of one network get the burst of one client, which is
 	// half of the burst of all.
 	from := func(i int) string {
 		return netip.AddrFrom16([16]byte{0x20, 0x01, 0x0d, 0xb8, 14: byte(i >> 8), 15: byte(i)}).String()
 	}
-	flood(t, c, from)
+	flood(t, c, 40, from)
 	install(t, c, "2001:db8:0:1::1")
+}
+
+// A limit or a turn that the handler only has on paper does not count, so this
+// asks the handler.
+func TestTheHandlerDrawsOneIconAtATime(t *testing.T) {
+	t.Parallel()
+	s, c := behindProxy(t)
+	const n = 4
+	// The limit reads the time once for each request, just before the drawing.
+	var asks atomic.Int32
+	allAsked := make(chan struct{})
+	now := time.Now()
+	s.Library.ReplaceIconClock(func() time.Time {
+		if asks.Add(1) == n {
+			close(allAsked)
+		}
+		return now
+	})
+	var inside, drawn atomic.Int32
+	var once sync.Once
+	overlap := make(chan struct{})
+	s.Library.ReplaceIconDrawing(func(string, string, appicon.Size) ([]byte, error) {
+		if inside.Add(1) > 1 {
+			once.Do(func() { close(overlap) })
+		}
+		defer inside.Add(-1)
+		// The first drawing stays until the others had time to join it.
+		if drawn.Add(1) == 1 {
+			<-allAsked
+			select {
+			case <-overlap:
+			case <-time.After(500 * time.Millisecond):
+			}
+		}
+		return []byte("icon"), nil
+	})
+	install(t, c, "192.0.2.1")
+	select {
+	case <-overlap:
+		t.Error("two drawings at once")
+	default:
+	}
+	if got := drawn.Load(); got != n {
+		t.Errorf("the replaced drawing ran %d times, want %d", got, n)
+	}
 }
 
 func TestRefusedIconsTakeNothingFromTheLimit(t *testing.T) {
 	t.Parallel()
-	c := behindProxy(t)
+	_, c := behindProxy(t)
 	// More than any burst, both what the API and what the drawing refuses.
 	for range 50 {
 		for _, path := range []string{"/black/180", "/red/180?initials=a", "/red/180?initials=ABC"} {

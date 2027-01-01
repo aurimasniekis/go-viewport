@@ -17,7 +17,8 @@ This project follows [Semantic Versioning](https://semver.org).
   list unfiltered
 - A session or a new connection that is ready only after you left its page no longer
   pulls you back. Such a session is ended, and you are told, unless you went to it
-  meanwhile or another window shows it
+  meanwhile or another window shows it. One that the server cannot be asked about
+  is not ended, and you are told that too
 - Favorites added or removed at nearly the same time no longer undo each other, and
   one that is archived or that you may not see for a while is kept in its place,
   also when you change the order

@@ -9,12 +9,14 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/aurimasniekis/go-x/apperr"
 	"github.com/aurimasniekis/go-x/auth/rbac"
 	"github.com/aurimasniekis/go-x/auth/webapi"
 	"github.com/aurimasniekis/go-x/sqlitedb"
 
+	"github.com/aurimasniekis/go-viewport/internal/appicon"
 	"github.com/aurimasniekis/go-viewport/internal/identity"
 	"github.com/aurimasniekis/go-viewport/internal/options"
 	"github.com/aurimasniekis/go-viewport/internal/store"
@@ -43,12 +45,16 @@ type Service struct {
 	st         *store.Store
 	users      *identity.Users
 	secretsDir string
+
+	// Fields so that tests of the icon limit can replace them.
+	iconClock func() time.Time
+	drawIcon  func(colour, initials string, size appicon.Size) ([]byte, error)
 }
 
 // New returns the service. secretsDir holds the files external credentials
 // refer to; "" turns them off.
 func New(st *store.Store, users *identity.Users, secretsDir string) *Service {
-	return &Service{st: st, users: users, secretsDir: secretsDir}
+	return &Service{st: st, users: users, secretsDir: secretsDir, iconClock: time.Now, drawIcon: appicon.Draw}
 }
 
 // Caller is who asks, as far as the library cares.
