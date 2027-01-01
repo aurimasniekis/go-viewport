@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Changing the order of favorites twice in a row keeps both changes, and a change
+  that fails says so
+- API: `position` of a favorite is its place among the favorites you see, from 1,
+  so it no longer tells that there is one you may not see
 - In the library, a tap right after typing in the search is no longer lost when the
   next page is slow to load
 - Favorites added or removed at nearly the same time no longer undo each other, and
