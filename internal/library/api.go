@@ -10,13 +10,16 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aurimasniekis/go-x/apperr"
+	"github.com/aurimasniekis/go-x/httpmw"
 	"github.com/aurimasniekis/go-x/humakit"
 	"github.com/aurimasniekis/go-x/mcpserver"
+	"github.com/aurimasniekis/go-x/ratelimit"
 	"github.com/aurimasniekis/go-x/sqlitedb"
 
 	"github.com/aurimasniekis/go-viewport/internal/appicon"
@@ -102,6 +105,37 @@ func manifestOf(id, name string) appManifest {
 	}
 }
 
+// How many icons are drawn, for one client address and for all together. A
+// manifest has four, asked for at once. Behind a proxy that is not trusted
+// everybody has the address of the proxy, so one address gets enough for ten
+// apps at once and then more than one a second. All together are for a small
+// server: on a core four times slower than a fast one the largest icon takes
+// about 20 ms, so ten a second are about a fifth of it. That is an estimate,
+// not a measurement of such a machine.
+const (
+	iconRate, iconBurst         = 5, 40
+	allIconsRate, allIconsBurst = 10, 80
+)
+
+// oneAtATime has a place for one drawing, so that a burst the limit lets
+// through does not take every core and the memory of many pictures at once.
+type oneAtATime chan struct{}
+
+// draw waits for the place, unless the request is given up first.
+func (o oneAtATime) draw(ctx context.Context, draw func() ([]byte, error)) ([]byte, error) {
+	select {
+	case o <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-o }()
+	// With the place free and the request given up, select takes either.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return draw()
+}
+
 // served is a file for a browser, with how long it may be kept.
 type served struct {
 	ContentType  string `header:"Content-Type"`
@@ -122,17 +156,31 @@ func (s *Service) appOperations(ops *httpapi.Operations) {
 		return &served{ContentType: "application/manifest+json", CacheControl: "no-store", Body: body}, err
 	})
 	// Public, as an iPhone may ask for icons without the cookie. It looks
-	// nothing up, and all it takes is from short lists.
+	// nothing up, but drawing costs milliseconds of a core and there are
+	// millions of addresses to ask for, so how often it draws is limited.
+	drawings := ratelimit.NewBucket(iconRate, iconBurst, ratelimit.WithCeiling(allIconsRate, allIconsBurst))
+	turn := make(oneAtATime, 1)
 	icon := op("get-app-icon", "GET", "/app-icons/{colour}/{size}", "Draw an icon of an app", tag)
 	icon.Extensions = noTools()
-	httpapi.Add(ops, icon, httpapi.Public(), func(_ context.Context, in *struct {
+	httpapi.Add(ops, icon, httpapi.Public(), func(ctx context.Context, in *struct {
 		Colour   string `path:"colour" enum:"red,orange,amber,lime,green,teal,cyan,blue,violet,fuchsia,pink,slate"`
 		Size     string `path:"size" enum:"180,192,512,maskable" doc:"Pixels, or the 512 pixel icon that may be cut to a shape"`
 		Initials string `query:"initials" maxLength:"3" doc:"One or two capital letters or digits, or one and two digits. Without them the icon has the mark of ViewPort."`
 	}) (*served, error) {
-		body, err := appicon.Draw(in.Colour, in.Initials, appicon.Size(in.Size))
-		if err != nil {
+		size := appicon.Size(in.Size)
+		// What is refused costs nothing and takes nothing from the limit.
+		if appicon.Check(in.Colour, in.Initials, size) != nil {
 			return nil, apperr.New(apperr.CodeInvalid, "there is no such icon")
+		}
+		// Clients whose address is not known share one limit.
+		if ok, wait := drawings.Allow(ratelimit.IPKey(httpmw.ClientIPFrom(ctx).String())); !ok {
+			e := apperr.New(apperr.CodeRateLimited, "too many icons at once; wait and try again")
+			e.RetryAfter = max(wait, time.Second)
+			return nil, e
+		}
+		body, err := turn.draw(ctx, func() ([]byte, error) { return appicon.Draw(in.Colour, in.Initials, size) })
+		if err != nil {
+			return nil, err
 		}
 		// A week and not for ever: a release may draw them differently.
 		return &served{ContentType: "image/png", CacheControl: "public, max-age=604800", Body: body}, nil
