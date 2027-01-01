@@ -37,28 +37,40 @@ const remove = (key: string) => {
 
 export const installed = () => (navigator as { standalone?: boolean }).standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches
 
-/**
- * The connection whose app this window is. It is what the window showed first:
- * the library's app starts at "/" and stays the library's wherever it goes.
- * Single sign-on leaves the app and comes back, so the answer is kept.
- */
-export function appConnection(): string | undefined {
-  let id = read(KEY)
-  if (id === null) {
-    if (!installed()) return undefined
-    id = /^\/connect\/([^/]+)/.exec(location.pathname)?.[1] ?? ''
-    write(KEY, id)
-  }
-  return id || undefined
-}
-
 // Where a window started that an iPhone or iPad opened as an app. Only they save
 // the address somebody was at: elsewhere an app starts where its manifest says,
 // and a window at another address was opened by a link. A web app in the Dock of
 // a Mac says standalone too, so the browser is asked as well. Taken as this
 // loads: a tab that the browser turns into an app's window later has no such start.
 const START = 'viewport.app.start'
-if ((navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios') && read(KEY) === null) write(START, location.pathname)
+
+/**
+ * The manifest of a connection starts its app at /connect/<id>?app=1. The mark
+ * tells that app from a window that a link opened at the same connection, such
+ * as the library's. It is read once and taken out of the address, so that no
+ * copied link has it. Single sign-on leaves the app and comes back, so the
+ * answer is kept.
+ */
+function begin() {
+  const url = new URL(location.href)
+  const [, id, install] = /^\/connect\/([^/]+)(\/install)?$/.exec(url.pathname) ?? []
+  const marked = !install && url.searchParams.get('app') === '1'
+  if (installed() && read(KEY) === null) {
+    const iphone = (navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios')
+    if (iphone) write(START, url.pathname)
+    // An iPhone that saved the install address saved the app of that connection.
+    write(KEY, (marked || (iphone && install) ? id : undefined) ?? '')
+  }
+  if (marked) {
+    url.searchParams.delete('app')
+    history.replaceState(history.state, '', url)
+  }
+}
+begin()
+
+/** The connection whose app this window is. */
+export const appConnection = (): string | undefined => read(KEY) || undefined
+
 /** Whether the app was saved with this address, and so starts at it. */
 export const startedAt = (path: string) => read(START) === path
 

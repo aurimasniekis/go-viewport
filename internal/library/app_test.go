@@ -80,7 +80,7 @@ func TestManifestOfAConnection(t *testing.T) {
 	var m manifest
 	admin.Want(200, "GET", path, nil, &m)
 	app := "/connect/" + id
-	if m.ID != app || m.StartURL != app || m.Scope != app || m.Name != name || m.ShortName != name {
+	if m.ID != app || m.StartURL != app+"?app=1" || m.Scope != app || m.Name != name || m.ShortName != name {
 		t.Errorf("manifest %+v", m)
 	}
 

@@ -84,7 +84,8 @@ type appLogo struct {
 	Purpose string `json:"purpose"`
 }
 
-// appPath is where the app of a connection starts and stays.
+// appPath is where the app of a connection starts and stays. Its start address
+// has a mark, by which the page tells it from a window that a link opened.
 const appPath = "/connect/"
 
 func manifestOf(id, name string) appManifest {
@@ -97,7 +98,7 @@ func manifestOf(id, name string) appManifest {
 		return appLogo{Src: src, Sizes: fmt.Sprintf("%dx%d", size.Pixels(), size.Pixels()), Type: "image/png", Purpose: purpose}
 	}
 	return appManifest{
-		ID: appPath + id, StartURL: appPath + id, Scope: appPath + id,
+		ID: appPath + id, StartURL: appPath + id + "?app=1", Scope: appPath + id,
 		Name: name, ShortName: name, Display: "standalone",
 		ThemeColor: colour.Hex(), BackgroundColor: "#ffffff",
 		// The page takes the one of 180 pixels as its apple-touch-icon.
