@@ -2599,6 +2599,11 @@ export interface components {
             max_pixels?: number;
             /** @description Turn the direction of the wheel around */
             natural_scroll?: boolean;
+            /**
+             * @description How much larger than the screen of a phone a dynamic desktop is; tablets and computers are not affected
+             * @enum {string}
+             */
+            phone_room?: "1" | "1.5" | "2" | "3";
             /** @description Accept only certificates trusted for this address, also when an authority signed another */
             pinned_only?: boolean;
             /**

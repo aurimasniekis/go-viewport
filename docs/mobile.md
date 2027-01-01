@@ -3,6 +3,11 @@
 ViewPort runs in the browser of a phone or tablet. To put an icon of it, or of a
 connection, on the Home Screen, see [Apps](apps.md).
 
+- A phone gets a desktop with **twice the room** of its screen, so that Windows
+  can be used. Pinch to zoom in. Choose another **Room on a phone** in the options
+  of the session, of a connection or in your preferences; see
+  [Display](display.md). A server which ignores the wish for larger text, such as
+  xrdp, shows things smaller.
 - The **toolbar** can be dragged to every edge, collapsed and pinned.
 - The **keyboard** button shows the keyboard of the phone. The desktop keeps its
   size; the picture moves so that the pointer stays in view.

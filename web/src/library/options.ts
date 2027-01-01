@@ -55,6 +55,7 @@ export const optionGroups: OptionGroup[] = [
       { name: 'height', label: 'Height', kind: 'number', unit: 'px', min: 480, max: 4320, when: fixed },
       { name: 'scaling', label: 'Scaling', kind: 'choice', choices: [['fit', 'Fit to the window'], ['actual', 'Actual size'], ['fit_width', 'Fit to the width'], ['fit_height', 'Fit to the height']] },
       { name: 'hidpi', label: 'Sharp on high-density screens', kind: 'switch', hint: 'Uses every pixel of the screen. It needs more bandwidth.' },
+      { name: 'phone_room', label: 'Room on a phone', kind: 'choice', choices: [['1', '1x (as the screen)'], ['1.5', '1.5x'], ['2', '2x'], ['3', '3x']], hint: 'A phone gets a desktop this much larger than its screen. Pinch to zoom in. Tablets and computers are not affected.', when: (o) => !fixed(o) },
       { name: 'max_pixels', label: 'Largest desktop', kind: 'pixels', hint: 'A larger window gets a scaled picture.' },
     ],
   },
@@ -142,7 +143,7 @@ export const optionGroups: OptionGroup[] = [
 ] // prettier-ignore
 
 /** The options somebody may prefer for every connection. The server has the same list. */
-export const personal: readonly OptionName[] = ['scaling', 'hidpi', 'quality', 'fps', 'detail', 'keyboard_layout', 'keyboard_mode', 'command_key', 'touch_mode', 'pointer_speed', 'scroll_speed', 'natural_scroll', 'view_only', 'release_on_blur', 'show_statistics', 'toolbar_auto_hide', 'toolbar_placement']
+export const personal: readonly OptionName[] = ['scaling', 'hidpi', 'phone_room', 'quality', 'fps', 'detail', 'keyboard_layout', 'keyboard_mode', 'command_key', 'touch_mode', 'pointer_speed', 'scroll_speed', 'natural_scroll', 'view_only', 'release_on_blur', 'show_statistics', 'toolbar_auto_hide', 'toolbar_placement']
 /** Those of a session on top of it. */
 export const ofSession: readonly OptionName[] = [...personal, 'display_mode', 'width', 'height', 'max_pixels', 'clipboard', 'files', 'audio', 'wallpaper', 'themes', 'animations', 'window_drag', 'font_smoothing', 'composition', 'auto_reconnect']
 

@@ -4,6 +4,7 @@ import { Screen, type Point, type Scaling } from './screen'
 import { Sound } from './sound'
 import { defaultGestures, Touch, type Gestures } from './touch'
 import { Video } from './video'
+import { desktopSize, sameDesktop } from './size'
 import { ack, Close, decodes, In, InputBatch, parseCursor, parseFrame, parseJSON, parseText, parseVideo, ping, resize, sendText, subprotocol, view } from './wire'
 
 export type Session = Schemas['SessionsView']
@@ -319,7 +320,7 @@ export class DesktopClient {
       this.screen.mode = o.scaling
       this.screen.resetZoom()
     }
-    if (!old || old.hidpi !== o.hidpi || old.display_mode !== o.display_mode || (session.state === 'connected' && before?.state !== 'connected')) {
+    if (!old || old.hidpi !== o.hidpi || old.phone_room !== o.phone_room || old.display_mode !== o.display_mode || (session.state === 'connected' && before?.state !== 'connected')) {
       this.lastSize = ''
       this.sizeNow()
     }
@@ -333,9 +334,13 @@ export class DesktopClient {
   // ---- Size --------------------------------------------------------------------
 
   /** The size the window has room for, in pixels of the remote desktop. */
-  windowSize(hidpi = this.options?.hidpi ?? false) {
-    const density = hidpi ? window.devicePixelRatio || 1 : 1
-    return { width: Math.round(this.box.clientWidth * density), height: Math.round(this.box.clientHeight * density), scale: Math.round(density * 100) }
+  windowSize() {
+    return desktopSize(this.box.clientWidth, this.box.clientHeight, this.options ?? {})
+  }
+
+  /** Whether a change from these options to those needs no other desktop here. */
+  sameDesktop(name: string, before: Partial<Options>, after: Partial<Options>) {
+    return sameDesktop(name, this.box.clientWidth, this.box.clientHeight, before, after)
   }
 
   private sizeChanged() {
@@ -345,6 +350,8 @@ export class DesktopClient {
   }
 
   private sizeNow() {
+    // A size sent before the options are here would be wrong, and changed at once.
+    if (!this.options) return
     const s = this.windowSize()
     const key = JSON.stringify(s)
     if (this.holdSize || !s.width || !s.height || key === this.lastSize || this.socket?.readyState !== WebSocket.OPEN) return

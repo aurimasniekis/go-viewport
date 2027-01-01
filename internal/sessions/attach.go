@@ -427,13 +427,14 @@ func (s *Session) fromBrowser(a *attachment, kind byte, body []byte) bool {
 // resizeLocked asks the remote desktop for the size it should have now.
 func (s *Session) resizeLocked() {
 	w, h, scale := s.target()
-	if w == s.width && h == s.height || !s.resizable || s.worker == nil || s.since.IsZero() {
+	// Text scale alone may change: a phone has the same pixels with more room.
+	if w == s.width && h == s.height && scale == s.sentScale || !s.resizable || s.worker == nil || s.since.IsZero() {
 		return
 	}
-	s.width, s.height = w, h
-	b := binary.LittleEndian.AppendUint16(nil, uint16(w))            //nolint:gosec // at most 8192
-	b = binary.LittleEndian.AppendUint16(b, uint16(h))               //nolint:gosec // at most 8192
-	b = binary.LittleEndian.AppendUint32(b, uint32(max(scale, 100))) //nolint:gosec // at most 500
+	s.width, s.height, s.sentScale = w, h, scale
+	b := binary.LittleEndian.AppendUint16(nil, uint16(w))  //nolint:gosec // at most 8192
+	b = binary.LittleEndian.AppendUint16(b, uint16(h))     //nolint:gosec // at most 8192
+	b = binary.LittleEndian.AppendUint32(b, uint32(scale)) //nolint:gosec // at most 500
 	s.worker.Send(rdp.Resize, b)
 }
 
