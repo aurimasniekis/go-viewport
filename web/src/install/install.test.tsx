@@ -57,6 +57,19 @@ describe('a browser that cannot be asked', () => {
     expect(screen.queryByText(/Google/)).toBeNull()
   })
 
+  it('tells an iPad in Safari that the View More step is needed', () => {
+    browser({ userAgent: UA.mac, maxTouchPoints: 5 })
+    const { container } = show()
+    expect(container.textContent).toContain('If you see View More, tap it. On an iPad you need this.')
+  })
+
+  it.each([UA.iphoneChrome, UA.iphoneFirefox])('does not say it to the other browsers on an iPhone', (userAgent) => {
+    browser({ userAgent })
+    const { container } = show()
+    expect(container.textContent).toContain('If you see View More, tap it.')
+    expect(container.textContent).not.toContain('On an iPad')
+  })
+
   it('knows an iPad, which says that it is a Mac', () => {
     browser({ userAgent: UA.mac, maxTouchPoints: 5 })
     show()
