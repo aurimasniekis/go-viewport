@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The page of a connection, with the server and the router put aside.
-const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, unasked: false, id: 'con_1' }))
+const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, unasked: false, held: null as Promise<void> | null, askFails: 0, id: 'con_1' }))
 const navigate = vi.hoisted(() => vi.fn())
 const post = vi.hoisted(() => vi.fn(async () => ({ id: 'ses_new' })))
 const remove = vi.hoisted(() => vi.fn(async () => undefined))
@@ -24,6 +24,11 @@ vi.mock('@/api', () => ({
     },
     get: async (path: string, args?: { path?: { id: string } }) => {
       if (path === '/sessions/{id}') {
+        if (server.held) await server.held
+        if (server.askFails) {
+          const { ApiError } = await import('@aurimasniekis/ts-x-ui/api')
+          throw new ApiError(server.askFails, 'refused', 'Refused')
+        }
         if (server.unasked) throw new Error('No answer')
         const id = args!.path!.id
         return { id, attached: !!server.open.find((s) => s.id === id)?.attached }
@@ -86,7 +91,7 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
 const button = (name: string) => screen.findByRole('button', { name })
 
 beforeEach(() => {
-  Object.assign(server, { open: [], credential: '', gone: false, down: false, unasked: false, id: 'con_1' })
+  Object.assign(server, { open: [], credential: '', gone: false, down: false, unasked: false, held: null, askFails: 0, id: 'con_1' })
   sessionStorage.clear()
   sessionStorage.setItem('viewport.app', 'con_1')
   history.replaceState(null, '', '/connect/con_1')
@@ -336,6 +341,48 @@ describe('the page of a connection', () => {
 
   it('keeps a session that it cannot ask the server about', async () => {
     server.unasked = true
+    await leave()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
+  })
+
+  // The check of a session that is not shown here is a question to the server. A
+  // session that somebody goes to while the question is on its way is not ended.
+  it('keeps a session that somebody goes to while the server is asked about it', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    await visit()
+    await settle()
+    history.pushState(null, '', '/')
+    let release = () => {}
+    server.held = new Promise<void>((r) => (release = r))
+    await answer()
+    await settle()
+    history.pushState(null, '', '/connect/con_1/session/ses_new')
+    release()
+    server.held = null
+    await settle()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  // When the server does not answer the check, the session is not ended.
+  it('says nothing and keeps a session whose check answers 401', async () => {
+    server.askFails = 401
+    await leave()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('says the session was ended, and keeps it, when its check answers 404', async () => {
+    server.askFails = 404
+    await leave()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).toHaveBeenCalledExactlyOnceWith('You left before the session was open, so it was ended.', 'info')
+  })
+
+  it.each([403, 500])('says it could not be ended, and keeps it, when its check answers %i', async (status) => {
+    server.askFails = status
     await leave()
     expect(remove).not.toHaveBeenCalled()
     expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
