@@ -46,7 +46,7 @@ describe('a browser that cannot be asked', () => {
     ['an iPhone', UA.iphone, 'Tap Share, then Add to Home Screen.'],
     ['Chrome on an iPhone', UA.iphoneChrome, 'Tap Share, then Add to Home Screen.'],
     ['Firefox on an iPhone', UA.iphoneFirefox, 'Tap Share, then Add to Home Screen.'],
-    ['Firefox on Android', UA.androidFirefox, 'Open the Firefox menu and tap Add app to Home screen. If it is not there, tap Add to Home screen.'],
+    ['Firefox on Android', UA.androidFirefox, 'Open the Firefox menu, tap More, then Add app to Home screen. If it is not there, tap Add to Home screen.'],
     ['Edge', UA.edge, 'Open the browser menu and choose to install this page as an app.'],
     ['Firefox', UA.firefox, 'This browser cannot install it from here. Open this page in Chrome, Edge or Safari.'],
   ])('says what to do in %s', (_, userAgent, text) => {
@@ -76,7 +76,7 @@ describe('a browser that cannot be asked', () => {
   it('says what Chrome on Android does with the name, and how to get past the library app', () => {
     browser({ userAgent: UA.android })
     const { container } = show()
-    expect(container.textContent).toContain('Tap More at the right of the address bar, then Install and create shortcut, then Install. If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.')
+    expect(container.textContent).toContain('In Chrome: tap More at the right of the address bar, then Install and create shortcut, then Install. If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.')
     expect(screen.getByText('On Android, Chrome sends the name “Machine” to Google to make the app.')).toBeInTheDocument()
   })
 

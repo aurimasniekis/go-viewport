@@ -126,13 +126,13 @@ function Steps({ kind, library }: { kind: Kind; library?: boolean }) {
     case 'android':
       return (
         <Text>
-          Tap More at the right of the address bar, then Install and create shortcut, then Install.
+          In Chrome: tap More at the right of the address bar, then Install and create shortcut, then Install.
           {!library && ' If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.'}
         </Text>
       )
     case 'firefox-android':
       // The names are those in Firefox's own code.
-      return <Text>Open the Firefox menu and tap Add app to Home screen. If it is not there, tap Add to Home screen.</Text>
+      return <Text>Open the Firefox menu, tap More, then Add app to Home screen. If it is not there, tap Add to Home screen.</Text>
     case 'chromium':
       return <Text>Open the browser menu and choose to install this page as an app.</Text>
     default:

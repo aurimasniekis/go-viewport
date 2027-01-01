@@ -17,6 +17,8 @@ vi.mock('@aurimasniekis/ts-x-ui/navigation', () => ({
 }))
 
 const PAGE = '/connect/con_1/install'
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 
 /** Opens the page as a browser does that has just loaded `path`. */
 async function visit(path = PAGE) {
@@ -44,9 +46,13 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllGlobals()
-  delete (navigator as { standalone?: boolean }).standalone
+  for (const name of ['standalone', 'userAgent']) delete (navigator as unknown as Record<string, unknown>)[name]
 })
-const asApp = () => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+/** An app that the device with this user agent opened. */
+const asApp = (userAgent = IPHONE) => {
+  Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  Object.defineProperty(navigator, 'userAgent', { configurable: true, value: userAgent })
+}
 
 describe('the page that installs a connection', () => {
   it('shows the app, sets its tags and starts nothing', async () => {
@@ -77,6 +83,22 @@ describe('the page that installs a connection', () => {
   // was opened by a link, and going on would start a session.
   it('stays when an app that is not on an iPhone is opened here by a link', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    await visit()
+    await screen.findByText('Open this page in your browser to install it.')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  // A web app in the Dock of a Mac says standalone too, and opens at a link from
+  // Mail. /connect/con_1 would start a session, or take over the open one.
+  it.each([
+    ['a saved password', []],
+    ['one open session', [{ id: 'ses_1' }]],
+  ])('stays when the app in the Dock of a Mac is opened here, with %s', async (_, open) => {
+    get.mockImplementation(async (path: string) =>
+      path === '/connections/{id}/manifest' ? { short_name: 'Machine', icons: [] } : { data: { id: 'con_1', credential_id: 'cre_1' }, open },
+    )
+    asApp(MAC)
     await visit()
     await screen.findByText('Open this page in your browser to install it.')
     expect(navigate).not.toHaveBeenCalled()
