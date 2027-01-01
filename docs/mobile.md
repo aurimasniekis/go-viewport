@@ -1,14 +1,7 @@
 # Phones and tablets
 
-ViewPort is a web page: there is nothing to install. If you want an icon of its
-own, ViewPort and each connection can be installed as an app:
-
-- A connection: **Install as an app** in its menu.
-- ViewPort: **Settings → Remote desktop → Install ViewPort**.
-
-The page either has an **Install** button or says what to tap. On an iPhone or iPad
-that is Share, then Add to Home Screen. An installed app signs in on its own. On
-Android, Chrome sends the name of the app to Google to make it.
+ViewPort runs in the browser of a phone or tablet. To put an icon of it, or of a
+connection, on the Home Screen, see [Apps](apps.md).
 
 - The **toolbar** can be dragged to every edge, collapsed and pinned.
 - The **keyboard** button shows the keyboard of the phone. The desktop keeps its

@@ -53,6 +53,7 @@ export default defineConfig({
           { text: 'Mouse', link: '/mouse' },
           { text: 'Touch', link: '/touch' },
           { text: 'Phones and tablets', link: '/mobile' },
+          { text: 'Apps', link: '/apps' },
           { text: 'Clipboard', link: '/clipboard' },
           { text: 'Files', link: '/file-transfer' },
           { text: 'Sound', link: '/audio' },

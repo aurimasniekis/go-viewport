@@ -12,9 +12,11 @@ browser allows neither clipboard nor sound, and no H.264.
 | Files both ways | yes | yes | yes |
 | Reload and return to the same desktop | yes | yes | yes |
 | H.264 of the machine as it is | yes | not on a Mac | up to 9.4 million pixels |
+| Installed as an app | yes | steps for Android | yes, on the Home Screen or in the Dock |
 
 [Sound](audio.md) plays in Chrome, Edge and Firefox. Phones and tablets have
 [touch gestures](touch.md), the screen keyboard and a [bar of extra keys](mobile.md).
+The steps to install an app in each browser are in [Apps](apps.md).
 
 A browser that cannot take the H.264 of the machine gets the desktop as ViewPort
 encodes it. There is nothing to choose: the statistics of the toolbar say who
