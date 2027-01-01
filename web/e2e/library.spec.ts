@@ -62,6 +62,22 @@ test('an export in an app is loaded in the page and shared', async ({ page }) =>
   await expect(more).toBeFocused()
 })
 
+test('deleting a folder leads to the one above it', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'New folder' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New folder' })
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Short-lived')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /^Short-lived/ }).click()
+  await expect(page).toHaveURL(/folder=/)
+  await page.getByRole('button', { name: 'Edit the folder' }).click()
+  await page.getByRole('dialog', { name: 'Folder Short-lived' }).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('button', { name: /^Short-lived/ })).toHaveCount(0)
+})
+
 test('a machine the rules do not allow is refused with a reason', async ({ page }) => {
   await signIn(page)
   await page.getByRole('button', { name: 'Quick connect' }).click()

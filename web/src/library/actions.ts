@@ -6,6 +6,13 @@ import { api } from '@/api'
 import { inputOf } from './connection-editor'
 import { connectionQuery, type Connection } from './queries'
 
+/** What the page of one connection does while it is deleted. */
+export interface Removal {
+  started: () => void
+  failed: () => void
+  gone: () => Promise<void>
+}
+
 /** What can be done with a connection, wherever it is shown. */
 export function useConnectionActions() {
   const confirm = useConfirm()
@@ -42,9 +49,17 @@ export function useConnectionActions() {
       ),
     archive: (c: Connection) => save.mutate({ connection: c, patch: { archived: !c.archived }, said: c.archived ? `${c.name} is back in the library.` : `${c.name} was archived.` }),
     move: (c: Connection, folder_id: string) => save.mutate({ connection: c, patch: { folder_id }, said: `${c.name} was moved.` }),
-    remove: async (c: Connection): Promise<boolean> => {
+    remove: async (c: Connection, page?: Removal): Promise<boolean> => {
       if (!(await confirm({ title: `Delete ${c.name}?`, description: c.shared ? 'It is deleted for everybody. Open sessions end.' : 'Open sessions of it end.', tone: 'danger', confirmLabel: 'Delete' }))) return false
-      await remove.mutateAsync(c)
+      page?.started()
+      try {
+        await remove.mutateAsync(c)
+      } catch {
+        // The mutation has said why.
+        page?.failed()
+        return false
+      }
+      await page?.gone()
       return true
     },
   }

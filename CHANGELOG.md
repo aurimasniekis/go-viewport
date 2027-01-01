@@ -46,6 +46,9 @@ This project follows [Semantic Versioning](https://semver.org).
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
 - API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
   a file
+- Deleting a connection on its own page goes back to the library, also with
+  unsaved changes, and Back does not lead to the deleted connection. Deleting a
+  folder goes to the folder above it
 
 ## 0.1.1 - 2027-01-01
 
