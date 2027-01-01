@@ -787,6 +787,7 @@ func (s *Session) SetOptions(ctx context.Context, in options.Options) (View, []C
 		merged = s.session.Merge(in)
 	}
 	s.session = &merged
+	hidpi := *s.eff.Options.HiDPI
 	s.mu.Unlock()
 	if err := s.resolveOptions(ctx); err != nil {
 		return View{}, nil, err
@@ -805,18 +806,22 @@ func (s *Session) SetOptions(ctx context.Context, in options.Options) (View, []C
 		}
 		changes = append(changes, c)
 	}
-	s.applyLive()
+	// A browser sends its size again when high density changes. A resize from
+	// here as well would be a second one, with the old size.
+	s.applyLive(s.att == nil || *s.eff.Options.HiDPI == hidpi)
 	s.tell()
 	return s.view(), changes, nil
 }
 
 // applyLive brings a running connection to the options. The caller holds mu.
-func (s *Session) applyLive() {
+func (s *Session) applyLive(resize bool) {
 	if s.worker == nil {
 		return
 	}
 	s.worker.Send(rdp.Quality, rdp.JSON(options.EncodingOf(s.eff.Options, s.maxFPS)))
-	s.resizeLocked()
+	if resize {
+		s.resizeLocked()
+	}
 }
 
 // reapply takes over a policy or permission that changed meanwhile.
@@ -830,7 +835,7 @@ func (s *Session) reapply(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.eff.Options.Stored() != before {
-		s.applyLive()
+		s.applyLive(true)
 		s.tell()
 	}
 }

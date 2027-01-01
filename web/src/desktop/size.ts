@@ -37,3 +37,16 @@ export function desktopSize(width: number, height: number, o: SizeOptions, on: D
   const scale = room ? Math.max(100, (100 * pixels) / room) : 100 * density
   return { width: Math.round(width * pixels), height: Math.round(height * pixels), scale: Math.round(scale) }
 }
+
+/**
+ * sameDesktop tells that a change of high density or of the room asks for the
+ * desktop there is already: a fixed size, or a device the option does not touch.
+ * Connecting again for it would interrupt the session for nothing.
+ */
+export function sameDesktop(name: string, width: number, height: number, before: SizeOptions, after: SizeOptions & { display_mode?: string }, on: Device = device()) {
+  if (name !== 'hidpi' && name !== 'phone_room') return false
+  if (after.display_mode === 'fixed') return true
+  const a = desktopSize(width, height, before, on)
+  const b = desktopSize(width, height, after, on)
+  return a.width === b.width && a.height === b.height && a.scale === b.scale
+}

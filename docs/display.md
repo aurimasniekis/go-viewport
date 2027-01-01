@@ -9,7 +9,10 @@ A change of the window is sent once it rests for a moment. If a server cannot
 change its size in a running session, ViewPort connects once more with the new
 size. If that does not help either, the desktop keeps its size and is scaled, and
 the panel says so. A change of **High-density screens** or **Room on a phone** then
-comes with the next connection, and the panel offers to reconnect.
+comes with the next connection, and the panel offers to reconnect if the change
+matters on this device. It does so only once the machine has refused a new size:
+before that, a change of the text size alone may do nothing until the next
+connection, without a notice.
 
 **Scaling** decides how a desktop that does not match the window is shown: whole,
 in its real size, by width or by height. On top you can zoom and move the picture.
@@ -35,7 +38,8 @@ shows things smaller.
 **The largest desktop** is limited by the connection's option and by the policy,
 3840 × 2160 at first. A desktop that would be larger is made smaller, and the
 machine is asked for text that is smaller by the same factor, never below 100 %.
-The picture is enlarged to the window again, so text keeps its size on the screen.
+The picture is enlarged to the window again, so text keeps its size on the screen,
+unless **Scaling** is Actual size.
 
 The keyboard of a phone does not change the size of the desktop. The picture moves
 so that the pointer stays visible.

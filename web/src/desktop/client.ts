@@ -4,7 +4,7 @@ import { Screen, type Point, type Scaling } from './screen'
 import { Sound } from './sound'
 import { defaultGestures, Touch, type Gestures } from './touch'
 import { Video } from './video'
-import { desktopSize } from './size'
+import { desktopSize, sameDesktop } from './size'
 import { ack, Close, decodes, In, InputBatch, parseCursor, parseFrame, parseJSON, parseText, parseVideo, ping, resize, sendText, subprotocol, view } from './wire'
 
 export type Session = Schemas['SessionsView']
@@ -336,6 +336,11 @@ export class DesktopClient {
   /** The size the window has room for, in pixels of the remote desktop. */
   windowSize() {
     return desktopSize(this.box.clientWidth, this.box.clientHeight, this.options ?? {})
+  }
+
+  /** Whether a change from these options to those needs no other desktop here. */
+  sameDesktop(name: string, before: Partial<Options>, after: Partial<Options>) {
+    return sameDesktop(name, this.box.clientWidth, this.box.clientHeight, before, after)
   }
 
   private sizeChanged() {

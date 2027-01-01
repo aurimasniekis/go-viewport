@@ -1,4 +1,4 @@
-import { desktopSize } from './size'
+import { desktopSize, sameDesktop } from './size'
 
 const size = (density: number, o: Parameters<typeof desktopSize>[2], phone = true) => desktopSize(390, 664, o, { density, phone })
 
@@ -39,5 +39,31 @@ describe('the size of the desktop', () => {
       expect(size(density, { hidpi: true, phone_room }, false)).toEqual({ width: 390 * density, height: 664 * density, scale: 100 * density })
       expect(size(density, { hidpi: false, phone_room }, false)).toEqual({ width: 390, height: 664, scale: 100 })
     }
+  })
+})
+
+describe('a change that asks for the same desktop', () => {
+  const same = (name: string, before: object, after: object, density = 3, phone = true) => sameDesktop(name, 390, 664, before, { ...before, ...after }, { density, phone })
+
+  it('is one of the room on a device that is no phone', () => {
+    expect(same('phone_room', { phone_room: '2' }, { phone_room: '3' }, 2, false)).toBe(true)
+  })
+
+  it('is one of high density on a screen of density 1', () => {
+    expect(same('hidpi', { hidpi: true }, { hidpi: false }, 1, false)).toBe(true)
+    expect(same('hidpi', { hidpi: true }, { hidpi: false }, 2, false)).toBe(false)
+  })
+
+  it('is any of the two with a fixed size', () => {
+    expect(same('phone_room', { display_mode: 'fixed', phone_room: '2' }, { phone_room: '1' })).toBe(true)
+    expect(same('hidpi', { display_mode: 'fixed', hidpi: true }, { hidpi: false })).toBe(true)
+  })
+
+  it('is not one that changes only the text of a phone', () => {
+    expect(same('phone_room', { phone_room: '2' }, { phone_room: '1' })).toBe(false)
+  })
+
+  it('says nothing about other options', () => {
+    expect(same('audio', {}, {})).toBe(false)
   })
 })
