@@ -43,9 +43,11 @@ export function nextInApp(next: string | undefined, home: string) {
   return inside && !to.startsWith(`${home}/sign-in`) ? to : home
 }
 
-// Somebody who closed a session in an app is not connected again at once.
-let closed = false
-export const closedByHand = () => closed
+// Somebody who closed a session in an app is not connected again at once, nor
+// after a reload. A fresh start from the icon has a storage of its own.
+const CLOSED = 'viewport.app.closed'
+export const closedByHand = () => sessionStorage.getItem(CLOSED) !== null
 export const setClosedByHand = (is: boolean) => {
-  closed = is && !!appConnection()
+  if (is && appConnection()) sessionStorage.setItem(CLOSED, '1')
+  else sessionStorage.removeItem(CLOSED)
 }
