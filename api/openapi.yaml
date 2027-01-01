@@ -2414,6 +2414,13 @@ components:
         saved_login:
           description: Your password for it is saved, so none has to be typed
           type: boolean
+        saved_login_missing:
+          description: Addresses of the connection your saved password does not go to, such as one that was added later. Starting a session with the password and remember covers them.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
       required:
         - open
         - saved_login

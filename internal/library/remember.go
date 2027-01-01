@@ -43,13 +43,19 @@ func (s *Service) remembered(ctx context.Context, q querier, c Caller, x Connect
 }
 
 // Remembered says whether the caller can connect without typing a password.
-func (s *Service) Remembered(ctx context.Context, x Connection) (bool, error) {
+// missing are the addresses their saved password does not go to, such as one
+// that was added later. A credential of the connection takes its place, and
+// then nothing is missing.
+func (s *Service) Remembered(ctx context.Context, x Connection) (ok bool, missing []string, err error) {
 	c, err := s.caller(ctx)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	_, ok, err := s.remembered(ctx, s.st.Read(), c, x)
-	return ok, err
+	cr, ok, err := s.remembered(ctx, s.st.Read(), c, x)
+	if err != nil || cr.ID == "" || cr.owner != c.UserID || x.CredentialID != "" {
+		return ok, nil, err
+	}
+	return ok, slices.DeleteFunc(x.Hosts(), func(h string) bool { return destination.Match(cr.Hosts, h) }), nil
 }
 
 // Remember saves what the caller signed in with, as a credential of their own

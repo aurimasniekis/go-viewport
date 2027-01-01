@@ -2991,6 +2991,8 @@ export interface components {
             open: components["schemas"]["SessionsView"][] | null;
             /** @description Your password for it is saved, so none has to be typed */
             saved_login: boolean;
+            /** @description Addresses of the connection your saved password does not go to, such as one that was added later. Starting a session with the password and remember covers them. */
+            saved_login_missing?: string[] | null;
         };
         SessionsTicket: {
             subprotocol: string;

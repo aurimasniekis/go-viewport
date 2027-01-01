@@ -461,6 +461,53 @@ func TestARememberedPasswordCoversTheAddressesItWasSavedFor(t *testing.T) {
 	}
 }
 
+func TestTheStatusNamesAddressesWithoutTheSavedPassword(t *testing.T) {
+	t.Parallel()
+	s, _, _ := inLAN(t)
+	c := s.Admin()
+	conn := several(c, nil, cable)
+	status := func(c *apptest.Client) (out sessions.Status) {
+		c.Want(200, "GET", "/api/v1/connections/"+conn+"/status", nil, &out)
+		return out
+	}
+	save := func() {
+		t.Helper()
+		var v sessions.View
+		c.Want(201, "POST", "/api/v1/sessions", object{"connection_id": conn, "username": "ona", "password": "right", "remember": true}, &v)
+		attach(t, s, c, v.ID).state("connected")
+		apptest.Eventually(t, "the password", func() bool { x := status(c); return x.SavedLogin && len(x.SavedLoginMissing) == 0 })
+		c.Want(204, "DELETE", "/api/v1/sessions/"+v.ID, nil, nil)
+	}
+	put := func(extra object, hosts ...string) {
+		body := object{"name": "PC", "host": hosts[0], "fallback_hosts": hosts[1:]}
+		for k, v := range extra {
+			body[k] = v
+		}
+		c.Put(200, "/api/v1/connections/"+conn, body, nil)
+	}
+	if x := status(c); x.SavedLogin || x.SavedLoginMissing != nil {
+		t.Errorf("before anything is saved: %+v", x)
+	}
+	save()
+	put(nil, vpn, cable, wifi)
+	if x := status(c); !x.SavedLogin || !slices.Equal(x.SavedLoginMissing, []string{vpn, wifi}) {
+		t.Errorf("after two were added: %+v", x)
+	}
+	// It is about one's own password, not that of somebody else or a shared one.
+	c.Want(201, "POST", "/api/v1/users", object{"username": "jonas", "password": "correct horse battery staple", "roles": []string{"admin"}}, nil)
+	if x := status(s.SignIn("jonas", "correct horse battery staple")); x.SavedLogin || x.SavedLoginMissing != nil {
+		t.Errorf("somebody else sees %+v", x)
+	}
+	save()
+
+	var cr struct{ ID string }
+	c.Want(201, "POST", "/api/v1/credentials?shared=true", object{"name": "svc", "kind": "password", "username": "svc", "password": "right", "hosts": []string{cable}}, &cr)
+	put(object{"credential_id": cr.ID}, cable, "new.example.com")
+	if x := status(c); x.SavedLoginMissing != nil {
+		t.Errorf("with a shared credential: %+v", x)
+	}
+}
+
 // The list may change between the start of a session and the sign-in.
 func TestAPasswordIsNotRememberedForARemovedAddress(t *testing.T) {
 	t.Parallel()
