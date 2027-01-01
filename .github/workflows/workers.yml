@@ -30,6 +30,13 @@ jobs:
           persist-credentials: false
       - if: ${{ !matrix.container }}
         run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
+      # Without nasm, OpenH264 is built for x86 without its assembly and says
+      # nothing: the video is then much slower.
+      - if: ${{ matrix.container }}
+        run: apt-get update && apt-get install -y --no-install-recommends nasm
+      - if: ${{ !matrix.container }}
+        run: command -v nasm || brew install nasm
+      - run: nasm -v
       - run: cargo build --release --locked
         working-directory: native/viewport-worker
       - run: ./native/viewport-worker/target/release/viewport-worker --version
