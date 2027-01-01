@@ -18,7 +18,7 @@ function ConnectionPage() {
   const q = useQuery(connectionQuery(id))
   return (
     <QueryBoundary query={q} title="The connection could not be loaded">
-      {({ data, etag }) => <Detail key={etag} connection={data} etag={etag} />}
+      {({ data, etag }) => <Detail key={data.id} connection={data} etag={etag} />}
     </QueryBoundary>
   )
 }

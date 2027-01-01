@@ -4,13 +4,14 @@ import { ApiError, errorMessage, useAppMutation } from '@aurimasniekis/ts-x-ui/a
 import { TagsInput } from '@aurimasniekis/ts-x-ui/inputs'
 import { UnsavedChangesGuard } from '@aurimasniekis/ts-x-ui/navigation'
 import { useCan } from '@aurimasniekis/ts-x-ui/permissions'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api'
 import { AccessField } from './access-field'
 import { AddressesField } from './addresses-field'
+import { merge, same } from './draft'
 import { OptionFields } from './option-fields'
 import { groupsOf, optionGroups } from './options'
-import { credentialsQuery, foldersQuery, folderTree, inheritedQuery, profilesQuery, type Connection, type ConnectionInput } from './queries'
+import { connectionQuery, credentialsQuery, foldersQuery, folderTree, inheritedQuery, profilesQuery, type Connection, type ConnectionInput } from './queries'
 
 const tabs: [id: string, label: string][] = [
   ['general', 'General'], ['credentials', 'Credentials'], ['display', 'Display'], ['quality', 'Quality'], ['input', 'Keyboard & mouse'], ['touch', 'Touch'], ['clipboard', 'Clipboard'], ['files', 'Files'], ['audio', 'Audio'], ['security', 'Security'], ['advanced', 'Advanced'],
@@ -22,12 +23,19 @@ export const emptyConnection: ConnectionInput = { name: '', host: '', port: 3389
 
 export const inputOf = ({ name, description, host, fallback_hosts, port, folder_id, profile_id, credential_id, username, domain, tags, access, options, archived }: Connection): ConnectionInput => ({ name, description, host, fallback_hosts: fallback_hosts ?? [], port, folder_id, profile_id, credential_id, username, domain, tags: tags ?? [], access: access ?? [], options, archived })
 
-/** Creates a connection, or changes the given version of one. Every tab belongs to one form. */
+/**
+ * Creates a connection, or changes one. Every tab belongs to one form. A version
+ * newer than the one being edited is taken over as long as nothing was typed;
+ * after that the person chooses.
+ */
 export function ConnectionEditor({ connection, etag, initial = emptyConnection, shared: startShared, onSaved, onCancel }: { connection?: Connection; etag?: string; initial?: ConnectionInput; shared?: boolean; onSaved: (c: Connection) => void; onCancel: () => void }) {
   const mayShare = useCan('connections:write')
   const mayOwn = useCan('connections:personal')
-  const [draft, setDraft] = React.useState<ConnectionInput>(() => (connection ? inputOf(connection) : initial))
-  const [first] = React.useState(() => JSON.stringify(draft))
+  const qc = useQueryClient()
+  // What the form started from: a save names this version.
+  const versionOf = (c: Connection, etag = '') => ({ input: inputOf(c), etag, version: c.version })
+  const [base, setBase] = React.useState(() => (connection ? versionOf(connection, etag) : { input: initial, etag: '', version: 0 }))
+  const [draft, setDraft] = React.useState(base.input)
   const [shared, setShared] = React.useState(connection?.shared ?? (mayShare && (startShared ?? !mayOwn)))
   const [tab, setTab] = React.useState('general')
   const [done, setDone] = React.useState<Connection>()
@@ -37,14 +45,26 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const credentials = useQuery(credentialsQuery)
   const inherited = useQuery(inheritedQuery(draft.profile_id, draft.folder_id))
   // A row that was left empty is not an address.
-  const body = () => ({ ...draft, fallback_hosts: (draft.fallback_hosts ?? []).filter((h) => h.trim()) })
+  const body = (d: ConnectionInput) => ({ ...d, fallback_hosts: (d.fallback_hosts ?? []).filter((h) => h.trim()) })
   const save = useAppMutation({
-    mutationFn: () => (connection ? api.put('/connections/{id}', { path: { id: connection.id }, body: body(), ifMatch: etag }) : api.post('/connections', { query: { shared }, body: body() })),
+    mutationFn: async ({ sent, from }: { sent: ConnectionInput; from: typeof base }) => {
+      if (!connection) return api.post('/connections', { query: { shared }, body: body(sent) })
+      const saved = await api.putVersioned('/connections/{id}', { path: { id: connection.id }, body: body(sent), ifMatch: from.etag })
+      // The next save starts from this answer, also when reading it again is slow or fails.
+      const { queryKey } = connectionQuery(connection.id)
+      await qc.cancelQueries({ queryKey })
+      qc.setQueryData(queryKey, saved)
+      setBase(versionOf(saved.data, saved.etag))
+      setDraft((now) => merge(sent, now, inputOf(saved.data)))
+      return saved.data
+    },
     success: (c: Connection) => `${c.name} was saved.`,
     invalidate: [['connections']],
     silentErrors: true,
-    onSuccess: setDone,
+    onSuccess: connection ? undefined : setDone,
     onError: (e) => {
+      // Fetch what the others saved, for the choice.
+      if (connection && e instanceof ApiError && e.status === 412) void qc.invalidateQueries({ queryKey: connectionQuery(connection.id).queryKey })
       // Lead to the tab with the first problem, or nobody finds it.
       const names = e instanceof ApiError ? Object.keys(e.fieldErrors()) : []
       const at = names.map(tabOf).find(Boolean)
@@ -55,7 +75,17 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const optionErrors = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k.replace(/^options\./, ''), v]))
   // A list can have more than one problem; errors has only the first.
   const listErrors = (name: string) => (save.error instanceof ApiError ? save.error.fields.filter((f) => f.field.replace(/^body\./, '').startsWith(name)).map((f) => f.message) : [])
-  const dirty = !done && JSON.stringify(draft) !== first
+  const dirty = !done && !same(draft, base.input)
+  // While saving, the newer version is our own.
+  const newer = connection && !save.isPending && connection.version > base.version ? versionOf(connection, etag) : undefined
+  const take = (next: typeof base, input = next.input) => {
+    setBase(next)
+    setDraft(input)
+  }
+  if (newer && (!dirty || same(newer.input, draft))) take(newer)
+  const refused = save.error instanceof ApiError && save.error.status === 412
+  // A refusal is answered once the form has moved on from the version it named.
+  const failed = save.isError && !newer && (!refused || save.variables?.from.version === base.version)
   const saved = React.useEffectEvent(onSaved)
   // Leaving the page has to wait until nothing guards it any more.
   React.useEffect(() => {
@@ -70,13 +100,13 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
       className="flex flex-col gap-(--space-section)"
       onSubmit={(e) => {
         e.preventDefault()
-        save.mutate()
+        save.mutate({ sent: draft, from: base })
       }}
     >
       <UnsavedChangesGuard when={dirty} />
-      {save.isError && (
+      {failed && (
         <Notice tone="danger" icon>
-          {save.error instanceof ApiError && save.error.status === 412 ? 'Somebody else changed the connection in the meantime. Reload the page to see their version.' : errorMessage(save.error)}
+          {refused ? 'The connection was changed while you were editing, so nothing was saved. Save again.' : errorMessage(save.error)}
         </Notice>
       )}
       <Tabs value={tab} onValueChange={setTab}>
@@ -171,13 +201,29 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
             </Tabs.Content>
           ))}
       </Tabs>
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-subtle bg-app py-3">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" loading={save.isPending}>
-          {connection ? 'Save' : 'Create'}
-        </Button>
+      <div className="sticky bottom-0 flex flex-col gap-3 border-t border-subtle bg-app py-3">
+        {newer && dirty && (
+          // Next to Save, which is where somebody is who is about to press it.
+          <Notice tone="warning" icon role="alert">
+            The connection was changed while you were editing. Nothing you typed is saved yet. You can keep your changes on top of the new version and then save, or drop them.
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => take(newer, merge(base.input, draft, newer.input))}>
+                Keep my changes
+              </Button>
+              <Button size="sm" onClick={() => take(newer)}>
+                Use the new version
+              </Button>
+            </div>
+          </Notice>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" loading={save.isPending} disabled={!!newer && dirty}>
+            {connection ? 'Save' : 'Create'}
+          </Button>
+        </div>
       </div>
     </form>
   )
