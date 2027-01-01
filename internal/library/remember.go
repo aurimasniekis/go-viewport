@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/aurimasniekis/go-x/apperr"
@@ -26,6 +27,7 @@ func (s *Service) MayRemember(ctx context.Context) error {
 
 // remembered finds the caller's own credential for a connection. It counts only
 // for the machine it was saved for: somebody else may have changed the address.
+// An address added later does not get it; see MayUse.
 func (s *Service) remembered(ctx context.Context, q querier, c Caller, x Connection) (cr Credential, ok bool, err error) {
 	var id string
 	err = q.QueryRowContext(ctx, `SELECT credential_id FROM saved_logins WHERE user_id = ? AND connection_id = ?`, c.UserID, x.ID).Scan(&id)
@@ -36,7 +38,8 @@ func (s *Service) remembered(ctx context.Context, q querier, c Caller, x Connect
 		return cr, false, err
 	}
 	cr, err = getCredential(ctx, q, id)
-	return cr, err == nil && cr.owner == c.UserID && len(cr.Hosts) > 0 && destination.Match(cr.Hosts, x.Host), err
+	known := slices.ContainsFunc(x.Hosts(), func(h string) bool { return destination.Match(cr.Hosts, h) })
+	return cr, err == nil && cr.owner == c.UserID && known, err
 }
 
 // Remembered says whether the caller can connect without typing a password.
@@ -50,7 +53,7 @@ func (s *Service) Remembered(ctx context.Context, x Connection) (bool, error) {
 }
 
 // Remember saves what the caller signed in with, as a credential of their own
-// that goes to this machine only.
+// that goes to the addresses of this machine only.
 func (s *Service) Remember(ctx context.Context, x Connection, l Login) error {
 	c, err := s.caller(ctx)
 	if err != nil {
@@ -84,14 +87,14 @@ func (s *Service) Remember(ctx context.Context, x Connection, l Login) error {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO credentials (id, name, owner_id, kind, username, domain, sealed, hosts, last_used_at, created_at, updated_at)
-				VALUES (?, ?, ?, 'password', ?, ?, ?, ?, ?, ?, ?)`, id, name, c.UserID, l.Username, l.Domain, sealed, encode([]string{x.Host}), tx.NowMillis(), tx.NowMillis(), tx.NowMillis()); err != nil {
+				VALUES (?, ?, ?, 'password', ?, ?, ?, ?, ?, ?, ?)`, id, name, c.UserID, l.Username, l.Domain, sealed, encode(x.Hosts()), tx.NowMillis(), tx.NowMillis(), tx.NowMillis()); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO saved_logins (user_id, connection_id, credential_id) VALUES (?, ?, ?)`, c.UserID, x.ID, id); err != nil {
 				return err
 			}
 		} else if _, err := tx.ExecContext(ctx, `UPDATE credentials SET username = ?, domain = ?, sealed = ?, hosts = ?, last_used_at = ?, updated_at = ?, version = version + 1 WHERE id = ?`,
-			l.Username, l.Domain, sealed, encode([]string{x.Host}), tx.NowMillis(), tx.NowMillis(), id); err != nil {
+			l.Username, l.Domain, sealed, encode(x.Hosts()), tx.NowMillis(), tx.NowMillis(), id); err != nil {
 			return err
 		}
 		if cr, err = getCredential(ctx, tx, id); err != nil {

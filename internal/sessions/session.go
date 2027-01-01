@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -34,6 +35,10 @@ type Session struct {
 
 	mu               sync.Mutex
 	login            library.Login
+	host             string             // the address in use, or the one that is tried
+	good             string             // the address that worked last
+	hosts            []string           // all that may be used, in the order of the connection
+	cancel           context.CancelFunc // ends an attempt that has no worker yet
 	session          *options.Options
 	eff              options.Effective
 	maxFPS           int
@@ -84,8 +89,9 @@ type View struct {
 	Username     string             `json:"username"`
 	ConnectionID string             `json:"connection_id" doc:"Empty for a quick connection"`
 	Name         string             `json:"name"`
-	Host         string             `json:"host"`
+	Host         string             `json:"host" doc:"The address in use. While the session connects it is the one that is tried."`
 	Port         int                `json:"port"`
+	Hosts        []string           `json:"hosts,omitempty" doc:"All addresses of a connection that has several, in their order. Only while the session is open, and only for its owner."`
 	RemoteUser   string             `json:"remote_user"`
 	State        string             `json:"state" enum:"created,authorizing,connecting,connected,detached,reconnecting,disconnected,failed,expired"`
 	ClientIP     string             `json:"client_ip"`
@@ -115,7 +121,11 @@ func (s *Session) view() View {
 	if state == "connected" && s.att == nil {
 		state = "detached"
 	}
-	return View{ID: s.id, UserID: s.userID, Username: s.username, ConnectionID: s.conn.ID, Name: s.conn.Name, Host: s.conn.Host, Port: s.conn.Port,
+	var hosts []string
+	if len(s.hosts) > 1 {
+		hosts = s.hosts
+	}
+	return View{ID: s.id, UserID: s.userID, Username: s.username, ConnectionID: s.conn.ID, Name: s.conn.Name, Host: s.host, Port: s.conn.Port, Hosts: hosts,
 		RemoteUser: s.login.Username, State: state, ClientIP: s.clientIP, CreatedAt: s.created.UTC(), ConnectedAt: utc(s.connected), EndedAt: utc(s.ended),
 		EndReason: s.reason, EndMessage: s.message, Reconnects: s.reconnects, BytesSent: s.bytes.Load(), Version: s.version, Attached: s.att != nil,
 		Problem: s.problem, Options: &eff, Width: s.width, Height: s.height, Resizable: s.resizable, KeysOnly: s.keysOnly, Attempt: s.tries,
@@ -244,8 +254,8 @@ func (s *Session) save(ctx context.Context, action string) {
 		return t.UnixMilli()
 	}
 	err := s.m.Store.Tx(ctx, "session.save", func(tx *sqlitedb.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE rdp_sessions SET state = ?, remote_user = ?, connected_at = ?, ended_at = ?, end_reason = ?, end_message = ?, reconnects = ?, bytes_sent = ?, version = ? WHERE id = ?`,
-			v.State, v.RemoteUser, ms(v.ConnectedAt), ms(v.EndedAt), v.EndReason, v.EndMessage, v.Reconnects, v.BytesSent, v.Version, v.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE rdp_sessions SET state = ?, host = ?, remote_user = ?, connected_at = ?, ended_at = ?, end_reason = ?, end_message = ?, reconnects = ?, bytes_sent = ?, version = ? WHERE id = ?`,
+			v.State, v.Host, v.RemoteUser, ms(v.ConnectedAt), ms(v.EndedAt), v.EndReason, v.EndMessage, v.Reconnects, v.BytesSent, v.Version, v.ID); err != nil {
 			return err
 		}
 		return s.record(ctx, tx, action, v)
@@ -276,14 +286,21 @@ func (s *Session) connect() {
 		s.setState("authorizing")
 	}
 	s.tell()
+	ctx, cancel := context.WithCancel(s.background())
+	s.cancel = cancel
 	s.m.wg.Go(func() {
-		if err := s.open(run); err != nil {
+		defer cancel()
+		if err := s.open(ctx, run); err != nil {
 			s.closed(run, failureOf(err), "")
 		}
 	})
 }
 
 func failureOf(err error) *rdp.Failure {
+	var none *unreached
+	if errors.As(err, &none) {
+		return none.failure()
+	}
 	f := &rdp.Failure{Class: "server", Message: "ViewPort could not start the connection."}
 	var e *apperr.Error
 	if errors.As(err, &e) {
@@ -300,24 +317,21 @@ func failureOf(err error) *rdp.Failure {
 	return f
 }
 
-// open checks the rules as they are now and starts a worker.
-func (s *Session) open(run int) error {
-	ctx := s.background()
-	if err := s.authorized(ctx); err != nil {
+// open checks the rules as they are now, finds an address that answers and
+// starts a worker.
+func (s *Session) open(ctx context.Context, run int) error {
+	hosts, err := s.authorized(ctx)
+	if err != nil {
 		return err
 	}
 	if err := s.resolveOptions(ctx); err != nil {
 		return err
 	}
-	rules, limits, _, err := s.m.rules(ctx)
+	at, err := s.reach(ctx, run, hosts)
 	if err != nil {
 		return err
 	}
-	addr, err := rules.Resolve(ctx, s.m.Resolver, s.conn.Host, s.conn.Port)
-	if err != nil {
-		return s.m.denied(ctx, s.conn, err)
-	}
-	pins, err := s.m.Library.Pins(ctx, s.conn.Host, s.conn.Port)
+	pins, err := s.m.Library.Pins(ctx, at.host, s.conn.Port, hosts)
 	if err != nil {
 		return err
 	}
@@ -332,21 +346,17 @@ func (s *Session) open(run int) error {
 	sendFiles, receiveFiles := options.Directions(*o.Files)
 	layout, _ := options.LayoutID(*o.KeyboardLayout)
 	start := rdp.Start{
-		Host: s.conn.Host, Port: s.conn.Port, Address: addr.String(), Username: s.login.Username, Domain: s.login.Domain, Password: s.login.Password,
+		Host: at.host, Port: s.conn.Port, Address: at.addr.String(), Username: s.login.Username, Domain: s.login.Domain, Password: s.login.Password,
 		Width: s.width, Height: s.height, Scale: s.scale, RequireNLA: *o.RequireNLA, Pins: pins, PinsOnly: *o.PinnedOnly || len(pins) > 0,
 		KeyboardLayout: layout, ClientName: *o.ClientName, AdminSession: *o.AdminSession, AlternateShell: *o.AlternateShell, WorkDir: *o.WorkDir,
 		LoadBalanceInfo: *o.LoadBalanceInfo, Audio: *o.Audio, LowBandwidth: *o.Quality == "low_bandwidth",
 		Experience: rdp.Experience{Wallpaper: *o.Wallpaper, Themes: *o.Themes, Animations: *o.Animations, WindowDrag: *o.WindowDrag,
 			FontSmoothing: *o.FontSmoothing, Composition: *o.Composition},
-		Clipboard: rdp.ClipboardRules{SendText: sendText, ReceiveText: receiveText, SendFiles: sendFiles, ReceiveFiles: receiveFiles, MaxText: limits.ClipboardKiB << 10},
-		Quality:   options.EncodingOf(o, s.maxFPS), TimeoutSeconds: *o.ConnectTimeout,
+		Clipboard: rdp.ClipboardRules{SendText: sendText, ReceiveText: receiveText, SendFiles: sendFiles, ReceiveFiles: receiveFiles, MaxText: s.limits.ClipboardKiB << 10},
+		Quality:   options.EncodingOf(o, s.maxFPS), TimeoutSeconds: at.seconds,
 	}
-	if s.tries == 0 {
-		s.setState("connecting")
-	}
-	s.tell()
 	var failure *rdp.Failure
-	reason := ""
+	reason, stood := "", false
 	w, err := s.m.Launcher.Launch(start, func(msg []byte) {
 		switch msg[0] {
 		case rdp.Error:
@@ -362,6 +372,7 @@ func (s *Session) open(run int) error {
 			if c.State == "closed" {
 				reason = c.Reason
 			}
+			stood = stood || c.State == "connected"
 			s.changed(run, c)
 		default:
 			s.receive(run, msg)
@@ -380,6 +391,9 @@ func (s *Session) open(run int) error {
 		<-w.Done()
 		if failure == nil && reason == "" {
 			failure = &rdp.Failure{Class: "worker", Message: "The part of ViewPort that speaks RDP stopped unexpectedly."}
+		}
+		if failure != nil && !stood && len(at.missed) > 0 && slices.Contains(unreachable, failure.Class) {
+			failure = (&unreached{append(at.missed, miss{at.host, failure.Class})}).failure()
 		}
 		s.closed(run, failure, reason)
 	})
@@ -404,6 +418,8 @@ func (s *Session) changed(run int, c rdp.StateChange) {
 		} else if s.tries > 0 {
 			s.reconnects++
 		}
+		moved := !first && s.good != s.host
+		s.good = s.host
 		s.since, s.problem = now, nil
 		s.cursor, s.locks, s.offerMsg = nil, nil, nil
 		s.setState("connected")
@@ -422,7 +438,11 @@ func (s *Session) changed(run int, c rdp.StateChange) {
 			s.save(s.background(), "connected")
 		} else {
 			s.m.meters.reconnected.Inc()
-			s.save(s.background(), "")
+			action := ""
+			if moved {
+				action = "reconnected" // the audit log has every address that was used
+			}
+			s.save(s.background(), action)
 		}
 		return
 	case "keys_only":
@@ -465,7 +485,11 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 	if !s.since.IsZero() && time.Since(s.since) > stableAfter {
 		s.tries = 0
 	}
+	if s.since.IsZero() && (f.Class == "denied" || slices.Contains(unreachable, f.Class)) {
+		s.host = cmp.Or(s.good, s.conn.Host) // none of them is in use
+	}
 	s.since = time.Time{}
+	host, hosts := s.host, s.hosts
 	if !s.connected.IsZero() && *s.eff.Options.AutoReconnect && slices.Contains(temporary, f.Class) && s.tries < s.limits.ReconnectAttempts {
 		s.tries++
 		s.setState("reconnecting")
@@ -482,13 +506,16 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 	if f.Class == "certificate" && f.Certificate != nil {
 		p.Reason = f.Certificate.Problem
 		if der, err := hex.DecodeString(f.Certificate.DER); err == nil {
-			c, changed, err := s.m.Library.Seen(s.background(), s.conn.Host, s.conn.Port, der)
+			c, changed, err := s.m.Library.Seen(s.background(), host, s.conn.Port, hosts, der)
 			if err == nil {
 				p.Certificate = &c
 			}
 			if changed {
 				p.Class = "certificate_changed"
 				p.Message = "The machine shows another certificate than the one that is trusted. Your password was not sent."
+				if len(hosts) > 1 {
+					p.Message = host + " shows another certificate than the one that is trusted for this connection. Your password was not sent."
+				}
 			}
 		}
 	}
@@ -545,7 +572,7 @@ func (s *Session) Retry(ctx context.Context, username, domain, password string, 
 		return apperr.New(apperr.CodeConflict, "the session is not waiting to be tried again")
 	}
 	if password != "" {
-		s.login.Password, s.remember = password, remember
+		s.login, s.remember = library.Login{Username: s.login.Username, Domain: s.login.Domain, Password: password}, remember
 		if username != "" {
 			s.login.Username, s.login.Domain = username, domain
 		}
@@ -592,6 +619,9 @@ func (s *Session) finish(ctx context.Context, state, reason, message string) {
 	if s.timer != nil {
 		s.timer.Stop()
 	}
+	if s.cancel != nil {
+		s.cancel()
+	}
 	s.login.Password = ""
 	s.abortReads()
 	s.tell()
@@ -612,34 +642,46 @@ func (s *Session) finish(ctx context.Context, state, reason, message string) {
 	s.m.drop(s)
 }
 
-// authorized checks that the user may still have this session.
-func (s *Session) authorized(ctx context.Context) error {
+// authorized checks that the user may still have this session, and returns the
+// addresses it may use. One that was added since it began is not among them:
+// nobody chose to send the password there.
+func (s *Session) authorized(ctx context.Context) ([]string, error) {
 	ctx = library.As(ctx, s.userID)
+	s.mu.Lock()
+	using := ""
+	if s.worker != nil {
+		using = s.host
+	}
+	s.mu.Unlock()
 	if s.conn.ID == "" {
 		rules, _, _, err := s.m.rules(ctx)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if u, err := s.m.Users.Get(ctx, s.userID); err != nil || u.Disabled || !rules.QuickConnect || !s.m.Users.Can(s.userID, library.Quick) {
-			return errors.Join(err, apperr.New(apperr.CodeNotFound, "you may no longer open this connection"))
+			return nil, errors.Join(err, apperr.New(apperr.CodeNotFound, "you may no longer open this connection"))
 		}
-		return rules.CheckName(s.conn.Host, s.conn.Port)
+		return s.conn.Hosts(), rules.CheckName(s.conn.Host, s.conn.Port)
 	}
 	if !s.m.Users.Can(s.userID, library.Connect) {
-		return apperr.New(apperr.CodeNotFound, "you may no longer open this connection")
+		return nil, apperr.New(apperr.CodeNotFound, "you may no longer open this connection")
 	}
 	c, err := s.m.Library.Connection(ctx, s.conn.ID)
 	if err != nil {
-		return apperr.New(apperr.CodeNotFound, "you may no longer open this connection")
+		return nil, apperr.New(apperr.CodeNotFound, "you may no longer open this connection")
 	}
-	if c.Host != s.conn.Host || c.Port != s.conn.Port {
-		return apperr.New(apperr.CodeNotFound, "the connection now leads to another machine")
+	hosts := slices.DeleteFunc(c.Hosts(), func(h string) bool { return !slices.Contains(s.conn.Hosts(), h) })
+	if c.Port != s.conn.Port || len(hosts) == 0 || using != "" && !slices.Contains(hosts, using) {
+		return nil, apperr.New(apperr.CodeNotFound, "the connection now leads to another machine")
 	}
 	rules, _, _, err := s.m.rules(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return rules.CheckName(s.conn.Host, s.conn.Port)
+	if using != "" {
+		return hosts, rules.CheckName(using, s.conn.Port)
+	}
+	return hosts, anyAllowed(rules, hosts, s.conn.Port)
 }
 
 // watch applies the limits. It runs each second.
@@ -675,7 +717,7 @@ func (s *Session) watch(ctx context.Context, now time.Time, check bool) {
 	if !check {
 		return
 	}
-	if err := s.authorized(bg); err != nil {
+	if _, err := s.authorized(bg); err != nil {
 		var e *apperr.Error
 		if errors.As(err, &e) {
 			s.finish(bg, "disconnected", "revoked", "The session ended because you may no longer open this connection.")

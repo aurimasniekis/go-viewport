@@ -70,15 +70,23 @@ func (s *Service) Certificate(ctx context.Context, id string) (Certificate, erro
 	return getCertificate(ctx, s.st.Read(), id)
 }
 
-// Pins are the fingerprints trusted for an address.
-func (s *Service) Pins(ctx context.Context, host string, port int) ([]string, error) {
-	return many(ctx, s.st.Read(), func(row scanner) (p string, err error) { return p, row(&p) },
-		`SELECT sha256 FROM certificates WHERE host = ? AND port = ? AND trusted = 1`, destination.Host(host), port)
+// Pins are the fingerprints trusted for an address. Without any of its own,
+// those of the machine's other addresses count: whoever holds the same key is
+// the same machine.
+func (s *Service) Pins(ctx context.Context, host string, port int, others []string) ([]string, error) {
+	const query = `SELECT DISTINCT sha256 FROM certificates WHERE host IN (SELECT value FROM json_each(?)) AND port = ? AND trusted = 1`
+	scan := func(row scanner) (p string, err error) { return p, row(&p) }
+	own, err := many(ctx, s.st.Read(), scan, query, encode([]string{destination.Host(host)}), port)
+	if err != nil || len(own) > 0 || len(others) == 0 {
+		return own, err
+	}
+	return many(ctx, s.st.Read(), scan, query, encode(others), port)
 }
 
 // Seen notes a certificate a server showed, without trusting it. changed says
-// that another one is trusted for the same address.
-func (s *Service) Seen(ctx context.Context, host string, port int, der []byte) (c Certificate, changed bool, err error) {
+// that another one is trusted for the same address, or for one of the others
+// the machine has.
+func (s *Service) Seen(ctx context.Context, host string, port int, others []string, der []byte) (c Certificate, changed bool, err error) {
 	sum := sha256.Sum256(der)
 	fp := hex.EncodeToString(sum[:])
 	var subject, issuer string
@@ -101,7 +109,8 @@ func (s *Service) Seen(ctx context.Context, host string, port int, der []byte) (
 		if c, err = one("certificate", tx.QueryRowContext(ctx, certificateQuery+` WHERE host = ? AND port = ? AND sha256 = ?`, host, port, fp), scanCertificate); err != nil {
 			return err
 		}
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM certificates WHERE host = ? AND port = ? AND trusted = 1 AND sha256 <> ?)`, host, port, fp).Scan(&changed); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM certificates WHERE host IN (SELECT value FROM json_each(?)) AND port = ? AND trusted = 1 AND sha256 <> ?)`,
+			encode(append([]string{host}, others...)), port, fp).Scan(&changed); err != nil {
 			return err
 		}
 		if !changed {

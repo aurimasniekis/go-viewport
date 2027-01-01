@@ -34,7 +34,7 @@ func TestTerraLink(t *testing.T) {
 		},
 		"connection": {
 			Create: map[string]any{"name": "PC", "host": "pc.example.com"},
-			Update: map[string]any{"name": "PC", "host": "pc2.example.com", "port": 3390, "tags": []any{"a", "b"}, "options": `{"audio": "off"}`},
+			Update: map[string]any{"name": "PC", "host": "pc2.example.com", "fallback_hosts": []any{"b.example.com", "a.example.com"}, "port": 3390, "tags": []any{"a", "b"}, "options": `{"audio": "off"}`},
 		},
 		"certificate": {
 			Create: map[string]any{"host": "pc.example.com", "sha256": strings.Repeat("AB:", 31) + "AB"},

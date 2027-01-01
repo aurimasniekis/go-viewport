@@ -32,7 +32,7 @@ func (a *App) wireViewPort(ctx context.Context, o Options) error {
 	var err error
 	a.Sessions, err = sessions.New(ctx, sessions.Config{
 		Store: a.Store, Library: a.Library, Users: a.Users, Missing: missing, Dir: a.cfg.TransferDir(), Origin: a.cfg.PublicURL(), Watch: a.streamGuard,
-		Resolver: o.Resolver, Log: a.log, Launcher: rdp.Launcher{Path: path, CAFile: a.cfg.RDP.CAFile, Log: a.log},
+		Resolver: o.Resolver, Dial: o.Dial, Log: a.log, Launcher: rdp.Launcher{Path: path, CAFile: a.cfg.RDP.CAFile, Log: a.log},
 	})
 	return err
 }

@@ -10,6 +10,8 @@ The first release: remote desktops over RDP in the browser, from your own server
 
 - **Library** of connections with folders, tags, favorites, profiles, Quick connect
   and import of `.rdp` files
+- **Several addresses** for one machine, such as cable and Wi-Fi: when the first cannot
+  be reached, the next one is tried, also when a broken line is mended
 - **Desktop** that follows the size of the window and comes back after a reload or a
   broken line, several in one window
 - **Picture** that adapts to the line; H.264 of the machine goes to the browser as it

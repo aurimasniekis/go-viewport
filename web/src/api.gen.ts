@@ -2263,6 +2263,8 @@ export interface components {
             editable: boolean;
             /** @description Entity tag of this version: send it as If-Match when updating */
             etag?: string;
+            /** @description Further names or addresses of the same machine, on the same port. They are tried in this order when host cannot be reached. Leaving it out removes them. */
+            fallback_hosts?: string[] | null;
             /** @description One of your favorites */
             favorite: boolean;
             folder_id?: string;
@@ -2308,6 +2310,8 @@ export interface components {
             credential_id?: string;
             description?: string;
             domain?: string;
+            /** @description Further names or addresses of the same machine, on the same port. They are tried in this order when host cannot be reached. Leaving it out removes them. */
+            fallback_hosts?: string[] | null;
             folder_id?: string;
             /** @description Name or address of the machine */
             host: string;
@@ -3051,7 +3055,10 @@ export interface components {
             ended_at?: string;
             /** Format: int64 */
             height?: number;
+            /** @description The address in use. While the session connects it is the one that is tried. */
             host: string;
+            /** @description All addresses of a connection that has several, in their order. Only while the session is open, and only for its owner. */
+            hosts?: string[] | null;
             id: string;
             /** @description The machine takes no characters, only the keys of its keyboard layout */
             keys_only: boolean;

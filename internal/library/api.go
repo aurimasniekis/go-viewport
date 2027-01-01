@@ -17,7 +17,6 @@ import (
 	"github.com/aurimasniekis/go-x/mcpserver"
 	"github.com/aurimasniekis/go-x/sqlitedb"
 
-	"github.com/aurimasniekis/go-viewport/internal/destination"
 	"github.com/aurimasniekis/go-viewport/internal/httpapi"
 	"github.com/aurimasniekis/go-viewport/internal/options"
 	"github.com/aurimasniekis/go-viewport/internal/rdpfile"
@@ -282,7 +281,7 @@ func (s *Service) fileOperations(ops *httpapi.Operations) {
 		}
 		for i := range out {
 			for _, x := range have {
-				if out[i].Error == "" && x.Host == destination.Host(out[i].Connection.Host) && x.Port == out[i].Connection.Port {
+				if out[i].Error == "" && x.SameMachine(out[i].Connection) {
 					out[i].Duplicate = x.Name
 				}
 			}
@@ -429,7 +428,7 @@ func readFile(name string, content []byte) []ImportItem {
 }
 
 func emptyInput() ConnectionInput {
-	return ConnectionInput{Port: 3389, Tags: []string{}, Access: []string{}}
+	return ConnectionInput{Port: 3389, FallbackHosts: []string{}, Tags: []string{}, Access: []string{}}
 }
 
 // Import creates several connections, all or none.

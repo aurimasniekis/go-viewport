@@ -218,8 +218,8 @@ fn configure(start: &Start, out: &Out, notes: &Arc<Notes>, graphics: &Arc<Mutex<
         })
         .with_compression(false)
         .with_administrative_session(start.admin_session)
-        .with_connection_timeout(Duration::from_secs(start.timeout_seconds.clamp(5, 120)))
-        .with_tcp_connect_attempt_timeout(Duration::from_secs(start.timeout_seconds.clamp(5, 30)))
+        .with_connection_timeout(Duration::from_secs(start.timeout_seconds.clamp(1, 120)))
+        .with_tcp_connect_attempt_timeout(Duration::from_secs(start.timeout_seconds.clamp(1, 30)))
         .with_clipboard(if start.clipboard.any() { ClipboardType::Enable } else { ClipboardType::Disable });
     if !start.domain.is_empty() {
         b = b.with_domain(start.domain.clone());

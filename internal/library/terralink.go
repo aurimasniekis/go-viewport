@@ -190,31 +190,32 @@ func notShared(what string) error {
 }
 
 type connectionState struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	Host         string   `json:"host"`
-	Port         int64    `json:"port"`
-	FolderID     string   `json:"folder_id"`
-	ProfileID    string   `json:"profile_id"`
-	CredentialID string   `json:"credential_id"`
-	Username     string   `json:"username"`
-	Domain       string   `json:"domain"`
-	Tags         []string `json:"tags"`
-	Access       []string `json:"access"`
-	Options      *string  `json:"options"`
-	Archived     bool     `json:"archived"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description"`
+	Host          string   `json:"host"`
+	FallbackHosts []string `json:"fallback_hosts"`
+	Port          int64    `json:"port"`
+	FolderID      string   `json:"folder_id"`
+	ProfileID     string   `json:"profile_id"`
+	CredentialID  string   `json:"credential_id"`
+	Username      string   `json:"username"`
+	Domain        string   `json:"domain"`
+	Tags          []string `json:"tags"`
+	Access        []string `json:"access"`
+	Options       *string  `json:"options"`
+	Archived      bool     `json:"archived"`
 }
 
 func connectionOf(x Connection, p connectionState) connectionState {
-	return connectionState{ID: x.ID, Name: x.Name, Description: x.Description, Host: x.Host, Port: int64(x.Port), FolderID: x.FolderID, ProfileID: x.ProfileID,
+	return connectionState{ID: x.ID, Name: x.Name, Description: x.Description, Host: x.Host, FallbackHosts: terralink.OptionalList(x.FallbackHosts, p.FallbackHosts), Port: int64(x.Port), FolderID: x.FolderID, ProfileID: x.ProfileID,
 		CredentialID: x.CredentialID, Username: x.Username, Domain: x.Domain, Tags: terralink.OptionalList(x.Tags, p.Tags), Access: terralink.OptionalList(x.Access, p.Access),
 		Options: writeOptions(x.Options, p.Options), Archived: x.Archived}
 }
 
 func (c connectionState) input() (ConnectionInput, error) {
 	o, err := readOptions(c.Options)
-	return ConnectionInput{Name: c.Name, Description: c.Description, Host: c.Host, Port: int(c.Port), FolderID: c.FolderID, ProfileID: c.ProfileID,
+	return ConnectionInput{Name: c.Name, Description: c.Description, Host: c.Host, FallbackHosts: c.FallbackHosts, Port: int(c.Port), FolderID: c.FolderID, ProfileID: c.ProfileID,
 		CredentialID: c.CredentialID, Username: c.Username, Domain: c.Domain, Tags: c.Tags, Access: c.Access, Options: o, Archived: c.Archived}, err
 }
 
@@ -293,6 +294,8 @@ func (s *Service) TerraLink(l *link.Link, log *slog.Logger) error {
 }`, map[string]*schema.Attribute{
 				"id": idAttr(), "name": nameAttr(), "description": str("What the machine is for."),
 				"host": {Type: schema.TypeString, Required: true, Description: "Name or address of the machine, in lower case.", Validators: &schema.Validators{Pattern: `^[a-z0-9._:-]+$`}},
+				"fallback_hosts": {Type: schema.TypeList, Element: &schema.TypeSpec{Type: schema.TypeString}, Optional: true, Validators: &schema.Validators{MaxItems: terralink.Ptr(int64(maxFallbackHosts))},
+					Description: "Further names or addresses of the same machine, in lower case. They are tried in this order when host cannot be reached."},
 				"port": port, "folder_id": str("Shared folder it is in."), "profile_id": str("Profile it inherits options from."),
 				"credential_id": str("Shared credential to sign in with. Empty: people are asked."), "username": str("User name to offer when no credential is set."),
 				"domain": str("Domain of that user."), "tags": set("Lower-case letters, digits and dashes."),

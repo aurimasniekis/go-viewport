@@ -3,6 +3,8 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,19 +22,33 @@ import (
 
 // ConnectionInput creates or changes a connection.
 type ConnectionInput struct {
-	Name         string          `json:"name" minLength:"1" maxLength:"100"`
-	Description  string          `json:"description" required:"false" maxLength:"2000"`
-	Host         string          `json:"host" minLength:"1" maxLength:"253" doc:"Name or address of the machine"`
-	Port         int             `json:"port" required:"false" minimum:"1" maximum:"65535" default:"3389"`
-	FolderID     string          `json:"folder_id" required:"false"`
-	ProfileID    string          `json:"profile_id" required:"false" doc:"Profile the connection inherits options from"`
-	CredentialID string          `json:"credential_id" required:"false" doc:"Saved credential to sign in with; empty: ask for the password at every connection"`
-	Username     string          `json:"username" required:"false" maxLength:"255" doc:"User name to offer when no credential is saved"`
-	Domain       string          `json:"domain" required:"false" maxLength:"255"`
-	Tags         []string        `json:"tags" required:"false" maxItems:"20" doc:"Lower-case letters, digits and dashes"`
-	Access       []string        `json:"access" required:"false" maxItems:"100" doc:"Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder."`
-	Options      options.Options `json:"options" required:"false"`
-	Archived     bool            `json:"archived" required:"false" doc:"Keep it out of the library without deleting it"`
+	Name          string          `json:"name" minLength:"1" maxLength:"100"`
+	Description   string          `json:"description" required:"false" maxLength:"2000"`
+	Host          string          `json:"host" minLength:"1" maxLength:"253" doc:"Name or address of the machine"`
+	Port          int             `json:"port" required:"false" minimum:"1" maximum:"65535" default:"3389"`
+	FallbackHosts []string        `json:"fallback_hosts" required:"false" maxItems:"5" doc:"Further names or addresses of the same machine, on the same port. They are tried in this order when host cannot be reached. Leaving it out removes them."`
+	FolderID      string          `json:"folder_id" required:"false"`
+	ProfileID     string          `json:"profile_id" required:"false" doc:"Profile the connection inherits options from"`
+	CredentialID  string          `json:"credential_id" required:"false" doc:"Saved credential to sign in with; empty: ask for the password at every connection"`
+	Username      string          `json:"username" required:"false" maxLength:"255" doc:"User name to offer when no credential is saved"`
+	Domain        string          `json:"domain" required:"false" maxLength:"255"`
+	Tags          []string        `json:"tags" required:"false" maxItems:"20" doc:"Lower-case letters, digits and dashes"`
+	Access        []string        `json:"access" required:"false" maxItems:"100" doc:"Who sees a shared connection, as role:<role> or user:<id>. Empty: as its folder."`
+	Options       options.Options `json:"options" required:"false"`
+	Archived      bool            `json:"archived" required:"false" doc:"Keep it out of the library without deleting it"`
+}
+
+// maxFallbackHosts bounds how long an attempt with all of them may take.
+const maxFallbackHosts = 5
+
+// Hosts are all addresses of the machine, in the order they are tried.
+func (in ConnectionInput) Hosts() []string {
+	return append([]string{in.Host}, in.FallbackHosts...)
+}
+
+// SameMachine says whether both share an address and the port.
+func (in ConnectionInput) SameMachine(to ConnectionInput) bool {
+	return in.Port == to.Port && slices.ContainsFunc(in.Hosts(), func(h string) bool { return slices.Contains(to.Hosts(), h) })
 }
 
 // Connection is a machine people connect to.
@@ -56,15 +72,15 @@ type Connection struct {
 func (c Connection) VersionOf() any { return c.Version }
 
 const connectionQuery = `SELECT c.id, c.name, c.description, c.host, c.port, coalesce(c.folder_id, ''), coalesce(c.profile_id, ''), coalesce(c.credential_id, ''),
-	c.username, c.domain, c.tags, c.access, c.options, c.archived, c.owner_id, c.created_at, c.updated_at, c.version,
+	c.username, c.domain, c.fallback_hosts, c.tags, c.access, c.options, c.archived, c.owner_id, c.created_at, c.updated_at, c.version,
 	coalesce((SELECT position FROM favorites f WHERE f.connection_id = c.id AND f.user_id = ?1), 0),
 	coalesce((SELECT max(connected_at) FROM rdp_sessions r WHERE r.connection_id = c.id AND r.user_id = ?1), 0) FROM connections c`
 
 func scanConnection(row scanner) (c Connection, err error) {
-	var tags, access, opts string
+	var fallback, tags, access, opts string
 	var created, updated, last int64
 	if err = row(&c.ID, &c.Name, &c.Description, &c.Host, &c.Port, &c.FolderID, &c.ProfileID, &c.CredentialID, &c.Username, &c.Domain,
-		&tags, &access, &opts, &c.Archived, &c.owner, &created, &updated, &c.Version, &c.Position, &last); err != nil {
+		&fallback, &tags, &access, &opts, &c.Archived, &c.owner, &created, &updated, &c.Version, &c.Position, &last); err != nil {
 		return c, err
 	}
 	c.Shared, c.Favorite = c.owner == "", c.Position > 0
@@ -76,7 +92,7 @@ func scanConnection(row scanner) (c Connection, err error) {
 	for _, d := range []struct {
 		raw string
 		to  any
-	}{{tags, &c.Tags}, {access, &c.Access}, {opts, &c.Options}} {
+	}{{fallback, &c.FallbackHosts}, {tags, &c.Tags}, {access, &c.Access}, {opts, &c.Options}} {
 		if err = json.Unmarshal([]byte(d.raw), d.to); err != nil {
 			return c, err
 		}
@@ -113,7 +129,7 @@ func (s *Service) Connections(ctx context.Context, f Filter) ([]Connection, erro
 			f.Tag != "" && !slices.Contains(x.Tags, f.Tag) || f.FolderID != "" && x.FolderID != f.FolderID {
 			continue
 		}
-		hay := strings.ToLower(strings.Join([]string{x.Name, x.Description, x.Host, strings.Join(x.Tags, " "), t[x.FolderID].Name}, "\n"))
+		hay := strings.ToLower(strings.Join([]string{x.Name, x.Description, strings.Join(x.Hosts(), " "), strings.Join(x.Tags, " "), t[x.FolderID].Name}, "\n"))
 		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(hay, w) }) {
 			continue
 		}
@@ -158,6 +174,7 @@ func (in *ConnectionInput) validate(owner string) error {
 	text(&v, "domain", &in.Domain, 0, 255)
 	in.Host = destination.Host(in.Host)
 	v.Check(destination.CheckHost(in.Host), "host", "must be a name or an address, without a port")
+	in.checkFallbackHosts(&v)
 	if in.Port == 0 {
 		in.Port = 3389
 	}
@@ -175,6 +192,25 @@ func (in *ConnectionInput) validate(owner string) error {
 	v.Check(owner == "" || len(in.Access) == 0, "access", "only a shared connection has an access list")
 	in.Options.Check(&v, "options.")
 	return v.Err()
+}
+
+func (in *ConnectionInput) checkFallbackHosts(v *apperr.Validation) {
+	// The same address can be written in several ways.
+	plain := func(h string) string {
+		if a, err := netip.ParseAddr(h); err == nil {
+			return a.Unmap().String()
+		}
+		return h
+	}
+	hosts, seen := []string{}, []string{plain(in.Host)}
+	for _, h := range in.FallbackHosts {
+		h = destination.Host(h)
+		v.Check(destination.CheckHost(h), "fallback_hosts", "%q must be a name or an address, without a port", h)
+		v.Check(!slices.Contains(seen, plain(h)), "fallback_hosts", "%s is there twice", h)
+		hosts, seen = append(hosts, h), append(seen, plain(h))
+	}
+	v.Check(len(hosts) <= maxFallbackHosts, "fallback_hosts", "must be at most %d", maxFallbackHosts)
+	in.FallbackHosts = hosts
 }
 
 // references checks that everything the input names exists and may be used. cur
@@ -204,16 +240,21 @@ func (s *Service) references(ctx context.Context, tx *sqlitedb.Tx, c Caller, own
 	}
 	if in.CredentialID != "" {
 		cr, err := getCredential(ctx, tx, in.CredentialID)
-		same := cur != nil && cur.CredentialID == in.CredentialID && cur.Host == in.Host && cur.Port == in.Port
+		added := in.Hosts() // where the credential does not go yet
+		if cur != nil && cur.CredentialID == in.CredentialID && cur.Port == in.Port {
+			added = slices.DeleteFunc(added, func(h string) bool { return slices.Contains(cur.Hosts(), h) })
+		}
+		same := len(added) == 0
+		wrong := slices.IndexFunc(added, func(h string) bool { return !destination.Match(cr.Hosts, h) })
 		switch {
 		case err != nil || !same && !c.seesCredential(cr):
 			v.Add("credential_id", "there is no such credential")
 		case owner == "" && !cr.Shared:
 			v.Add("credential_id", "a shared connection needs a shared credential")
-		case cr.Shared && !same && !c.Can(CredentialsManage) && !destination.Match(cr.Hosts, in.Host):
+		case cr.Shared && wrong >= 0 && !c.Can(CredentialsManage):
 			// Otherwise whoever edits a connection could have the password
 			// sent to a machine of their own.
-			v.Add("credential_id", "this credential may not be used for %s; somebody who manages credentials has to allow it", in.Host)
+			v.Add("credential_id", "this credential may not be used for %s; somebody who manages credentials has to allow it", added[wrong])
 		}
 	}
 	return v.Err()
@@ -221,7 +262,7 @@ func (s *Service) references(ctx context.Context, tx *sqlitedb.Tx, c Caller, own
 
 func (s *Service) recordConnection(ctx context.Context, tx *sqlitedb.Tx, action string, c Connection) error {
 	return s.st.Record(ctx, tx, store.Change{Kind: "connection", Action: action, ID: c.ID, Name: c.Name, Version: c.Version,
-		Details: map[string]any{"host": c.Host, "port": c.Port, "shared": c.Shared, "folder_id": c.FolderID, "profile_id": c.ProfileID,
+		Details: map[string]any{"host": c.Host, "fallback_hosts": c.FallbackHosts, "port": c.Port, "shared": c.Shared, "folder_id": c.FolderID, "profile_id": c.ProfileID,
 			"credential_id": c.CredentialID, "access": c.Access, "archived": c.Archived, "options": c.Options.Names()}})
 }
 
@@ -256,8 +297,8 @@ func (s *Service) insert(ctx context.Context, tx *sqlitedb.Tx, c Caller, owner s
 	if err != nil {
 		return x, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO connections (id, name, description, host, port, owner_id, folder_id, profile_id, credential_id, username, domain, tags, access, options, archived, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, in.Name, in.Description, in.Host, in.Port, owner, optional(in.FolderID), optional(in.ProfileID),
+	if _, err := tx.ExecContext(ctx, `INSERT INTO connections (id, name, description, host, fallback_hosts, port, owner_id, folder_id, profile_id, credential_id, username, domain, tags, access, options, archived, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, in.Name, in.Description, in.Host, encode(in.FallbackHosts), in.Port, owner, optional(in.FolderID), optional(in.ProfileID),
 		optional(in.CredentialID), in.Username, in.Domain, encode(in.Tags), encode(in.Access), in.Options.Stored(), in.Archived, tx.NowMillis(), tx.NowMillis()); err != nil {
 		return x, err
 	}
@@ -293,8 +334,8 @@ func (s *Service) UpdateConnection(ctx context.Context, id string, in Connection
 		if err := s.references(ctx, tx, c, cur.owner, in, &cur); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE connections SET name = ?, description = ?, host = ?, port = ?, folder_id = ?, profile_id = ?, credential_id = ?, username = ?, domain = ?,
-			tags = ?, access = ?, options = ?, archived = ?, updated_at = ?, version = version + 1 WHERE id = ?`, in.Name, in.Description, in.Host, in.Port, optional(in.FolderID),
+		if _, err := tx.ExecContext(ctx, `UPDATE connections SET name = ?, description = ?, host = ?, fallback_hosts = ?, port = ?, folder_id = ?, profile_id = ?, credential_id = ?, username = ?, domain = ?,
+			tags = ?, access = ?, options = ?, archived = ?, updated_at = ?, version = version + 1 WHERE id = ?`, in.Name, in.Description, in.Host, encode(in.FallbackHosts), in.Port, optional(in.FolderID),
 			optional(in.ProfileID), optional(in.CredentialID), in.Username, in.Domain, encode(in.Tags), encode(in.Access), in.Options.Stored(), in.Archived, tx.NowMillis(), id); err != nil {
 			return err
 		}
@@ -447,10 +488,45 @@ func (s *Service) OwnLogin(ctx context.Context, x Connection, credentialID strin
 }
 
 // Login is what a session signs in with.
-type Login struct{ Username, Domain, Password string }
+type Login struct {
+	Username, Domain, Password string
+
+	// credential is where it came from; "" when somebody typed it.
+	credential string
+}
+
+// goesTo says whether a credential may be used for a host.
+func (cr Credential) goesTo(host string) error {
+	if len(cr.Hosts) > 0 && !destination.Match(cr.Hosts, host) {
+		return apperr.New(apperr.CodeForbidden, "the saved credential may not be used for %s", host)
+	}
+	return nil
+}
+
+// MayUse checks again, before an attempt, that a login may go to a host. What
+// somebody typed for the connection may.
+func (s *Service) MayUse(ctx context.Context, l Login, host string) error {
+	if l.credential == "" {
+		return nil
+	}
+	c, err := s.caller(ctx)
+	if err != nil {
+		return err
+	}
+	cr, err := getCredential(ctx, s.st.Read(), l.credential)
+	var e *apperr.Error
+	if errors.As(err, &e) && e.Code == apperr.CodeNotFound || err == nil && !c.seesCredential(cr) {
+		return apperr.New(apperr.CodeForbidden, "you may no longer use the saved credential of this connection")
+	}
+	if err != nil {
+		return err
+	}
+	return cr.goesTo(host)
+}
 
 // SavedLogin opens the credential of a connection for the caller. ok is false
-// when it has none and the password must be asked for.
+// when it has none and the password must be asked for. One address it may be
+// used for is enough: MayUse keeps it from the others.
 func (s *Service) SavedLogin(ctx context.Context, x Connection) (l Login, ok bool, err error) {
 	c, err := s.caller(ctx)
 	if err != nil {
@@ -470,14 +546,14 @@ func (s *Service) SavedLogin(ctx context.Context, x Connection) (l Login, ok boo
 	if !c.seesCredential(cr) {
 		return l, false, apperr.New(apperr.CodeForbidden, "you may not use the saved credential of this connection")
 	}
-	if len(cr.Hosts) > 0 && !destination.Match(cr.Hosts, x.Host) {
-		return l, false, apperr.New(apperr.CodeForbidden, "the saved credential may not be used for %s", x.Host)
+	if !slices.ContainsFunc(x.Hosts(), func(h string) bool { return cr.goesTo(h) == nil }) {
+		return l, false, cr.goesTo(x.Host)
 	}
 	password, err := s.open(ctx, cr)
 	if err != nil {
 		return l, false, err
 	}
-	l = Login{Username: cr.Username, Domain: cr.Domain, Password: password}
+	l = Login{Username: cr.Username, Domain: cr.Domain, Password: password, credential: cr.ID}
 	if l.Username == "" {
 		l.Username = x.Username
 	}
