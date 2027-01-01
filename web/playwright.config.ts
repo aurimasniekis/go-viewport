@@ -15,7 +15,7 @@ export default defineConfig({
     // The pictures of the documentation: "make screenshots".
     ...(process.env.SCREENSHOTS ? [{ name: 'screenshots', use: { ...chromium, ...devices['Desktop Chrome'] }, testMatch: /screenshots/ }] : []),
     { name: 'desktop', use: { ...chromium, ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch|video|screenshots/ },
-    { name: 'phone', use: { ...chromium, ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /(pages|addresses|app-mode)\.spec/ },
+    { name: 'phone', use: { ...chromium, ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /(pages|addresses|app-mode|install)\.spec/ },
     // A real desktop in the other browsers, only when there is a machine for it.
     ...(process.env.VIEWPORT_TEST_CONTAINER
       ? [

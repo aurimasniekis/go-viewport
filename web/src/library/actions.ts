@@ -26,6 +26,7 @@ export function useConnectionActions() {
   return {
     favorite: (c: Connection) => favorite.mutate(c),
     connect: (c: Connection) => navigate(`/connect/${c.id}`),
+    install: (c: Connection) => navigate(`/connect/${c.id}/install`),
     openInTab: (c: Connection) => void window.open(`/connect/${c.id}`, '_blank', 'noopener'),
     copyLink: (c: Connection) =>
       void navigator.clipboard.writeText(`${location.origin}/connect/${c.id}`).then(

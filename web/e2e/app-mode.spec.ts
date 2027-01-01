@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test'
+import { devices, type Browser, type Page } from '@playwright/test'
 import { ADMIN, csrf, expect, picture, signIn, test } from './fixtures'
 import { container, drawn, prepare, tool } from './rdp'
 
@@ -93,6 +93,17 @@ test('in a tab, sign-in is where it was', async ({ page, browser, baseURL }) => 
   await expect(page).toHaveURL(new RegExp('^[^?]*//[^/]+/sign-in\\?next='))
   await fillIn(page)
   await expect(page).toHaveURL(new RegExp(`/connect/${id}$`))
+})
+
+test('an app that was saved with the install address goes on to the connection', async ({ page, browser, baseURL }) => {
+  const id = await connection(browser, baseURL!, 'Saved')
+  await asApp(page)
+  // Only an iPhone or iPad is taken to have saved this address.
+  await page.addInitScript((value) => Object.defineProperty(navigator, 'userAgent', { value }), devices['iPhone 14'].userAgent)
+  await page.goto(`/connect/${id}/install`)
+  await fillIn(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
+  expect(path(page)).toBe(`/connect/${id}`)
 })
 
 test('a connection that is gone says what to do', async ({ page }) => {
