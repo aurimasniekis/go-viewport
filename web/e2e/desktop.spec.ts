@@ -104,7 +104,8 @@ test('files go both ways', async ({ page }) => {
       const hash = await crypto.subtle.digest('SHA-256', await files[0]!.arrayBuffer())
       document.body.dataset.shared = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
     }
-    for (const [name, value] of Object.entries({ standalone: true, canShare: () => true, share })) Object.defineProperty(navigator, name, { value, configurable: true })
+    const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+    for (const [name, value] of Object.entries({ standalone: true, userAgent, canShare: () => true, share })) Object.defineProperty(navigator, name, { value, configurable: true })
   })
   await panel.getByRole('button', { name: 'Close the panel' }).click()
   await tool(page, 'Files').click()

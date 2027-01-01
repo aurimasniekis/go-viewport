@@ -29,6 +29,9 @@ installed there.
   in the app first. Then "Share" hands it to the share sheet. The app holds the
   file in memory, so it saves at most 100 MiB. For a larger one, open ViewPort in
   Safari.
+- The same holds there for **Save as an .rdp file** and **Export as JSON** or
+  **YAML** in the library. A web app in the Dock of a Mac downloads as a browser
+  does.
 - The history keeps name, size and result for 30 days, never the contents.
 - ViewPort does not look for viruses.
 

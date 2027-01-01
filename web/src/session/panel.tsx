@@ -9,10 +9,11 @@ import { ArrowDown, ArrowUp, Download, File, Folder, X } from 'lucide-react'
 import { api, type Schemas } from '@/api'
 import type { DesktopClient, State, Transfer } from '@/desktop/client'
 import type { GestureAction, Gestures } from '@/desktop/touch'
+import { inIosApp } from '@/install/browser'
 import { OptionFields } from '@/library/option-fields'
 import { groupsOf, ofSession, optionGroups, type Options } from '@/library/options'
 import { preferences, tools } from './preferences'
-import { inApp, SaveDialog } from './save'
+import { SaveDialog } from './save'
 import { toolNames } from './toolbar'
 import { downloadURL } from './uploads'
 
@@ -148,7 +149,7 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
     void (t.direction === 'upload' ? api.delete('/sessions/{id}/uploads/{upload}', { path: { id: t.session_id, upload: t.upload ?? 0 } }) : api.delete('/sessions/{id}/downloads/{transfer}', { path: { id: t.session_id, transfer: t.id } })).catch((e: unknown) => announce(errorMessage(e), 'error'))
   const remote = state.remoteFiles
   // Kept here and not with the entry: the list changes when the machine copies something else.
-  const [saving, setSaving] = React.useState<{ url: string; name: string; size?: number }>()
+  const [saving, setSaving] = React.useState<{ url: string; name: string; size?: number; from: HTMLElement }>()
   return (
     <div className="flex flex-col gap-6">
       {send && (
@@ -177,8 +178,8 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
                   {f.size !== null && !f.folder && <span className="text-meta text-muted">{formatBytes(f.size)}</span>}
                   {!f.folder &&
                     s &&
-                    (inApp() ? (
-                      <IconButton size="icon-sm" label={`Save ${f.name}`} icon={<Download />} onClick={() => setSaving({ url: downloadURL(s.id, remote.id, f.index), name: f.name, size: f.size ?? undefined })} />
+                    (inIosApp() ? (
+                      <IconButton size="icon-sm" label={`Save ${f.name}`} icon={<Download />} onClick={(e) => setSaving({ url: downloadURL(s.id, remote.id, f.index), name: f.name, size: f.size ?? undefined, from: e.currentTarget })} />
                     ) : (
                       <Button asChild size="icon-sm" variant="ghost">
                         <a href={downloadURL(s.id, remote.id, f.index)} download={f.name} aria-label={`Save ${f.name}`}>

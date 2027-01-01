@@ -89,6 +89,10 @@ The installation's policy comes on top and cannot be passed by any of them.
 | `.rdp` | yes, several at once | one connection |
 | JSON, YAML | yes | everything you may see |
 
+In an app on the Home Screen of an iPhone or iPad, **Save as an .rdp file** and
+**Export** load the file in the app first. Then "Share" hands it to the share
+sheet.
+
 An import shows first what it will do: what is used, what ViewPort has no use
 for, and what lowers security, such as a file that turns off network level
 authentication. Passwords are never exported, and one in an `.rdp` file is not

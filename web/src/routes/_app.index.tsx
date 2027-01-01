@@ -10,11 +10,18 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { Archive, ChevronLeft, ChevronRight, Download, Ellipsis, Folder as FolderIcon, FolderPen, FolderPlus, LayoutGrid, List, MonitorUp, Plus, Rows3, Upload, Zap } from 'lucide-react'
 import { api, queryClient } from '@/api'
+import { inIosApp } from '@/install/browser'
 import { ConnectionCard } from '@/library/connection-card'
 import { FolderDialog } from '@/library/folder-dialog'
 import { ImportDialog } from '@/library/import-dialog'
 import { connectionsQuery, favoritesQuery, foldersQuery, folderTree, sessionsQuery, type Connection, type Folder } from '@/library/queries'
 import { QuickConnect } from '@/library/quick-connect'
+import { SaveDialog } from '@/session/save'
+
+const exports = [
+  { label: 'Export as JSON', url: '/api/v1/export', name: 'viewport-connections.json' },
+  { label: 'Export as YAML', url: '/api/v1/export/yaml', name: 'viewport-connections.yaml' },
+]
 
 export const Route = createFileRoute('/_app/')({
   // What is shown is in the address, so it can be shared and the way back works.
@@ -34,7 +41,8 @@ function Library() {
   const view = usePreferences(looks, (l) => l.view)
   const [text, setText] = React.useState(search.q ?? '')
   const q = useDebounced(text.trim())
-  const [dialog, setDialog] = React.useState<{ kind: 'quick' | 'import' } | { kind: 'folder'; folder?: Folder; etag?: string }>()
+  const [dialog, setDialog] = React.useState<{ kind: 'quick' | 'import' } | { kind: 'folder'; folder?: Folder; etag?: string } | { kind: 'save'; url: string; name: string }>()
+  const more = React.useRef<HTMLButtonElement>(null)
   const ask = React.useCallback((patch: Partial<typeof search>, replace = false) => void navigate({ search: (old) => ({ ...old, ...patch }), replace }), [navigate])
   const router = useRouter()
   React.useEffect(() => {
@@ -101,7 +109,7 @@ function Library() {
             )}
             {create}
             <DropdownMenu>
-              <DropdownMenu.Trigger asChild>
+              <DropdownMenu.Trigger ref={more} asChild>
                 <IconButton label="More" icon={<Ellipsis />} />
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end">
@@ -120,16 +128,19 @@ function Library() {
                     <Upload /> Import
                   </DropdownMenu.Item>
                 )}
-                <DropdownMenu.Item asChild>
-                  <a href="/api/v1/export" download="viewport-connections.json">
-                    <Download /> Export as JSON
-                  </a>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item asChild>
-                  <a href="/api/v1/export/yaml" download="viewport-connections.yaml">
-                    <Download /> Export as YAML
-                  </a>
-                </DropdownMenu.Item>
+                {exports.map((e) =>
+                  inIosApp() ? (
+                    <DropdownMenu.Item key={e.url} onSelect={() => setDialog({ kind: 'save', url: e.url, name: e.name })}>
+                      <Download /> {e.label}
+                    </DropdownMenu.Item>
+                  ) : (
+                    <DropdownMenu.Item key={e.url} asChild>
+                      <a href={e.url} download={e.name}>
+                        <Download /> {e.label}
+                      </a>
+                    </DropdownMenu.Item>
+                  ),
+                )}
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item onSelect={() => ask({ archived: search.archived ? undefined : true, folder: undefined })}>
                   <Archive /> {search.archived ? 'Leave the archive' : 'Show the archive'}
@@ -232,6 +243,7 @@ function Library() {
       )}
       {dialog?.kind === 'quick' && <QuickConnect onClose={() => setDialog(undefined)} />}
       {dialog?.kind === 'import' && <ImportDialog onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === 'save' && <SaveDialog url={dialog.url} name={dialog.name} from={more.current} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === 'folder' && <FolderDialog folder={dialog.folder} etag={dialog.etag} onClose={() => setDialog(undefined)} />}
     </Page>
   )

@@ -1,5 +1,5 @@
 import { safeNext } from '@aurimasniekis/ts-x-ui/auth'
-import { browserKind } from '@/install/browser'
+import { inIosApp } from '@/install/browser'
 
 /**
  * A connection that is installed as an app has the scope /connect/<id>, and a
@@ -54,11 +54,10 @@ export function appConnection(): string | undefined {
 
 // Where a window started that an iPhone or iPad opened as an app. Only they save
 // the address somebody was at: elsewhere an app starts where its manifest says,
-// and a window at another address was opened by a link. A web app in the Dock of
-// a Mac says standalone too, so the browser is asked as well. Taken as this
+// and a window at another address was opened by a link. Taken as this
 // loads: a tab that the browser turns into an app's window later has no such start.
 const START = 'viewport.app.start'
-if ((navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios') && read(KEY) === null) write(START, location.pathname)
+if (inIosApp() && read(KEY) === null) write(START, location.pathname)
 /** Whether the app was saved with this address, and so starts at it. */
 export const startedAt = (path: string) => read(START) === path
 
