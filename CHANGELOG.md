@@ -4,14 +4,14 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- **Apps**: ViewPort and each connection can be installed as an app, with an icon of
+  its own. On an iPhone or iPad, tap Share, then Add to Home Screen. An app of a
+  connection goes back to its open session and takes it over, and stays with its
+  connection. The library opens outside of it
 - Changing the order of favorites twice in a row keeps both changes, and a change
   that fails says so
 - API: `position` of a favorite is its place among the favorites you see, from 1,
   so it no longer tells that there is one you may not see
-- In an app on the Home Screen of an iPhone or iPad, a file from the machine, a
-  connection saved as an `.rdp` file and an export of the library are loaded in
-  the app and handed to the share sheet, with at most 100 MiB. A normal download
-  could leave the app on a screen with no way back
 - In the library, a tap right after typing in the search is no longer lost when the
   next page is slow to load, and going back during that time no longer leaves the
   list unfiltered

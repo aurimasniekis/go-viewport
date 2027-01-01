@@ -92,7 +92,7 @@ are lost. See [Backup and restore](docs/backup-restore.md).
 | | |
 | --- | --- |
 | Start | [What is ViewPort?](docs/introduction.md), [Try it](docs/getting-started.md), [Compatibility](docs/browser-compatibility.md) |
-| Use | [Connections](docs/connections.md), [Display](docs/display.md), [Quality](docs/quality.md), [Keyboard](docs/keyboard.md), [Touch](docs/touch.md), [Clipboard](docs/clipboard.md), [Files](docs/file-transfer.md) |
+| Use | [Connections](docs/connections.md), [Display](docs/display.md), [Quality](docs/quality.md), [Keyboard](docs/keyboard.md), [Touch](docs/touch.md), [Apps](docs/apps.md), [Clipboard](docs/clipboard.md), [Files](docs/file-transfer.md) |
 | Operate | [Installation](docs/installation.md), [Configuration](docs/configuration.md), [Reverse proxy](docs/reverse-proxy.md), [Cloudflare Tunnel](docs/cloudflare-tunnel.md), [Troubleshooting](docs/troubleshooting.md) |
 | Protect | [Security](docs/security.md), [Permissions](docs/authorization.md), [Credentials](docs/credentials.md), [Certificates](docs/certificates.md), [Network rules](docs/network-policies.md) |
 | Connect | [MCP](docs/mcp.md), [Pulse](docs/pulse.md), [Terraform](docs/terralink.md) |

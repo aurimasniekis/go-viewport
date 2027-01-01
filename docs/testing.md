@@ -10,6 +10,10 @@
 
 Pictures of every page and of sessions are in `web/test-results/pictures`.
 
+The install tests read both manifests through Chromium's developer protocol and
+fail on any installability error Chromium reports, so a manifest that Chromium
+cannot read fails the build.
+
 Firefox plays nothing without a sound output. On a machine with no sound device,
 start a PulseAudio null sink before `make test-rdp`, as `.github/workflows/ci.yml`
 does.
