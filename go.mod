@@ -47,6 +47,7 @@ require (
 	github.com/nats-io/nkeys v0.5.1
 	github.com/prometheus/client_golang v1.25.0
 	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/image v0.49.0
 	modernc.org/sqlite v1.64.0
 )
 
