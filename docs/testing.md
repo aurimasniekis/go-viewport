@@ -10,9 +10,10 @@
 
 Pictures of every page and of sessions are in `web/test-results/pictures`.
 
-The install tests read both manifests through Chromium's developer protocol and
-fail on any installability error Chromium reports, so a manifest that Chromium
-cannot read fails the build.
+The install tests read both manifests through the developer protocol of the full
+Chromium, with a profile of its own, and fail on any installability error it
+reports. They also break a manifest and the icons on purpose, to see that an
+error is reported then. Playwright's headless shell reports none.
 
 Firefox plays nothing without a sound output. On a machine with no sound device,
 start a PulseAudio null sink before `make test-rdp`, as `.github/workflows/ci.yml`
