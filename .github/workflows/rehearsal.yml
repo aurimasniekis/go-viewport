@@ -20,6 +20,11 @@ on:
       - Makefile
       - native/viewport-worker/**
 
+# A new push to a pull request cancels the run that is still going.
+concurrency:
+  group: rehearsal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -71,16 +76,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The version of the changelog, and the tags the documents name
+      # The newest version of the changelog. The names of the tags are checked
+      # in ci.yml, which runs on every pull request.
+      - name: The version of the changelog
         id: version
         run: |
           set -euo pipefail
           version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CHANGELOG.md | head -n 1)"
           test -n "$version"
           echo "version=$version" >>"$GITHUB_OUTPUT"
-          named="$(grep -ohE 'aurimasniekis/viewport:[0-9][0-9.]*' README.md compose.yaml docs/*.md | sort -u)"
-          echo "$named"
-          test "$named" = "aurimasniekis/viewport:${version%.*}"
       - uses: ./.github/actions/image
         id: image
         with:

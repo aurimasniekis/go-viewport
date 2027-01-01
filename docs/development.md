@@ -27,11 +27,15 @@ source, then run the workflow by hand.
 
 ## Releases
 
-Move the entries in `CHANGELOG.md` below the new version, commit, and push a tag
-such as `v1.2.0`. `.github/workflows/release.yml` then builds the worker on a machine
-of each kind, the archives and the container image, which goes to Docker Hub and ghcr.io, and drafts
-the GitHub release; read it and publish it there. Docker Hub needs the secret
-`DOCKERHUB_TOKEN`.
+Move the entries in `CHANGELOG.md` below the new version. Set `version` in
+`native/viewport-worker/Cargo.toml` to the same number, without the `v`, then run
+`cargo update -p viewport-worker` in that folder, so `Cargo.lock` follows. Commit,
+and push a tag such as `v1.2.0`. CI fails when the worker does not have the newest
+version of the changelog, or when the README, `compose.yaml` or the docs name an image
+tag other than the one of the minor line. `.github/workflows/release.yml` then builds
+the worker on a machine of each kind, the archives and the container image, which goes
+to Docker Hub and ghcr.io, and drafts the GitHub release; read it and publish it there.
+Docker Hub needs the secret `DOCKERHUB_TOKEN`.
 
 A pull request that touches these files runs `.github/workflows/rehearsal.yml`: the
 same workers, archives and image, without publishing. It has no secrets and no

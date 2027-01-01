@@ -10,6 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  # Text only, so it runs on every pull request and needs no build: the worker
+  # has the newest version of the changelog, and the docs name the image tag of
+  # that release's minor line.
+  versions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Versions and image tags agree
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CHANGELOG.md | head -n 1)"
+          test -n "$version"
+          worker="$(sed -nE 's/^version = "(.*)"$/\1/p' native/viewport-worker/Cargo.toml | head -n 1)"
+          echo "changelog $version, worker $worker"
+          test "$worker" = "$version"
+          named="$(grep -ohE 'aurimasniekis/viewport:[0-9][0-9.]*' README.md compose.yaml docs/*.md | sort -u)"
+          echo "$named"
+          test "$named" = "aurimasniekis/viewport:${version%.*}"
+
   go:
     runs-on: ubuntu-24.04
     steps:
