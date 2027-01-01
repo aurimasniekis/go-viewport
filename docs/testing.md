@@ -10,6 +10,10 @@
 
 Pictures of every page and of sessions are in `web/test-results/pictures`.
 
+Firefox plays nothing without a sound output. On a machine with no sound device,
+start a PulseAudio null sink before `make test-rdp`, as `.github/workflows/ci.yml`
+does.
+
 ## The RDP servers
 
 They run in containers and listen on 127.0.0.1 only. Never publish them: their
