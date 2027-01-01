@@ -9,6 +9,7 @@ const UA = {
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
   android: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36',
   edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0',
+  androidFirefox: 'Mozilla/5.0 (Android 16; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0',
   firefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0',
 }
 const MANIFEST = '/api/v1/connections/con_1/manifest'
@@ -41,10 +42,11 @@ afterEach(() => act(() => void window.dispatchEvent(new Event('appinstalled'))))
 
 describe('a browser that cannot be asked', () => {
   it.each([
-    ['Safari on a Mac', UA.mac, 'In the menu bar choose File, then Add to Dock.'],
+    ['Safari on a Mac', UA.mac, 'In the menu bar choose File, then Add to Dock. This needs macOS 14 or later.'],
     ['an iPhone', UA.iphone, 'Tap Share, then Add to Home Screen.'],
     ['Chrome on an iPhone', UA.iphoneChrome, 'Tap Share, then Add to Home Screen.'],
     ['Firefox on an iPhone', UA.iphoneFirefox, 'Tap Share, then Add to Home Screen.'],
+    ['Firefox on Android', UA.androidFirefox, 'Open the Firefox menu and tap Add app to Home screen. If it is not there, tap Add to Home screen.'],
     ['Edge', UA.edge, 'Open the browser menu and choose to install this page as an app.'],
     ['Firefox', UA.firefox, 'This browser cannot install it from here. Open this page in Chrome, Edge or Safari.'],
   ])('says what to do in %s', (_, userAgent, text) => {
@@ -62,7 +64,7 @@ describe('a browser that cannot be asked', () => {
   })
 
   it.each([
-    [UA.iphone, ['Page Menu', 'Edit Actions', 'Open as Web App']],
+    [UA.iphone, ['Page Menu', 'bottom of the screen, left of the address', 'Edit Actions', 'Open as Web App']],
     [UA.iphoneChrome, ['right of the address bar', 'open this page in Safari']],
     [UA.iphoneFirefox, ['share menu of this browser', 'open this page in Safari']],
   ])('gives the steps of the browser on the iPhone', (userAgent, says) => {
@@ -74,14 +76,14 @@ describe('a browser that cannot be asked', () => {
   it('says what Chrome on Android does with the name, and how to get past the library app', () => {
     browser({ userAgent: UA.android })
     const { container } = show()
-    expect(container.textContent).toContain('Open the browser menu and tap Add to Home screen. If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.')
+    expect(container.textContent).toContain('Tap More at the right of the address bar, then Install and create shortcut, then Install. If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.')
     expect(screen.getByText('On Android, Chrome sends the name “Machine” to Google to make the app.')).toBeInTheDocument()
   })
 
   it('has no such advice for the app of ViewPort itself', () => {
     browser({ userAgent: UA.android })
     const { container } = show(true)
-    expect(container.textContent).toContain('tap Add to Home screen.')
+    expect(container.textContent).toContain('Install and create shortcut, then Install.')
     expect(container.textContent).not.toContain('instead')
   })
 

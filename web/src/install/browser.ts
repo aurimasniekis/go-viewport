@@ -1,5 +1,5 @@
 /** The browser, as far as the way to install differs. */
-export type Kind = 'ios-safari' | 'ios-chrome' | 'ios-other' | 'mac-safari' | 'android' | 'chromium' | 'other'
+export type Kind = 'ios-safari' | 'ios-chrome' | 'ios-other' | 'mac-safari' | 'android' | 'firefox-android' | 'chromium' | 'other'
 
 export function browserKind(): Kind {
   const ua = navigator.userAgent
@@ -8,7 +8,7 @@ export function browserKind(): Kind {
     if (/CriOS\//.test(ua)) return 'ios-chrome'
     return /Version\/.*Safari\//.test(ua) && !/FxiOS|EdgiOS|OPiOS|OPT\//.test(ua) ? 'ios-safari' : 'ios-other'
   }
-  if (/Firefox\//.test(ua)) return 'other'
+  if (/Firefox\//.test(ua)) return /Android/.test(ua) ? 'firefox-android' : 'other'
   if (/Chrome\/|Chromium\//.test(ua)) return /Android/.test(ua) ? 'android' : 'chromium'
   return /Macintosh.*Version\/.*Safari\//.test(ua) ? 'mac-safari' : 'other'
 }

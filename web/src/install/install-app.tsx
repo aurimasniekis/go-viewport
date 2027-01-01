@@ -55,7 +55,8 @@ export function InstallApp({ name, icon, manifest, library }: Props) {
           ) : (
             <Steps kind={browserKind()} library={library} />
           )}
-          {onAndroid() && (
+          {/* Firefox makes the app by itself. */}
+          {onAndroid() && browserKind() !== 'firefox-android' && (
             <Text size="meta" tone="muted">
               On Android, Chrome sends the name “{name}” to Google to make the app.
             </Text>
@@ -90,7 +91,7 @@ function Steps({ kind, library }: { kind: Kind; library?: boolean }) {
     case 'ios-safari':
     case 'ios-chrome':
     case 'ios-other':
-      // The names are those of Apple's user guide and of Chrome's help.
+      // The names, and where things are, are those of Apple's user guide and of Chrome's help.
       return (
         <div className="flex flex-col gap-3">
           <Text>Tap Share, then Add to Home Screen.</Text>
@@ -98,7 +99,7 @@ function Steps({ kind, library }: { kind: Kind; library?: boolean }) {
             <li>
               {kind === 'ios-safari' ? (
                 <>
-                  Tap Share <ShareIcon />. If you do not see it, tap the Page Menu button in the address bar first, then Share.
+                  Tap Share <ShareIcon />. If you do not see it, tap the Page Menu button first, then Share. On an iPhone it is at the bottom of the screen, left of the address.
                 </>
               ) : kind === 'ios-chrome' ? (
                 <>
@@ -121,14 +122,17 @@ function Steps({ kind, library }: { kind: Kind; library?: boolean }) {
         </div>
       )
     case 'mac-safari':
-      return <Text>In the menu bar choose File, then Add to Dock.</Text>
+      return <Text>In the menu bar choose File, then Add to Dock. This needs macOS 14 or later.</Text>
     case 'android':
       return (
         <Text>
-          Open the browser menu and tap Add to Home screen.
+          Tap More at the right of the address bar, then Install and create shortcut, then Install.
           {!library && ' If it offers to open ViewPort instead, remove the ViewPort app, install this connection first, then ViewPort again.'}
         </Text>
       )
+    case 'firefox-android':
+      // The names are those in Firefox's own code.
+      return <Text>Open the Firefox menu and tap Add app to Home screen. If it is not there, tap Add to Home screen.</Text>
     case 'chromium':
       return <Text>Open the browser menu and choose to install this page as an app.</Text>
     default:

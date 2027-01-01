@@ -40,6 +40,15 @@ test('the library can be installed', async ({ page }) => {
 })
 
 test('the pages that install an app', async ({ page }, info) => {
+  // The phone project is Chromium behind an iPhone's name. An iPhone has no
+  // navigator.install(), so it must be gone for its steps to show.
+  const iphone = info.project.name === 'phone'
+  if (iphone) await page.addInitScript(() => delete (Navigator.prototype as { install?: unknown }).install)
+  const steps = async () => {
+    if (!iphone) return
+    await expect(page.getByText('Tap Share, then Add to Home Screen.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Install', exact: true })).toHaveCount(0)
+  }
   await signIn(page)
   const made = await page.context().request.post('/api/v1/connections', { headers: await csrf(page), data: { name: 'Install me', host: 'machine.example.com' } })
   expect(made.ok(), await made.text()).toBe(true)
@@ -55,12 +64,14 @@ test('the pages that install an app', async ({ page }, info) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Install as an app' })).toBeVisible()
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/api/v1/connections/${id}/manifest`)
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Install me')
+  await steps()
   await goodPage(page)
   await picture(page, `${info.project.name}-install-connection`)
 
   await page.goto('/settings/desktop')
   await expect(page.getByRole('heading', { name: 'Install ViewPort' })).toBeVisible()
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
+  await steps()
   await goodPage(page)
   await page.getByRole('heading', { name: 'Install ViewPort' }).scrollIntoViewIfNeeded()
   await picture(page, `${info.project.name}-install-viewport`)
