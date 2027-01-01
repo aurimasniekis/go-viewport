@@ -43,6 +43,7 @@ beforeEach(() => {
   navigate.mockClear()
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   delete (navigator as { standalone?: boolean }).standalone
 })
 const asApp = () => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
@@ -70,6 +71,16 @@ describe('the page that installs a connection', () => {
     await visit(start)
     await screen.findByText('Open this page in your browser to install it.')
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  // A desktop or Android app starts where its manifest says. At this address it
+  // was opened by a link, and going on would start a session.
+  it('stays when an app that is not on an iPhone is opened here by a link', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    await visit()
+    await screen.findByText('Open this page in your browser to install it.')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('says when the connection is not there', async () => {

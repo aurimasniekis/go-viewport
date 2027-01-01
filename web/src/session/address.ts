@@ -51,10 +51,12 @@ export function appConnection(): string | undefined {
   return id || undefined
 }
 
-// Where a window started that was opened as an app. Taken as this loads: a tab
-// that the browser turns into an app's window later has no such start.
+// Where a window started that an iPhone opened as an app. Only an iPhone saves
+// the address somebody was at: elsewhere an app starts where its manifest says,
+// and a window at another address was opened by a link. Taken as this loads: a
+// tab that the browser turns into an app's window later has no such start.
 const START = 'viewport.app.start'
-if (installed() && read(KEY) === null) write(START, location.pathname)
+if ((navigator as { standalone?: boolean }).standalone === true && read(KEY) === null) write(START, location.pathname)
 /** Whether the app was saved with this address, and so starts at it. */
 export const startedAt = (path: string) => read(START) === path
 
