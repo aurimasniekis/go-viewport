@@ -158,7 +158,8 @@ func (s *Service) appOperations(ops *httpapi.Operations) {
 	// Public, as an iPhone may ask for icons without the cookie. It looks
 	// nothing up, but drawing costs milliseconds of a core and there are
 	// millions of addresses to ask for, so how often it draws is limited.
-	drawings := ratelimit.NewBucket(iconRate, iconBurst, ratelimit.WithCeiling(allIconsRate, allIconsBurst))
+	drawings := ratelimit.NewBucket(iconRate, iconBurst, ratelimit.WithCeiling(allIconsRate, allIconsBurst),
+		ratelimit.WithClock(func() time.Time { return s.iconClock() }))
 	turn := make(oneAtATime, 1)
 	icon := op("get-app-icon", "GET", "/app-icons/{colour}/{size}", "Draw an icon of an app", tag)
 	icon.Extensions = noTools()
@@ -178,7 +179,7 @@ func (s *Service) appOperations(ops *httpapi.Operations) {
 			e.RetryAfter = max(wait, time.Second)
 			return nil, e
 		}
-		body, err := turn.draw(ctx, func() ([]byte, error) { return appicon.Draw(in.Colour, in.Initials, size) })
+		body, err := turn.draw(ctx, func() ([]byte, error) { return s.drawIcon(in.Colour, in.Initials, size) })
 		if err != nil {
 			return nil, err
 		}
