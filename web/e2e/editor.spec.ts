@@ -279,16 +279,21 @@ async function askToDelete(page: Page, name: string) {
 test('deleting a connection on its page leads to the library', async ({ page }) => {
   await signIn(page)
   const name = page.getByRole('textbox', { name: 'Name' })
-  for (const [what, typed] of [['delete-clean', ''], ['delete-typed', 'not saved']] as const) {
+  for (const [what, typed, slash] of [['delete-clean', '', false], ['delete-typed', 'not saved', false], ['delete-slash', '', true]] as const) {
     const id = await create(page, what)
-    // Through the application, so that Back has somewhere to go without loading.
-    await page.getByRole('button', { name: `Actions for ${what}` }).first().click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    if (slash) {
+      // The address may end in a slash; the page is left all the same.
+      await page.goto(`/connections/${id}/`)
+    } else {
+      // Through the application, so that Back has somewhere to go without loading.
+      await page.getByRole('button', { name: `Actions for ${what}` }).first().click()
+      await page.getByRole('menuitem', { name: 'Edit' }).click()
+    }
     await expect(name).toHaveValue(what)
     if (typed) await name.fill(typed)
 
     await (await askToDelete(page, what)).getByRole('button', { name: 'Cancel' }).click()
-    await expect(page).toHaveURL(new RegExp(`/connections/${id}$`))
+    await expect(page).toHaveURL(new RegExp(`/connections/${id}/?$`))
     await expect(name).toHaveValue(typed || what)
 
     const dialog = await askToDelete(page, what)

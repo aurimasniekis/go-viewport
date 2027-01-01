@@ -41,7 +41,9 @@ function Detail({ connection: c, etag, reads, onDeleting }: { connection: Connec
     gone: async () => {
       // Somebody who left while it was deleted stays where they went. The delete
       // was confirmed, so what was typed is not asked about.
-      if (router.state.location.pathname === `/connections/${c.id}`) await navigate({ to: '/', replace: true, ignoreBlocker: true })
+      // The address may end in a slash, and the page is still this one.
+      const here = router.state.location.pathname.replace(/\/$/, '')
+      if (here === `/connections/${c.id}`) await navigate({ to: '/', replace: true, ignoreBlocker: true })
       // The page, and lists that still name it, must not come back from the cache.
       qc.removeQueries({ queryKey: ['connections'], type: 'inactive' })
     },
