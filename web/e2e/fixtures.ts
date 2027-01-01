@@ -52,8 +52,10 @@ export async function signIn(page: Page, who = ADMIN) {
 
 /** What a request of the page's session needs besides its cookie. */
 export async function csrf(page: Page) {
-  const me = (await (await page.context().request.get('/api/v1/auth/me')).json()) as { csrf_token: string }
-  return { 'X-CSRF-Token': me.csrf_token, Origin: new URL(page.url()).origin }
+  const res = await page.context().request.get('/api/v1/auth/me')
+  const me = (await res.json()) as { csrf_token: string }
+  // Where the server answered, not where the page is: it may not have loaded anything yet.
+  return { 'X-CSRF-Token': me.csrf_token, Origin: new URL(res.url()).origin }
 }
 
 /** goodPage checks accessibility that nothing scrolls sideways, and that the page ends where its content does. */

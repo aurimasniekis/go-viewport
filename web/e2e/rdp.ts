@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import type { Page } from '@playwright/test'
-import { csrf, expect, picture, signIn, test } from './fixtures'
+import { ADMIN, csrf, expect, picture, test } from './fixtures'
 
 /**
  * A real desktop: the browser, the server, the worker and xrdp in the container
@@ -28,9 +28,16 @@ export const arrives = (script: string, what: string | RegExp, timeout = 10_000)
     }
   }, { timeout }).toMatch(what) // prettier-ignore
 
+/**
+ * Signs in and lets the server reach the test machine, without loading the app.
+ * An open page hears of a change and fetches again a moment later. A goto at
+ * that moment cuts the fetch off, and WebKit reports that as an error.
+ */
 export async function prepare(page: Page) {
-  await signIn(page)
   const r = page.context().request
+  const { origin } = new URL((await r.get('/api/v1/auth/me')).url())
+  const signedIn = await r.post('/api/v1/auth/login', { headers: { Origin: origin }, data: ADMIN })
+  expect(signedIn.ok(), await signedIn.text()).toBe(true)
   const headers = await csrf(page)
   const old = await r.get('/api/v1/settings/destinations')
   await r.put('/api/v1/settings/destinations', { headers: { ...headers, 'If-Match': old.headers().etag! }, data: { ...(await old.json()), allow_loopback: true, allowed_ports: [] } })
@@ -38,6 +45,11 @@ export async function prepare(page: Page) {
 
 export async function connect(page: Page, name: string) {
   await page.goto('/')
+  await open(page, name)
+}
+
+/** Connects from the library, which the page shows already. */
+async function open(page: Page, name: string) {
   await page.getByRole('link', { name, exact: true }).first().click()
   await page.getByRole('textbox', { name: 'User name' }).fill(me())
   await page.getByLabel('Password', { exact: true }).fill('Test-1234')
@@ -97,7 +109,8 @@ export async function create(page: Page, port = PORT, name = 'Test machine') {
   await picture(page, 'connection-security')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
-  await connect(page, name)
+  // No goto: the library is fetching because of the new connection.
+  await open(page, name)
   const ask = page.getByRole('alertdialog')
   await expect(ask).toContainText('SHA-256')
   await picture(page, 'session-certificate')
