@@ -97,6 +97,29 @@ func TestIconsOfAllClientsTogetherAreLimited(t *testing.T) {
 	flood(t, c, 80, func(i int) string { return netip.AddrFrom4([4]byte{198, 51, 100, byte(i)}).String() })
 }
 
+// What is used up comes back with time, and never more than the burst.
+func TestTheIconLimitRefills(t *testing.T) {
+	t.Parallel()
+	s, c := behindProxy(t)
+	start := time.Now()
+	var passed atomic.Int64
+	s.Library.ReplaceIconClock(func() time.Time { return start.Add(time.Duration(passed.Load())) })
+	wait := func(d time.Duration) { passed.Add(int64(d)) }
+	many := func(i int) string { return netip.AddrFrom4([4]byte{198, 51, 100, byte(i)}).String() }
+
+	flood(t, c, 40, one("192.0.2.1"))
+	wait(time.Second)
+	flood(t, c, 5, one("192.0.2.1"))
+
+	wait(time.Hour)
+	flood(t, c, 80, many)
+	wait(time.Second)
+	flood(t, c, 10, many)
+
+	wait(time.Hour)
+	flood(t, c, 40, one("192.0.2.1"))
+}
+
 // An IPv6 host has a whole /64 to ask from.
 func TestIconLimitCountsAnIPv6NetworkAsOne(t *testing.T) {
 	t.Parallel()
@@ -136,7 +159,12 @@ func TestTheHandlerDrawsOneIconAtATime(t *testing.T) {
 		defer inside.Add(-1)
 		// The first drawing stays until the others had time to join it.
 		if drawn.Add(1) == 1 {
-			<-allAsked
+			select {
+			case <-allAsked:
+			case <-time.After(30 * time.Second):
+				// Fail here and not at the timeout of the whole package.
+				t.Errorf("the limit read the time %d times for %d requests: does it still go by the clock of the test?", asks.Load(), n)
+			}
 			select {
 			case <-overlap:
 			case <-time.After(500 * time.Millisecond):
