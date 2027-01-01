@@ -42,6 +42,16 @@ jobs:
       - run: nasm -v
       - run: cargo build --release --locked
         working-directory: native/viewport-worker
+      # The build script of OpenH264 does not fail without nasm: it writes the
+      # fallback into the output of the build instead. Arm has no such part.
+      - if: ${{ contains(matrix.name, 'amd64') }}
+        name: OpenH264 is built with its assembly
+        run: |
+          set -euo pipefail
+          # The output of the build script: cargo keeps it in run/stdout, or in output.
+          logs="$(find native/viewport-worker/target/release/build/openh264-sys2 \( -path '*/run/stdout' -o -name output \))"
+          test -n "$logs"
+          ! grep -q 'not using any assembly' $logs
       - run: ./native/viewport-worker/target/release/viewport-worker --version
       # Only what the base of the image has, and any Linux with glibc.
       - if: ${{ matrix.container }}
