@@ -15,6 +15,8 @@ const installable = test.extend<{ app: Page }>({
       const app = context.pages()[0]!
       const errors: string[] = []
       app.on('pageerror', (e) => errors.push(e.message))
+      // As the shared fixture. The manifest's syntax errors are not: the test breaks the manifest on purpose, and its reading is checked there.
+      app.on('console', (m) => m.type() === 'error' && !/status of 4\d\d|^Manifest: /.test(m.text()) && errors.push(m.text()))
       await use(app)
       await context.close()
       expect(errors, 'errors in the browser').toEqual([])
