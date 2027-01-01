@@ -32,7 +32,6 @@ function Connect({ id }: { id: string }) {
   const status = useQuery({ ...statusQuery(id), staleTime: 0 })
   const effective = useQuery(effectiveQuery(id))
   const credentials = useQuery(credentialsQuery)
-  const start = useStartSession()
   const [again, setAgain] = React.useState(false)
   // A saved password may not go to every address, such as one added later.
   const [answer, setAnswer] = React.useState<'saved' | 'enter'>()
@@ -50,7 +49,6 @@ function Connect({ id }: { id: string }) {
   const ask = saved && missing.length > 0 && !answer
   const direct = saved && !ask && answer !== 'enter'
   const hidpi = effective.data?.options.hidpi ?? true
-  const { mutate } = start
   const begun = React.useRef(false)
   // What the page does by itself is decided once, with the first fresh news
   // about the sessions. A later change, such as a session that somebody starts
@@ -64,6 +62,13 @@ function Connect({ id }: { id: string }) {
       connect: direct && open.length === 0,
     })
   }
+  // This page can outlive a start that was given up: it stays until the code of
+  // the next one is there. Back again, it must not say that it still connects.
+  const start = useStartSession(() => {
+    begun.current = false
+    setDecided((d) => d && { ...d, connect: false })
+  })
+  const { mutate } = start
   const back = decided?.back
   React.useEffect(() => {
     if (back) navigate(sessionPath(back), { replace: true })
