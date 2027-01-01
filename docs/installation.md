@@ -83,6 +83,7 @@ Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one 
 limit the size that ViewPort asks for. A machine that does not take that size and keeps
 its own can be larger, and needs more memory. The log of the server says the size each
 machine sends, as "desktop size". A raised limit needs more: about 700 MB for each
-desktop of 4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates: the graphics part alone was measured at up to 497 MB and
-1.3 GB, and the rest is room for everything else. A session uses the processor only
-while something moves. See [Performance](performance.md).
+desktop of 4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates:
+the graphics part alone was measured at up to 497 MB and 1.3 GB, and the rest is room
+for everything else. A session uses the processor only while something moves. See
+[Performance](performance.md).
