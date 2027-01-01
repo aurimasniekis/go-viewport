@@ -56,10 +56,10 @@ Dock**.
 An app of a connection:
 
 - goes straight back to its one open session and takes it over. If several are
-  open, it asks what to do: **Go back to it** opens one of them, and **Open
-  another one** starts a new one. If none is open, it connects as the page of the
-  connection does: at once with a saved password, otherwise it asks for the
-  password.
+  open, it lists them, each with the time it was opened, the user on the machine
+  and its state. Choose one to go back to it, or tap **Open another one** to
+  start a new one. If none is open, it connects as the page of the connection
+  does: at once with a saved password, otherwise it asks for the password.
 - stays with its connection. Closing a session leads back to the connection, not
   to the library.
 - opens the library outside the app, in a window of the browser.
