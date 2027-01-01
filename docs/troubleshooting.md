@@ -49,6 +49,9 @@ explains every text of the line.
 4. **"nothing received"** while something plays: the machine sends nothing. On
    Windows, look whether "Remote Audio" is its output and not muted. For a Mac see
    [below](#remote-desktop-of-a-mac-macrdp).
+   **"blocks could not be decoded"**: sound arrives, but in a codec ViewPort cannot
+   read. Please [open an issue](https://github.com/aurimasniekis/go-viewport/issues)
+   with the line.
 5. **"Waiting for a click"**: click or tap into the desktop once.
 6. **"Needs HTTPS"**: open ViewPort over HTTPS.
 7. **"Muted"** or **"Playing"** and still silence: look at mute and volume in the
@@ -68,9 +71,12 @@ statistics of the toolbar say "Encoded by: The machine (H.264)". Without HTTPS, 
 a browser that cannot do it, every session wants a fast line and at least two
 processor cores.
 
-**No sound from macrdp**, and the statistics say "nothing received": use macrdp 0.17.1
-or later. Before, its sound could stay silent for a whole session after the
-size of the desktop changed, and ViewPort changes it. macrdp also needs the
+**No sound from macrdp**, and the statistics say "nothing received": look at the
+version of macrdp first. Before 0.17.1 its sound could stay silent for a whole session
+after the size of the desktop changed, and ViewPort changes it
+([release history](https://github.com/clintcan/macrdp/blob/main/docs/release-history.md),
+#368). 0.17.1 and later do
+not have that fault. macrdp also needs the
 permission for screen recording, and sends nothing while the Mac is silent.
 
 ## Looking closer

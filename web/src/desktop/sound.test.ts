@@ -35,6 +35,13 @@ function block(rate = 44100) {
   return m
 }
 
+const made: Sound[] = []
+function open() {
+  const sound = new Sound()
+  made.push(sound)
+  return sound
+}
+
 const settled = () => new Promise((done) => setTimeout(done))
 
 beforeEach(() => {
@@ -46,10 +53,14 @@ beforeEach(() => {
   vi.stubGlobal('AudioContext', FakeContext)
   vi.stubGlobal('AudioWorkletNode', FakeNode)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  // The page remembers who is heard.
+  made.splice(0).forEach((s) => s.close())
+  vi.unstubAllGlobals()
+})
 
 test('plays once it is ready', async () => {
-  const sound = new Sound()
+  const sound = open()
   expect(sound.state).toBe('idle')
   sound.play(block())
   expect(sound.state).toBe('idle')
@@ -61,7 +72,7 @@ test('plays once it is ready', async () => {
 
 test.each(['suspended', 'interrupted'] as const)('waits for a click while %s', async (state) => {
   first = state
-  const sound = new Sound()
+  const sound = open()
   const blocked = vi.fn()
   sound.onBlocked = blocked
   sound.play(block())
@@ -75,7 +86,7 @@ test.each(['suspended', 'interrupted'] as const)('waits for a click while %s', a
 })
 
 test('a call on the phone interrupts it, and a tap brings it back', async () => {
-  const sound = new Sound()
+  const sound = open()
   sound.play(block())
   await settled()
   contexts[0]!.to('interrupted')
@@ -87,7 +98,7 @@ test('a call on the phone interrupts it, and a tap brings it back', async () => 
 test('an iPhone on silent plays it, and keeps its music while this is muted', async () => {
   const session = { type: 'auto' }
   vi.stubGlobal('navigator', { audioSession: session })
-  const sound = new Sound()
+  const sound = open()
   sound.setVolume(1)
   expect(session.type).toBe('auto')
   sound.play(block())
@@ -100,9 +111,24 @@ test('an iPhone on silent plays it, and keeps its music while this is muted', as
   expect(session.type).toBe('auto')
 })
 
+test('one muted or closed desktop does not silence another on silent', async () => {
+  const session = { type: 'auto' }
+  vi.stubGlobal('navigator', { audioSession: session })
+  const [first, second] = [open(), open()]
+  first.play(block())
+  second.setVolume(0)
+  expect(session.type).toBe('playback')
+  second.play(block())
+  expect(session.type).toBe('playback')
+  second.close()
+  expect(session.type).toBe('playback')
+  first.setVolume(0)
+  expect(session.type).toBe('auto')
+})
+
 test('says that it needs HTTPS', async () => {
   vi.stubGlobal('isSecureContext', false)
-  const sound = new Sound()
+  const sound = open()
   sound.play(block())
   await settled()
   expect(sound.state).toBe('insecure')
@@ -112,7 +138,7 @@ test('says that it needs HTTPS', async () => {
 test('says that the browser cannot play it', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   module = () => Promise.reject(new Error('no worklet'))
-  const sound = new Sound()
+  const sound = open()
   sound.play(block())
   await settled()
   expect(sound.state).toBe('failed')
@@ -137,4 +163,6 @@ test('the statistics name the first thing in the way', () => {
   expect(soundLine(some, 'failed', false)).toBe('The browser cannot play it: PCM 44.1 kHz stereo, 12 blocks')
   expect(soundLine(some, 'playing', false)).toBe('Playing: PCM 44.1 kHz stereo, 12 blocks')
   expect(soundLine(some, 'playing', true)).toBe('Muted: PCM 44.1 kHz stereo, 12 blocks')
+  expect(soundLine({ ...r, undecoded: 3 }, 'idle', false)).toBe('PCM 44.1 kHz stereo, 3 blocks could not be decoded')
+  expect(soundLine({ ...some, undecoded: 3 }, 'playing', false)).toBe('Playing: PCM 44.1 kHz stereo, 12 blocks, 3 blocks could not be decoded')
 })

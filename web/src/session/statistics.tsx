@@ -19,6 +19,9 @@ export function StatisticsOverlay({ client, state, muted }: { client: DesktopCli
   }, [client])
   const { remote: r, rtt, drawMs } = client.measured
   const s = state.session
+  // A policy can take sound away during a session. The server drops it then,
+  // while the machine still sends.
+  const dropped = s?.options && s.options.options.audio !== 'local'
   const ms = (v: number | undefined) => (v === undefined ? '–' : `${v.toFixed(v < 10 ? 1 : 0)} ms`)
   const total = rtt === undefined ? undefined : rtt + (r.rdp_rtt_ms ?? 0) + (r.encode_ms ?? 0) + drawMs
   const rows: [string, string][] = [
@@ -34,7 +37,7 @@ export function StatisticsOverlay({ client, state, muted }: { client: DesktopCli
     ['Drawing', ms(drawMs)],
     ['Delay (estimated)', ms(total)],
     ['Saving bandwidth', r.saving ? 'Yes' : 'No'],
-    ['Sound', soundLine(r.sound, client.sound.state, muted)],
+    ['Sound', soundLine(dropped ? null : r.sound, client.sound.state, muted)],
     ['Reconnects', String(s?.reconnects ?? 0)],
   ]
   return (

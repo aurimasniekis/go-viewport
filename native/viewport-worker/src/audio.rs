@@ -1,6 +1,7 @@
 //! Sound of the remote machine, handed on as plain PCM.
 
 use std::borrow::Cow;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ironrdp_client::config::ConfigBuilder;
@@ -26,6 +27,8 @@ pub struct Report {
     rate: u32,
     channels: u16,
     blocks: u64,
+    /// Blocks that arrived and gave no samples.
+    undecoded: u64,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
@@ -48,11 +51,37 @@ struct Shared {
     /// The dynamic channel plays. A machine that sends on both is heard once.
     dynamic: bool,
     report: Report,
+    /// The last agreement each channel logged, and the lines left for the
+    /// session: the machine decides how often it agrees anew.
+    logged: Vec<(&'static str, String)>,
+    lines: u8,
+}
+
+const MAX_LINES: u8 = 20;
+
+impl Shared {
+    fn may_log(&mut self) -> bool {
+        let may = self.lines < MAX_LINES;
+        self.lines += u8::from(may);
+        may
+    }
+
+    /// Whether this agreement says something new.
+    fn news(&mut self, channel: &'static str, result: String) -> bool {
+        match self.logged.iter_mut().find(|(of, _)| *of == channel) {
+            Some((_, last)) if *last == result => return false,
+            Some((_, last)) => *last = result,
+            None => self.logged.push((channel, result)),
+        }
+        self.may_log()
+    }
 }
 
 impl Sound {
     pub fn new(out: Out, low_bandwidth: bool) -> Self {
-        Self(Arc::new(Mutex::new(Shared { out, low_bandwidth, dynamic: false, report: Report::default() })))
+        let report = Report::default();
+        let shared = Shared { out, low_bandwidth, dynamic: false, report, logged: Vec::new(), lines: 0 };
+        Self(Arc::new(Mutex::new(shared)))
     }
 
     pub fn report(&self) -> Report {
@@ -64,7 +93,7 @@ impl Sound {
     }
 
     fn channel(&self, name: &'static str) -> Box<Channel> {
-        Box::new(Channel { sound: self.clone(), name, decoder: None })
+        Box::new(Channel { sound: self.clone(), name, decoder: None, warned: AtomicBool::new(false) })
     }
 
     /// Registers what a machine needs to send sound. Windows 8 and later try the
@@ -88,6 +117,8 @@ struct Channel {
     sound: Sound,
     name: &'static str,
     decoder: Option<(AudioFormat, AudioDecoder)>,
+    /// A block of this agreement could not be decoded, and the log says so.
+    warned: AtomicBool,
 }
 
 impl Channel {
@@ -95,6 +126,7 @@ impl Channel {
         self.name == DVC_CHANNEL_NAME
     }
 
+    /// Nothing when the block cannot be decoded.
     fn decode<'a>(&mut self, format: &AudioFormat, data: Cow<'a, [u8]>) -> Option<Cow<'a, [u8]>> {
         if is_pcm16(format) {
             return Some(data);
@@ -183,7 +215,11 @@ impl RdpsndClientHandler for Channel {
     fn choose_formats(&self, offered: &[AudioFormat]) -> Vec<AudioFormat> {
         let mut shared = self.sound.lock();
         let chosen = choose(offered, shared.low_bandwidth);
-        tracing::info!(channel = self.name, chosen = %list(&chosen), offered = %list(offered), "sound");
+        let (chosen_list, offered_list) = (list(&chosen), list(offered));
+        if shared.news(self.name, format!("{chosen_list}; {offered_list}")) {
+            tracing::info!(channel = self.name, chosen = %chosen_list, offered = %offered_list, "sound");
+        }
+        self.warned.store(false, Ordering::Relaxed);
         let mut codecs: Vec<_> = Vec::new();
         for name in offered.iter().map(codec) {
             if !codecs.contains(&name) && codecs.len() < 16 {
@@ -208,7 +244,18 @@ impl RdpsndClientHandler for Channel {
         } else if shared.dynamic {
             return;
         }
-        let Some(data) = self.decode(format, data).filter(|d| !d.is_empty()) else { return };
+        if data.is_empty() {
+            return;
+        }
+        let Some(data) = self.decode(format, data).filter(|d| !d.is_empty()) else {
+            shared.report.undecoded += 1;
+            shared.report.channel = self.name;
+            shared.report.set_format(format);
+            if !self.warned.swap(true, Ordering::Relaxed) && shared.may_log() {
+                tracing::warn!(channel = self.name, codec = %codec(format), "sound that cannot be decoded");
+            }
+            return;
+        };
         let report = &mut shared.report;
         report.state = State::Agreed;
         report.channel = self.name;
@@ -452,7 +499,7 @@ mod tests {
             report,
             serde_json::json!({
                 "state": "agreed", "channel": "AUDIO_PLAYBACK_DVC", "offered": ["AAC", "PCM"],
-                "codec": "PCM", "rate": 44_100, "channels": 2, "blocks": 1,
+                "codec": "PCM", "rate": 44_100, "channels": 2, "blocks": 1, "undecoded": 0,
             })
         );
     }
@@ -493,6 +540,34 @@ mod tests {
         assert!(played.len() > 80_000);
         assert!(played.iter().zip(&tone).all(|(a, b)| (i32::from(*a) - i32::from(*b)).abs() < 1500));
         assert_eq!(machine.sound.report().codec, "MS ADPCM");
+    }
+
+    #[test]
+    fn counts_the_blocks_it_cannot_decode() {
+        let adpcm = ms_adpcm_format(2, 44_100, 2048);
+        let mut machine = Machine::new("local", vec![adpcm], None);
+        for _ in 0..3 {
+            machine.play_dynamic(vec![0xff; 5]);
+        }
+        assert!(machine.heard().is_empty());
+        let report = machine.sound.report();
+        assert_eq!((report.blocks, report.undecoded, report.codec.as_str()), (0, 3, "MS ADPCM"));
+        // One warning for the agreement.
+        assert_eq!(machine.sound.lock().lines, 2);
+    }
+
+    #[test]
+    fn logs_an_agreement_only_when_it_is_news_and_not_without_end() {
+        let sound = config("local").1;
+        let channel = sound.channel("rdpsnd");
+        for _ in 0..3 {
+            channel.choose_formats(&[pcm(44_100, 2)]);
+        }
+        assert_eq!(sound.lock().lines, 1);
+        for i in 0..100 {
+            channel.choose_formats(&[pcm(22_050 + i, 2)]);
+        }
+        assert_eq!(sound.lock().lines, MAX_LINES);
     }
 
     #[test]

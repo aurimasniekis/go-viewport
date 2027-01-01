@@ -8,6 +8,8 @@ export interface SoundReport {
   rate: number
   channels: number
   blocks: number
+  /** Blocks that arrived and gave no samples. */
+  undecoded?: number
 }
 
 /** How far it comes in this browser. `idle`: nothing arrived yet, or it is being prepared. */
@@ -20,7 +22,8 @@ export function soundLine(r: SoundReport | null | undefined, playing: Playing, m
   if (r.state === 'none') return 'The machine offers none'
   if (r.state === 'no_format') return `No common format: the machine offers ${r.offered.join(', ') || 'nothing'}`
   const format = `${r.codec} ${r.rate / 1000} kHz ${r.channels === 1 ? 'mono' : 'stereo'}`
-  if (!r.blocks) return `${format}, nothing received`
+  const lost = r.undecoded ? `${r.undecoded} blocks could not be decoded` : ''
+  if (!r.blocks) return `${format}, ${lost || 'nothing received'}`
   const what = {
     idle: 'Starting',
     insecure: 'Needs HTTPS',
@@ -28,8 +31,11 @@ export function soundLine(r: SoundReport | null | undefined, playing: Playing, m
     waiting: 'Waiting for a click',
     playing: muted ? 'Muted' : 'Playing',
   }[playing]
-  return `${what}: ${format}, ${r.blocks} blocks`
+  return `${what}: ${format}, ${r.blocks} blocks${lost && `, ${lost}`}`
 }
+
+/** The open sounds of the page that are not muted. */
+const audible = new Set<Sound>()
 
 /** Sound plays the audio of the remote machine. Browsers start it only after a click or a key. */
 export class Sound {
@@ -100,6 +106,7 @@ export class Sound {
       // No sound is not worth an error in the way of the desktop. The statistics say it.
       console.warn('sound cannot be played', e)
       this.broken = 'failed'
+      this.claim()
       this.onBlocked(false)
     }
   }
@@ -112,11 +119,14 @@ export class Sound {
   /**
    * An iPhone with its switch on silent mutes the sound of a page that does not
    * say it plays something (bugs.webkit.org/show_bug.cgi?id=251532). Saying so
-   * stops music of other apps, so not while this is muted.
+   * stops music of other apps, so only while a sound is heard. The page has one
+   * such session, and several desktops.
    */
   private claim() {
     const session = (navigator as { audioSession?: { type: string } }).audioSession
-    if (session) session.type = this.context && this.volume > 0 ? 'playback' : 'auto'
+    if (this.context && !this.broken && this.volume > 0) audible.add(this)
+    else audible.delete(this)
+    if (session) session.type = audible.size ? 'playback' : 'auto'
   }
 
   setVolume(v: number) {
