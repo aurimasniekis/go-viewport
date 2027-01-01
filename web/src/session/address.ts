@@ -46,22 +46,31 @@ const START = 'viewport.app.start'
 
 /**
  * The manifest of a connection starts its app at /connect/<id>?app=1. Except on
- * an iPhone or iPad, the mark alone tells that app from a window that a link opened at the same connection, such
- * as the library's. It is read once and taken out of the address, so that no
- * copied link has it. Single sign-on leaves the app and comes back, so the
- * answer is kept.
+ * an iPhone or iPad, the mark alone tells that app from a window that a link
+ * opened at the same connection, such as the library's. It is read once and
+ * taken out of the address, so that no copied link has it. Single sign-on leaves
+ * the app and comes back, so the answer is kept.
+ *
+ * Android empties the storage of a window that the system closed and brings it
+ * back where it was. Only the app of a connection makes the addresses of its
+ * session and its sign-in, so they count without the mark. Brought back at
+ * /connect/<id>, that app cannot be told from a link, and asks.
  */
 function begin() {
   const url = new URL(location.href)
-  const [, id, install] = /^\/connect\/([^/]+)(\/install)?$/.exec(url.pathname) ?? []
+  const [, id, rest] = /^\/connect\/([^/]+)(\/install|\/sign-in|\/session\/[^/]+)?$/.exec(url.pathname) ?? []
+  const install = rest === '/install'
   const marked = !install && url.searchParams.get('app') === '1'
-  if (installed() && read(KEY) === null) {
+  // The mark also wins in a window that a link had opened before. Elsewhere than
+  // at a connection it names none, and changes nothing.
+  if (installed() && ((marked && id) || read(KEY) === null)) {
     const iphone = (navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios')
     if (iphone) write(START, url.pathname)
     // An iPhone or iPad may have saved the address of the connection, or of its
     // install page, without the mark. This rests on iOS not opening links inside
     // of apps on the Home Screen: a window that starts there is that app.
-    write(KEY, (marked || iphone ? id : undefined) ?? '')
+    const own = marked || iphone || (!!rest && !install)
+    write(KEY, (own ? id : undefined) ?? '')
   }
   if (marked) {
     url.searchParams.delete('app')

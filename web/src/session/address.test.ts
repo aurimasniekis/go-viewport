@@ -27,8 +27,9 @@ describe('the app of a connection', () => {
     expect(a.appConnection()).toBe('con_1')
     expect(address()).toBe('/connect/con_1')
     // A reload, or the way back from the sign-in, has no mark any more.
-    for (const path of ['/connect/con_1', '/connect/con_1/session/ses_1', '/sign-in?sso_error=denied', '/connect/con_2?app=1'])
+    for (const path of ['/connect/con_1', '/connect/con_1/session/ses_1', '/sign-in?sso_error=denied', '/?app=1', '/connect/con_2'])
       expect((await load(path)).appConnection(), path).toBe('con_1')
+    expect((await load('/connect/con_2?app=1')).appConnection()).toBe('con_2')
   })
 
   it('is known in a window that a browser says is one of its own', async () => {
@@ -36,14 +37,34 @@ describe('the app of a connection', () => {
     expect((await load('/connect/con_1?app=1')).appConnection()).toBe('con_1')
   })
 
-  it.each(['/', '/?app=1', '/connect/con_1', '/connect/con_1?app=0', '/connect/con_1/install', '/connect/con_1/install?app=1', '/connect/con_1/session/ses_1?app=1'])(
-    'is not a window that a link opened at %s, also later',
+  it.each(['/', '/?app=1', '/connect/con_1', '/connect/con_1?app=0', '/connect/con_1/install', '/connect/con_1/install?app=1'])(
+    'is not a window that a link opened at %s, also after a reload, until it is started with the mark',
     async (path) => {
       app()
       expect((await load(path)).appConnection()).toBeUndefined()
-      expect((await load('/connect/con_1?app=1')).appConnection()).toBeUndefined()
+      expect((await load('/connect/con_1')).appConnection()).toBeUndefined()
+      expect((await load('/connect/con_1?app=1')).appConnection()).toBe('con_1')
     },
   )
+
+  // Android brings back a window that the system closed with its storage empty.
+  it.each(['/connect/con_1/session/ses_1', '/connect/con_1/sign-in?next=%2Fconnect%2Fcon_1'])('is known again by %s, which only it makes', async (path) => {
+    app(ANDROID)
+    const a = await load(path)
+    expect(a.appConnection()).toBe('con_1')
+    expect(a.homePath()).toBe('/connect/con_1')
+  })
+
+  it.each(['/', '/connect/con_1', '/session/ses_1'])('leaves the addresses of session and sign-in unmade in a window opened at %s', async (path) => {
+    app(ANDROID)
+    const a = await load(path)
+    expect(a.sessionPath('ses_1')).toBe('/session/ses_1')
+    expect(a.signInPath()).toBe('/sign-in')
+  })
+
+  it.each(['/connect/con_1/session/ses_1', '/connect/con_1/sign-in'])('is not a tab at %s', async (path) => {
+    expect((await load(path)).appConnection()).toBeUndefined()
+  })
 
   it('is not a tab, whose address loses the mark and nothing else', async () => {
     const a = await load('/connect/con_1?x=2&app=1#y')
