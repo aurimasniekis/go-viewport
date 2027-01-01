@@ -94,8 +94,16 @@ docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t viewport:dev .
 
 # The archives of a release in dist/, without publishing (needs goreleaser).
+# Only this machine's worker can be built here. Where another one is missing,
+# its archive gets a script that says so.
 .PHONY: release-check
-release-check:
+release-check: worker
+	@here=$$($(GO) env GOHOSTOS)-$$($(GO) env GOHOSTARCH); \
+	for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do \
+		mkdir -p workers/$$p; f=workers/$$p/viewport-worker; \
+		if [ $$p = $$here ]; then cp bin/viewport-worker $$f; \
+		elif [ ! -e $$f ]; then printf '#!/bin/sh\necho "no worker for %s: made by make release-check" >&2\nexit 1\n' $$p > $$f; chmod 0755 $$f; fi; \
+	done
 	goreleaser release --snapshot --clean
 
 # A consistent copy of the database, also while the server runs. It uses the
