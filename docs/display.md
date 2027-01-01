@@ -14,8 +14,22 @@ the panel says so.
 in its real size, by width or by height. On top you can zoom and move the picture.
 
 **High-density screens** get a desktop with as many pixels as the screen has, and
-the machine is asked for larger text. xrdp ignores that wish, so things look small
-there; turn the option off for such a machine.
+the machine is asked for larger text. A server which ignores that wish, such as
+xrdp, shows things smaller; turn the option off for such a machine. On a phone,
+see also the room below.
+
+**Room on a phone.** Windows cannot be used at the size of a phone. So a phone
+gets a desktop with more room than its screen has: 2x at first, or 1x (as the
+screen), 1.5x or 3x. The picture is fitted to the screen, and you pinch to zoom
+in. This acts only on phones, and only while the size follows the window. A phone
+is a device with a finger as its main pointer and a screen whose short side is
+below 600 points. Tablets and computers are not affected.
+
+The picture has as many pixels as the screen or as the room asks for, whichever
+is more, and the machine is asked for text of the matching size. On a screen of
+density 3 at 2x that is the same data as before, with text at 150 % instead of
+300 %. Text is never below 100 %. A server which ignores that wish, such as xrdp,
+shows things smaller.
 
 **The largest desktop** is limited by the connection's option and by the policy,
 3840 × 2160 at first.

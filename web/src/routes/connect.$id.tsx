@@ -49,7 +49,8 @@ function Connect({ id }: { id: string }) {
   const missing = status.data?.saved_login_missing ?? []
   const ask = saved && missing.length > 0 && !answer
   const direct = saved && !ask && answer !== 'enter'
-  const hidpi = effective.data?.options.hidpi ?? true
+  const hidpi = effective.data?.options.hidpi
+  const phone_room = effective.data?.options.phone_room
   const begun = React.useRef(false)
   // What the page does by itself is decided once, with the first fresh news
   // about the sessions. A later change, such as a session that somebody starts
@@ -78,8 +79,8 @@ function Connect({ id }: { id: string }) {
   React.useEffect(() => {
     if (!connect || !direct || closed || begun.current || (open.length > 0 && !again)) return
     begun.current = true
-    mutate({ connection_id: id, hidpi })
-  }, [connect, direct, closed, open.length, again, mutate, id, hidpi])
+    mutate({ connection_id: id, hidpi, phone_room })
+  }, [connect, direct, closed, open.length, again, mutate, id, hidpi, phone_room])
   const resume = () => {
     setClosedByHand(false)
     setClosed(false)
@@ -207,7 +208,7 @@ function Connect({ id }: { id: string }) {
                 Connect
               </Button>
             ) : start.isError ? (
-              <ErrorState title="The session could not be opened" error={start.error} onRetry={() => mutate({ connection_id: id, hidpi })} />
+              <ErrorState title="The session could not be opened" error={start.error} onRetry={() => mutate({ connection_id: id, hidpi, phone_room })} />
             ) : (
               <div role="status" className="flex items-center gap-3">
                 <Spinner label="" /> Connecting…
@@ -222,7 +223,7 @@ function Connect({ id }: { id: string }) {
               rememberAtFirst={missing.length > 0}
               busy={start.isPending}
               error={start.isError ? errorMessage(start.error) : undefined}
-              onSubmit={(v) => mutate({ connection_id: id, hidpi, ...v })}
+              onSubmit={(v) => mutate({ connection_id: id, hidpi, phone_room, ...v })}
             >
               {missing.length > 0 && <Text>Enter the password and remember it, so that it also goes to {missing.join(', ')}.</Text>}
             </SignInForm>

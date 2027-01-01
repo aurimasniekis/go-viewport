@@ -4,6 +4,11 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- **Phones**: the desktop of a phone is now twice the size of its screen, so that
+  Windows can be used; pinch to zoom in. The new option "Room on a phone" has 1x,
+  1.5x, 2x (the default) and 3x. Tablets and computers are not affected. A server
+  which ignores the wish for larger text, such as xrdp, shows things smaller.
+  API: options have the new field `phone_room`
 - The page of a connection lists all your open sessions on it when there are
   several, each with its time, user and state, and you choose the one to go back to.
   Before, it offered only one of them
