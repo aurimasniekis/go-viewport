@@ -7,7 +7,8 @@ This project follows [Semantic Versioning](https://semver.org).
 - **Apps**: ViewPort and each connection can be installed as an app, with an icon of
   its own. On an iPhone or iPad, tap Share, then Add to Home Screen. An app of a
   connection goes back to its open session and takes it over, and stays with its
-  connection. The library opens outside of it
+  connection. The library opens outside of it. In an app on an iPhone or iPad,
+  files that you save go through the share sheet, at most 100 MiB
 - Changing the order of favorites twice in a row keeps both changes, and a change
   that fails says so
 - API: `position` of a favorite is its place among the favorites you see, from 1,

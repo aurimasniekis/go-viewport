@@ -111,6 +111,7 @@ function Steps({ kind, library }: { kind: Kind; library?: boolean }) {
                 </>
               )}
             </li>
+            <li>If you see View More, tap it. On an iPad you need this.</li>
             <li>Scroll down the list and tap Add to Home Screen.{kind === 'ios-safari' && ' If it is not there, tap Edit Actions at the end of the list and add it.'}</li>
             <li>{kind === 'ios-safari' ? 'If you see Open as Web App, turn it on. Then tap Add.' : 'Tap Add.'}</li>
           </ol>

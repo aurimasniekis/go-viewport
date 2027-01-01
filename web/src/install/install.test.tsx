@@ -64,9 +64,9 @@ describe('a browser that cannot be asked', () => {
   })
 
   it.each([
-    [UA.iphone, ['Page Menu', 'bottom of the screen, left of the address', 'Edit Actions', 'Open as Web App']],
-    [UA.iphoneChrome, ['right of the address bar', 'open this page in Safari']],
-    [UA.iphoneFirefox, ['share menu of this browser', 'open this page in Safari']],
+    [UA.iphone, ['Page Menu', 'bottom of the screen, left of the address', 'View More', 'Edit Actions', 'Open as Web App']],
+    [UA.iphoneChrome, ['right of the address bar', 'View More', 'open this page in Safari']],
+    [UA.iphoneFirefox, ['share menu of this browser', 'View More', 'open this page in Safari']],
   ])('gives the steps of the browser on the iPhone', (userAgent, says) => {
     browser({ userAgent })
     const { container } = show()
