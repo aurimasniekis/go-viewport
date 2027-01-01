@@ -23,6 +23,8 @@ This project follows [Semantic Versioning](https://semver.org).
   also when you change the order
 - API: `PUT /favorites` only puts favorites in order and adds to them. It no longer
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
+- API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
+  a file
 
 ## 0.1.0 - 2027-01-01
 
