@@ -44,6 +44,7 @@ import { Route as AppSettingsTerraformRouteImport } from './routes/_app.settings
 import { Route as AppSettingsTokensRouteImport } from './routes/_app.settings.tokens'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app.settings.users'
 import { Route as AppSettingsWebhooksRouteImport } from './routes/_app.settings.webhooks'
+import { Route as ConnectIdInstallRouteImport } from './routes/connect.$id_.install'
 import { Route as ConnectIdSignInRouteImport } from './routes/connect.$id_.sign-in'
 import { Route as ConnectIdSessionSessionRouteImport } from './routes/connect.$id_.session.$session'
 
@@ -221,6 +222,11 @@ const AppSettingsWebhooksRoute = AppSettingsWebhooksRouteImport.update({
   path: '/webhooks',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const ConnectIdInstallRoute = ConnectIdInstallRouteImport.update({
+  id: '/connect/$id_/install',
+  path: '/connect/$id/install',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConnectIdSignInRoute = ConnectIdSignInRouteImport.update({
   id: '/connect/$id_/sign-in',
   path: '/connect/$id/sign-in',
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/settings/tokens': typeof AppSettingsTokensRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id/install': typeof ConnectIdInstallRoute
   '/connect/$id/sign-in': typeof ConnectIdSignInRoute
   '/connect/$id/session/$session': typeof ConnectIdSessionSessionRoute
 }
@@ -305,6 +312,7 @@ export interface FileRoutesByTo {
   '/settings/tokens': typeof AppSettingsTokensRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id/install': typeof ConnectIdInstallRoute
   '/connect/$id/sign-in': typeof ConnectIdSignInRoute
   '/connect/$id/session/$session': typeof ConnectIdSessionSessionRoute
 }
@@ -345,6 +353,7 @@ export interface FileRoutesById {
   '/_app/settings/tokens': typeof AppSettingsTokensRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id_/install': typeof ConnectIdInstallRoute
   '/connect/$id_/sign-in': typeof ConnectIdSignInRoute
   '/connect/$id_/session/$session': typeof ConnectIdSessionSessionRoute
 }
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/settings/users'
     | '/settings/webhooks'
+    | '/connect/$id/install'
     | '/connect/$id/sign-in'
     | '/connect/$id/session/$session'
   fileRoutesByTo: FileRoutesByTo
@@ -423,6 +433,7 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/settings/users'
     | '/settings/webhooks'
+    | '/connect/$id/install'
     | '/connect/$id/sign-in'
     | '/connect/$id/session/$session'
   id:
@@ -462,6 +473,7 @@ export interface FileRouteTypes {
     | '/_app/settings/tokens'
     | '/_app/settings/users'
     | '/_app/settings/webhooks'
+    | '/connect/$id_/install'
     | '/connect/$id_/sign-in'
     | '/connect/$id_/session/$session'
   fileRoutesById: FileRoutesById
@@ -472,6 +484,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   ConnectIdRoute: typeof ConnectIdRoute
   SessionIdRoute: typeof SessionIdRoute
+  ConnectIdInstallRoute: typeof ConnectIdInstallRoute
   ConnectIdSignInRoute: typeof ConnectIdSignInRoute
   ConnectIdSessionSessionRoute: typeof ConnectIdSessionSessionRoute
 }
@@ -723,6 +736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsWebhooksRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/connect/$id_/install': {
+      id: '/connect/$id_/install'
+      path: '/connect/$id/install'
+      fullPath: '/connect/$id/install'
+      preLoaderRoute: typeof ConnectIdInstallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/connect/$id_/sign-in': {
       id: '/connect/$id_/sign-in'
       path: '/connect/$id/sign-in'
@@ -824,6 +844,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   ConnectIdRoute: ConnectIdRoute,
   SessionIdRoute: SessionIdRoute,
+  ConnectIdInstallRoute: ConnectIdInstallRoute,
   ConnectIdSignInRoute: ConnectIdSignInRoute,
   ConnectIdSessionSessionRoute: ConnectIdSessionSessionRoute,
 }

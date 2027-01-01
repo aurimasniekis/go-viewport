@@ -6,6 +6,8 @@ export interface AppManifest {
   icons: { src: string; sizes: string }[]
 }
 
+export const manifestPath = (id: string) => `/api/v1/connections/${encodeURIComponent(id)}/manifest`
+
 /**
  * While shown, the document is that of this connection's app: a browser reads
  * these tags when somebody installs the page or adds it to a Home Screen. They
@@ -17,7 +19,7 @@ export function useAppTags(id: string, manifest: AppManifest | undefined) {
     const icon = manifest.icons.find((i) => i.sizes === '180x180')
     const undo = [
       // The manifest is only for who is signed in.
-      replace('link[rel="manifest"]', { rel: 'manifest', crossorigin: 'use-credentials', href: `/api/v1/connections/${encodeURIComponent(id)}/manifest` }),
+      replace('link[rel="manifest"]', { rel: 'manifest', crossorigin: 'use-credentials', href: manifestPath(id) }),
       icon && replace('link[rel="apple-touch-icon"]', { rel: 'apple-touch-icon', href: icon.src }),
       replace('meta[name="apple-mobile-web-app-title"]', { name: 'apple-mobile-web-app-title', content: manifest.short_name }),
     ]
