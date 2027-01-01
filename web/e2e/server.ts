@@ -6,6 +6,9 @@ import path from 'node:path'
 const BIN = process.env.VIEWPORT_BIN ?? path.resolve('../bin/viewport')
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' }
 
+/** The one-time token of the first administrator stays in the log until it is used; nothing that is kept has it. */
+export const masked = (log: string) => log.replace(/(setup_token\W+)[^\s"]+/g, '$1<masked>')
+
 const running = new Set<ChildProcess>()
 // A worker that dies must not leave servers behind.
 process.on('exit', () => running.forEach((c) => c.kill('SIGKILL')))
@@ -61,8 +64,8 @@ export async function startServer(name: string, { env = {}, keep = false, admin 
   child.on('exit', () => running.delete(child))
   const deadline = Date.now() + 15_000
   for (;;) {
-    if (child.exitCode !== null) throw new Error(`the server ended with ${child.exitCode}:\n${log().slice(-3000)}`)
-    if (Date.now() > deadline) throw new Error(`the server is not ready:\n${log().slice(-3000)}`)
+    if (child.exitCode !== null) throw new Error(`the server ended with ${child.exitCode}:\n${masked(log()).slice(-3000)}`)
+    if (Date.now() > deadline) throw new Error(`the server is not ready:\n${masked(log()).slice(-3000)}`)
     const ok = await fetch(`${url}/readyz`).then((r) => r.ok, () => false)
     if (ok) break
     await new Promise((r) => setTimeout(r, 50))

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import type { Page } from '@playwright/test'
-import { expect, picture, test } from './fixtures'
+import { expect, picture, reload, test } from './fixtures'
 import { arrives, closeDesktop, container, create, desktop, drawn, folder, inside, surface, tool, type } from './rdp'
 
 test.skip(!container, 'VIEWPORT_TEST_CONTAINER is not set; run make test-rdp')
@@ -124,7 +124,7 @@ test('a page that was reloaded comes back to the same desktop', async ({ page })
   await expect(surface(page)).toBeFocused()
   await type(page, 'echo before > a.txt\n')
   await arrives('cat a.txt', /before/)
-  await page.reload()
+  await reload(page)
   await expect.poll(() => drawn(page), { timeout: 20_000 }).toBeGreaterThan(3)
   await page.mouse.click(200, 150)
   await type(page, 'echo after > b.txt\n')

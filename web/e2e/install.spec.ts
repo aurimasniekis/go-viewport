@@ -7,6 +7,8 @@ import { csrf, expect, goodPage, picture, signIn, test } from './fixtures'
 // Only the full Chromium says why a page cannot be installed: the headless
 // shell of the projects answers with an empty list, and a normal context is
 // incognito, which is an error of its own. So a browser with a profile.
+const breaking = new WeakSet<Page>()
+
 const installable = test.extend<{ app: Page }>({
   app: async ({ playwright, baseURL }, use, info) => {
     const profile = await mkdtemp(path.join(tmpdir(), 'viewport-install-'))
@@ -15,8 +17,8 @@ const installable = test.extend<{ app: Page }>({
       const app = context.pages()[0]!
       const errors: string[] = []
       app.on('pageerror', (e) => errors.push(e.message))
-      // As the shared fixture. The manifest's syntax errors are not: the test breaks the manifest on purpose, and its reading is checked there.
-      app.on('console', (m) => m.type() === 'error' && !/status of 4\d\d|^Manifest: /.test(m.text()) && errors.push(m.text()))
+      // As the shared fixture, but not the syntax error of the manifest that a test breaks on purpose.
+      app.on('console', (m) => m.type() === 'error' && !/status of 4\d\d/.test(m.text()) && !(breaking.has(app) && /^Manifest: Line: \d+, column: \d+, Syntax error\.$/.test(m.text())) && errors.push(m.text()))
       await use(app)
       await context.close()
       expect(errors, 'errors in the browser').toEqual([])
@@ -85,9 +87,12 @@ installable('the library can be installed', async ({ app }) => {
 
   // The check has to be able to fail.
   await app.route('**/manifest.webmanifest', (route) => route.fulfill({ contentType: 'application/manifest+json', body: '{' }))
+  breaking.add(app)
   await app.reload()
   await expect(app.locator('link[rel="manifest"]')).toHaveCount(1)
   expect(await installability(app), 'installability of a broken manifest').not.toEqual([])
+  // Not before: the manifest is read after the page has loaded, and the check waits for it.
+  breaking.delete(app)
 })
 
 // A connection's app has a manifest of its own, with the scope of the connection.
