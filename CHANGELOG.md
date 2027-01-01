@@ -7,8 +7,12 @@ This project follows [Semantic Versioning](https://semver.org).
 - **Phones**: the desktop of a phone is now twice the size of its screen, so that
   Windows can be used; pinch to zoom in. The new option "Room on a phone" has 1x,
   1.5x, 2x (the default) and 3x. Tablets and computers are not affected. A server
-  which ignores the wish for larger text, such as xrdp, shows things smaller.
-  API: options have the new field `phone_room`
+  which ignores the wish for larger text, such as xrdp, shows things smaller. On a
+  machine that cannot resize, a change in a running session comes when it connects
+  again. API: options have the new field `phone_room`
+- A desktop that is made smaller to stay within the largest size also asks for
+  smaller text, never below 100 %, so that text keeps its size on the screen. This
+  holds on every device
 - Saving works behind a proxy that compresses answers, such as Nginx with gzip,
   Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and
   every save was refused as if somebody else had changed the thing. This holds
