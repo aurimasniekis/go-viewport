@@ -24,9 +24,8 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.1
 async function visit(path = PAGE) {
   history.pushState(null, '', path)
   vi.resetModules()
-  // As main.tsx does before anything navigates.
-  const { signInPath } = await import('@/session/address')
-  signInPath()
+  // The app is decided as the page loads, before anything navigates.
+  await import('@/session/address')
   history.pushState(null, '', PAGE)
   const { Route } = await import('@/routes/connect.$id_.install')
   const Page = Route.options.component as React.ComponentType

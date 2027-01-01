@@ -19,7 +19,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-// Read before anything navigates: an app is known by where it starts.
 const loginPath = signInPath()
 
 createApplication({

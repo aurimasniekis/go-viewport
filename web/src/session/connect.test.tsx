@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The page of a connection, with the server and the router put aside.
 const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, id: 'con_1' }))
@@ -89,6 +89,75 @@ beforeEach(() => {
   post.mockClear()
   remove.mockClear()
   announce.mockClear()
+})
+
+// With one open session an app takes it over, and a tab asks.
+describe('the app of a connection and a link to it', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    server.open = [{ id: 'ses_1' }]
+  })
+  afterEach(() => {
+    delete (navigator as { standalone?: boolean }).standalone
+    history.pushState(null, '', '/')
+  })
+  const asApp = () => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  const open = async (path: string) => {
+    history.pushState(null, '', path)
+    await visit()
+    await settle()
+  }
+  const asks = async () => {
+    expect(screen.getByRole('link', { name: 'Go back to it' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open another one' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Back to the library' })).toBeVisible()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  }
+  const goesBack = () => expect(navigate).toHaveBeenLastCalledWith('/connect/con_1/session/ses_1', { replace: true })
+
+  it('asks in the library app', async () => {
+    asApp()
+    history.pushState(null, '', '/')
+    vi.resetModules()
+    await import('@/session/address')
+    await open('/connect/con_1')
+    await asks()
+  })
+
+  it('asks in an app window that a link opened', async () => {
+    asApp()
+    await open('/connect/con_1')
+    await asks()
+  })
+
+  it('asks in a tab, also with the mark', async () => {
+    await open('/connect/con_1?app=1')
+    await asks()
+    expect(location.search).toBe('')
+  })
+
+  it('goes straight to the session in the app of the connection, also after a reload', async () => {
+    asApp()
+    await open('/connect/con_1?app=1')
+    goesBack()
+    expect(location.search).toBe('')
+    cleanup()
+    navigate.mockClear()
+    await open('/connect/con_1')
+    goesBack()
+  })
+
+  it('goes straight to the session in the app after signing in', async () => {
+    asApp()
+    // Signed out, the app starts and is sent to the sign-in, which comes back.
+    history.pushState(null, '', '/connect/con_1?app=1')
+    vi.resetModules()
+    await import('@/session/address')
+    history.pushState(null, '', '/connect/con_1/sign-in?next=%2Fconnect%2Fcon_1')
+    await open('/connect/con_1')
+    goesBack()
+  })
 })
 
 describe('the page of a connection', () => {
