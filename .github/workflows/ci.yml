@@ -38,6 +38,7 @@ jobs:
           VIEWPORT_TEST_CONTAINER: viewport-xrdp
         run: |
           # Every run is a process of its own: a certificate stays trusted on one server.
+          pnpm exec playwright test e2e/desktop-probe --project=webkit --reporter=list
           failed=0
           for i in $(seq 1 20); do
             pnpm exec playwright test e2e/touch.spec.ts --project=iphone --reporter=list --output="test-results/iphone-$i" || { echo "REPEAT iphone $i failed"; failed=$((failed + 1)); }
