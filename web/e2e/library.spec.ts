@@ -45,13 +45,13 @@ test('folders, favorites, search and import', async ({ page }) => {
 // An app on an iPhone, as far as a browser can be told that it is one. The share
 // sheet is a stand-in.
 test('an export in an app is loaded in the page and shared', async ({ page }) => {
-  await signIn(page)
-  await page.evaluate(() => {
+  // Set before the app runs: the page reads whether it is an app once, when it is drawn.
+  await page.addInitScript(() => {
     const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
     const share = async ({ files }: { files: File[] }) => void (document.body.dataset.shared = `${files[0]!.name} ${(await files[0]!.text()).slice(0, 30)}`)
     for (const [name, value] of Object.entries({ standalone: true, userAgent, canShare: () => true, share })) Object.defineProperty(navigator, name, { value, configurable: true })
   })
-  // The menu is drawn anew when it opens, and asks the browser again.
+  await signIn(page)
   const more = page.getByRole('button', { name: 'More', exact: true })
   await more.click()
   await page.getByRole('menuitem', { name: 'Export as JSON' }).click()
