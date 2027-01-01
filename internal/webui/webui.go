@@ -24,7 +24,7 @@ func handler(fsys fs.FS, apiPrefixes ...string) (http.Handler, error) {
 		spa.WithHidden(".gitkeep"),
 		spa.WithETag(),
 		// Fixed names: browsers must ask again to find a new version.
-		spa.WithRevalidate("sw.js", "manifest.webmanifest"),
+		spa.WithRevalidate("manifest.webmanifest"),
 		spa.WithNonce(nil, "csp-nonce"),
 		spa.WithCSP(spa.NonceCSP),
 		spa.WithNotBuilt(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
