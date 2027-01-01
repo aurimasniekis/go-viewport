@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Button, Field, Input, NativeSelect, Notice, NumberInput, SwitchRow, Tabs, Textarea, Badge } from '@aurimasniekis/ts-x-ui'
+import { Button, Field, Input, NativeSelect, Notice, SwitchRow, Tabs, Textarea, Badge } from '@aurimasniekis/ts-x-ui'
 import { ApiError, errorMessage, useAppMutation } from '@aurimasniekis/ts-x-ui/api'
 import { TagsInput } from '@aurimasniekis/ts-x-ui/inputs'
 import { UnsavedChangesGuard } from '@aurimasniekis/ts-x-ui/navigation'
@@ -7,6 +7,7 @@ import { useCan } from '@aurimasniekis/ts-x-ui/permissions'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api'
 import { AccessField } from './access-field'
+import { AddressesField } from './addresses-field'
 import { OptionFields } from './option-fields'
 import { groupsOf, optionGroups } from './options'
 import { credentialsQuery, foldersQuery, folderTree, inheritedQuery, profilesQuery, type Connection, type ConnectionInput } from './queries'
@@ -14,7 +15,7 @@ import { credentialsQuery, foldersQuery, folderTree, inheritedQuery, profilesQue
 const tabs: [id: string, label: string][] = [
   ['general', 'General'], ['credentials', 'Credentials'], ['display', 'Display'], ['quality', 'Quality'], ['input', 'Keyboard & mouse'], ['touch', 'Touch'], ['clipboard', 'Clipboard'], ['files', 'Files'], ['audio', 'Audio'], ['security', 'Security'], ['advanced', 'Advanced'],
 ] // prettier-ignore
-const general = ['name', 'description', 'host', 'port', 'folder_id', 'profile_id', 'tags', 'access', 'archived']
+const general = ['name', 'description', 'host', 'fallback_hosts', 'port', 'folder_id', 'profile_id', 'tags', 'access', 'archived']
 const signIn = ['credential_id', 'username', 'domain']
 
 export const emptyConnection: ConnectionInput = { name: '', host: '', port: 3389, tags: [], access: [], options: {} }
@@ -35,8 +36,10 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const profiles = useQuery(profilesQuery)
   const credentials = useQuery(credentialsQuery)
   const inherited = useQuery(inheritedQuery(draft.profile_id, draft.folder_id))
+  // A row that was left empty is not an address.
+  const body = () => ({ ...draft, fallback_hosts: (draft.fallback_hosts ?? []).filter((h) => h.trim()) })
   const save = useAppMutation({
-    mutationFn: () => (connection ? api.put('/connections/{id}', { path: { id: connection.id }, body: draft, ifMatch: etag }) : api.post('/connections', { query: { shared }, body: draft })),
+    mutationFn: () => (connection ? api.put('/connections/{id}', { path: { id: connection.id }, body: body(), ifMatch: etag }) : api.post('/connections', { query: { shared }, body: body() })),
     success: (c: Connection) => `${c.name} was saved.`,
     invalidate: [['connections']],
     silentErrors: true,
@@ -50,6 +53,8 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   })
   const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {}
   const optionErrors = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k.replace(/^options\./, ''), v]))
+  // A list can have more than one problem; errors has only the first.
+  const listErrors = (name: string) => (save.error instanceof ApiError ? save.error.fields.filter((f) => f.field.replace(/^body\./, '').startsWith(name)).map((f) => f.message) : [])
   const dirty = !done && JSON.stringify(draft) !== first
   const saved = React.useEffectEvent(onSaved)
   // Leaving the page has to wait until nothing guards it any more.
@@ -88,14 +93,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
             <Field label="Name" required error={errors.name}>
               {(p) => <Input {...p} maxLength={100} autoComplete="off" value={draft.name} onChange={(e) => set({ name: e.target.value })} />}
             </Field>
-            <div className="grid grid-cols-[1fr_6rem] gap-3">
-              <Field label="Machine" required error={errors.host}>
-                {(p) => <Input {...p} className="font-mono" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="pc.example.com" value={draft.host} onChange={(e) => set({ host: e.target.value })} />}
-              </Field>
-              <Field label="Port" error={errors.port}>
-                {(p) => <NumberInput {...p} integer min={1} max={65535} value={draft.port} onValueChange={(v) => set({ port: v })} />}
-              </Field>
-            </div>
+            <AddressesField host={draft.host} others={draft.fallback_hosts ?? []} port={draft.port} onChange={set} errors={{ host: errors.host, port: errors.port, others: listErrors('fallback_hosts'), credential: errors.credential_id }} />
             <Field label="Folder" error={errors.folder_id}>
               {(p) => (
                 <NativeSelect {...p} value={draft.folder_id ?? ''} onChange={(e) => set({ folder_id: e.target.value })}>

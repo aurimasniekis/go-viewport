@@ -5,7 +5,7 @@ import { AuthGuard } from '@aurimasniekis/ts-x-ui/auth'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { address, connectionQuery, credentialsQuery, effectiveQuery, statusQuery } from '@/library/queries'
+import { connectionQuery, credentialsQuery, effectiveQuery, machine, statusQuery } from '@/library/queries'
 import { SignInForm } from '@/session/sign-in-form'
 import { useStartSession } from '@/session/start'
 
@@ -26,19 +26,24 @@ function Connect() {
   const credentials = useQuery(credentialsQuery)
   const start = useStartSession()
   const [again, setAgain] = React.useState(false)
+  // A saved password may not go to every address, such as one added later.
+  const [answer, setAnswer] = React.useState<'saved' | 'enter'>()
   const c = connection.data?.data
   const open = status.data?.open ?? []
   const saved = !!c?.credential_id || !!status.data?.saved_login
+  const missing = status.data?.saved_login_missing ?? []
+  const ask = saved && missing.length > 0 && !answer
+  const direct = saved && !ask && answer !== 'enter'
   const hidpi = effective.data?.options.hidpi ?? true
   const { mutate } = start
   const begun = React.useRef(false)
   const ready = !!c && !!status.data && !effective.isPending
   React.useEffect(() => {
     // With a saved credential there is nothing to ask, unless a session is open.
-    if (!ready || !saved || begun.current || (open.length > 0 && !again)) return
+    if (!ready || !direct || begun.current || (open.length > 0 && !again)) return
     begun.current = true
     mutate({ connection_id: id, hidpi })
-  }, [ready, saved, open.length, again, mutate, id, hidpi])
+  }, [ready, direct, open.length, again, mutate, id, hidpi])
 
   if (connection.isError)
     return (
@@ -61,7 +66,7 @@ function Connect() {
               {c.name}
             </Heading>
             <Text tone="muted" mono>
-              {address(c)}
+              {machine(c)}
             </Text>
           </div>
           {open.length > 0 && !again ? (
@@ -74,7 +79,17 @@ function Connect() {
                 Open another one
               </Button>
             </div>
-          ) : saved ? (
+          ) : ask ? (
+            <div className="flex flex-col gap-2">
+              <Text>Your saved password does not go to {missing.join(', ')}.</Text>
+              <Button variant="primary" block onClick={() => setAnswer('enter')}>
+                Enter the password again
+              </Button>
+              <Button block onClick={() => setAnswer('saved')}>
+                Connect without it there
+              </Button>
+            </div>
+          ) : direct ? (
             start.isError ? (
               <ErrorState title="The session could not be opened" error={start.error} onRetry={() => mutate({ connection_id: id, hidpi })} />
             ) : (
@@ -88,10 +103,13 @@ function Connect() {
               domain={c.domain}
               credentials={(credentials.data ?? []).filter((x) => !x.shared)}
               mayRemember
+              rememberAtFirst={missing.length > 0}
               busy={start.isPending}
               error={start.isError ? errorMessage(start.error) : undefined}
               onSubmit={(v) => mutate({ connection_id: id, hidpi, ...v })}
-            />
+            >
+              {missing.length > 0 && <Text>Enter the password and remember it, so that it also goes to {missing.join(', ')}.</Text>}
+            </SignInForm>
           )}
           <Button asChild variant="ghost" block>
             <NavLink to="/">Back to the library</NavLink>

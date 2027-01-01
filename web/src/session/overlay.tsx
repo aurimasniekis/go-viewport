@@ -3,9 +3,11 @@ import { Button, Card, Code, KVList, Spinner, Text } from '@aurimasniekis/ts-x-u
 import { errorMessage, useAppMutation } from '@aurimasniekis/ts-x-ui/api'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { useCan } from '@aurimasniekis/ts-x-ui/permissions'
+import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, MonitorOff, ShieldAlert } from 'lucide-react'
 import { api } from '@/api'
 import type { DesktopClient, State } from '@/desktop/client'
+import { statusQuery } from '@/library/queries'
 import { endText, problemText, progressText } from './problems'
 import { SignInForm } from './sign-in-form'
 
@@ -46,7 +48,7 @@ export function ConnectionOverlay({ client, state, onClose }: { client: DesktopC
         )
     }
   if (state.link === 'waiting') return <Banner text={state.attempt > 2 ? 'No connection to ViewPort. Trying again…' : 'Reconnecting to ViewPort…'} action={state.attempt > 2 ? { label: 'Try now', run: () => client?.attach() } : undefined} dim />
-  if (s?.state === 'reconnecting') return <Banner text={`The line to ${s.name || s.host} broke. Reconnecting${s.attempt ? ` (${s.attempt})` : ''}…`} action={{ label: 'Disconnect', run: () => void api.delete('/sessions/{id}', { path: { id: s.id } }) }} dim />
+  if (s?.state === 'reconnecting') return <Banner text={`The line to ${s.name || s.host} broke. Reconnecting${s.attempt ? ` (${s.attempt})` : ''}…${s.hosts ? ` Trying ${s.host}.` : ''}`} action={{ label: 'Disconnect', run: () => void api.delete('/sessions/{id}', { path: { id: s.id } }) }} dim />
   if (s?.state === 'failed') return <Problem key={s.version} state={state} onClose={onClose} />
   if (!state.picture)
     return (
@@ -99,7 +101,10 @@ function Banner({ text, action, dim }: { text: string; action?: { label: string;
 function Problem({ state, onClose }: { state: State; onClose: () => void }) {
   const s = state.session!
   const p = s.problem
-  const [title, advice] = problemText(p?.class)
+  const [title, advice] = problemText(p?.class, !!s.hosts && p?.message.startsWith('None of the '))
+  const status = useQuery({ ...statusQuery(s.connection_id), enabled: !!s.connection_id && !!p?.retry, staleTime: 0 })
+  const missing = status.data?.saved_login_missing ?? []
+  const [entering, setEntering] = React.useState(false)
   const mayTrust = useCan('certificates:trust')
   const retry = useAppMutation({ mutationFn: (body: { username: string; domain: string; password?: string; remember?: boolean }) => api.post('/sessions/{id}/retry', { path: { id: s.id }, body }), silentErrors: true })
   const again = () => retry.mutate({ username: '', domain: '' })
@@ -144,8 +149,10 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
               {errorMessage(failed)}
             </Text>
           )}
-          {signIn && p?.retry ? (
-            <SignInForm username={s.remote_user} submitLabel="Sign in" mayRemember={!!s.connection_id} busy={retry.isPending} onSubmit={(v) => retry.mutate(v)} />
+          {cert && s.hosts && <Text tone="secondary">Each address of this connection has a certificate of its own, and asks once.</Text>}
+          {missing.length > 0 && p?.retry && <Text tone="secondary">Your saved password does not go to {missing.join(', ')}.</Text>}
+          {p?.retry && (signIn || entering) ? (
+            <SignInForm username={s.remote_user} submitLabel="Sign in" mayRemember={!!s.connection_id} rememberAtFirst={missing.length > 0} busy={retry.isPending} onSubmit={(v) => retry.mutate(v)} />
           ) : (
             <div className="flex flex-wrap justify-end gap-2">
               {cert && mayTrust && (
@@ -154,6 +161,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
                 </Button>
               )}
               {cert && !mayTrust && <Text tone="secondary">Ask an administrator to trust it under Settings, Certificates. Then try again.</Text>}
+              {p?.retry && missing.length > 0 && <Button onClick={() => setEntering(true)}>Enter the password again</Button>}
               {p?.retry && !(cert && mayTrust) && (
                 <Button variant="primary" loading={retry.isPending} onClick={again}>
                   Try again

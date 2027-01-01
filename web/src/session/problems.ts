@@ -27,7 +27,10 @@ const problems: Record<string, [title: string, advice: string]> = {
   worker: ['The connection stopped unexpectedly', 'Try again. An administrator finds more in the log of the server.'],
 }
 
-export const problemText = (cls: string | undefined): [string, string] => problems[cls ?? ''] ?? ['The connection failed', 'Try again.']
+const noAddress: [string, string] = ['No address of the machine could be used', 'Check that the machine is on and connected to a network ViewPort reaches. Then try again, or check the addresses of the connection.']
+
+/** `none` says that none of several addresses could be used. */
+export const problemText = (cls: string | undefined, none = false): [string, string] => (none && ['refused', 'unreachable', 'timeout', 'dns'].includes(cls ?? '') ? noAddress : (problems[cls ?? ''] ?? ['The connection failed', 'Try again.']))
 
 const reasons: Record<string, string> = {
   user: 'You disconnected. Programs on the machine keep running.',
@@ -45,6 +48,14 @@ export function endText(s: Pick<Session, 'end_reason' | 'end_message'> | undefin
   return reasons[s?.end_reason ?? ''] ?? (s?.end_message || problemText(s?.end_reason)[1])
 }
 
+function connecting({ host, hosts, connected_at }: Session): string {
+  const at = hosts?.indexOf(host) ?? -1
+  if (at < 0) return `Connecting to ${host}…`
+  const of = `(${at + 1} of ${hosts!.length})`
+  // Before the first picture, a later address means that the ones before it did not work.
+  return at > 0 && !connected_at ? `Trying the next address: ${host} ${of}…` : `Connecting to ${host} ${of}…`
+}
+
 export function progressText(state: State): string {
   if (state.link === 'connecting') return 'Opening the session…'
   switch (state.session?.state) {
@@ -52,7 +63,7 @@ export function progressText(state: State): string {
     case 'authorizing':
       return 'Checking the connection…'
     case 'connecting':
-      return `Connecting to ${state.session.host}…`
+      return connecting(state.session)
     case 'connected':
       return 'Waiting for the picture…'
     default:

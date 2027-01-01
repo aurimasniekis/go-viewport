@@ -53,12 +53,14 @@ resource "tl_viewport_credential" "office" {
 }
 
 resource "tl_viewport_connection" "accounting" {
-  name          = "Accounting"
-  host          = "accounting.example.com"
-  folder_id     = tl_viewport_folder.office.id
-  profile_id    = tl_viewport_profile.sealed.id
-  credential_id = tl_viewport_credential.office.id
-  tags          = ["finance", "windows"]
+  name = "Accounting"
+  host = "accounting.example.com"
+  # Tried in this order when host cannot be reached.
+  fallback_hosts = ["accounting-wifi.example.com"]
+  folder_id      = tl_viewport_folder.office.id
+  profile_id     = tl_viewport_profile.sealed.id
+  credential_id  = tl_viewport_credential.office.id
+  tags           = ["finance", "windows"]
 }
 
 resource "tl_viewport_certificate" "accounting" {

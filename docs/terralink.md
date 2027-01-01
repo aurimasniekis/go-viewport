@@ -11,6 +11,10 @@ A complete example is in
 <<< ../examples/terraform/terralink.hcl
 <<< ../examples/terraform/main.tf
 
+`fallback_hosts` of a connection is a list of
+[further addresses](connections.md#several-addresses), tried in their order. Each
+needs a `tl_viewport_certificate` of its own to be trusted ahead.
+
 ## Resources
 
 | Resource | Token needs, besides `terralink:manage` and `connections:read` |

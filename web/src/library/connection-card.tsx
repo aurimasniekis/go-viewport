@@ -3,7 +3,7 @@ import { Chip, cn, DropdownMenu, IconButton, RelativeTime, Text, tintFor } from 
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, ExternalLink, FolderInput, Link2, Monitor, Pencil, Star, Trash2, UsersRound } from 'lucide-react'
 import { useConnectionActions } from './actions'
-import { address, type Connection, type Folder } from './queries'
+import { machine, type Connection, type Folder } from './queries'
 
 /** One connection as a card or, compact, as a line. The whole of it connects. */
 export function ConnectionCard({ connection: c, folder, folders, open, compact }: { connection: Connection; folder?: string; folders: { folder: Folder; path: string }[]; open: boolean; compact?: boolean }) {
@@ -22,7 +22,7 @@ export function ConnectionCard({ connection: c, folder, folders, open, compact }
             </NavLink>
           </h3>
           <Text size="meta" tone="muted" mono truncate>
-            {address(c)}
+            {machine(c)}
           </Text>
         </div>
       </div>
