@@ -1,14 +1,16 @@
 import { useAppMutation } from '@aurimasniekis/ts-x-ui/api'
 import { announce, useConfirm } from '@aurimasniekis/ts-x-ui/notifications'
 import { useNavigation } from '@aurimasniekis/ts-x-ui/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api'
 import { inputOf } from './connection-editor'
-import type { Connection } from './queries'
+import { connectionQuery, type Connection } from './queries'
 
 /** What can be done with a connection, wherever it is shown. */
 export function useConnectionActions() {
   const confirm = useConfirm()
   const { navigate } = useNavigation()
+  const qc = useQueryClient()
   const invalidate = [['connections']]
   const favorite = useAppMutation({
     mutationFn: (c: Connection) => (c.favorite ? api.delete('/connections/{id}/favorite', { path: { id: c.id } }) : api.put('/connections/{id}/favorite', { path: { id: c.id } })),
@@ -18,7 +20,12 @@ export function useConnectionActions() {
   const save = useAppMutation({
     mutationFn: async ({ connection, patch }: { connection: Connection; patch: Partial<Connection>; said: string }) => {
       const { data, etag } = await api.getVersioned('/connections/{id}', { path: { id: connection.id } })
-      return api.put('/connections/{id}', { path: { id: connection.id }, body: { ...inputOf(data), ...patch }, ifMatch: etag })
+      const saved = await api.putVersioned('/connections/{id}', { path: { id: connection.id }, body: { ...inputOf(data), ...patch }, ifMatch: etag })
+      // An editor of this connection must not go on from the version before.
+      const { queryKey } = connectionQuery(connection.id)
+      await qc.cancelQueries({ queryKey })
+      qc.setQueryData(queryKey, saved)
+      return saved.data
     },
     success: (_, { said }) => said,
     invalidate,

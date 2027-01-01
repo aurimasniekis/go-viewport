@@ -4,6 +4,17 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Saving works behind a proxy that compresses answers, such as Nginx with gzip,
+  Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and
+  every save was refused as if somebody else had changed the thing. This holds
+  for everything that is edited, also through the API
+- The page of a connection no longer drops what you typed when the connection is
+  changed meanwhile. It asks whether to keep your changes on top of the new
+  version or to use the new version, and names what both changed. Saving again
+  right after a save is no longer refused when the page is slow to load the
+  connection again
+- On a phone, Cancel and Save of a connection are no longer hidden behind the tab
+  bar, and a field that you reach with Tab no longer stays behind them
 - The page of a connection lists all your open sessions on it when there are
   several, each with its time, user and state, and you choose the one to go back to.
   Before, it offered only one of them

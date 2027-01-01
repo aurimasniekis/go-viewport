@@ -1,8 +1,6 @@
 package httpapi
 
-import (
-	"github.com/aurimasniekis/go-x/humakit"
-)
+import "github.com/aurimasniekis/go-x/humakit"
 
 // List is a complete, unpaged collection.
 type List[T any] struct {
