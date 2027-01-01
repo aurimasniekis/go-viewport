@@ -405,7 +405,16 @@ func TestImportAndExport(t *testing.T) {
 	c.Want(201, "POST", "/api/v1/import", object{"connections": []any{items.Items[0].Connection}}, nil)
 	var out json.RawMessage
 	c.Want(200, "GET", "/api/v1/export", nil, &out)
-	res := c.Do(t.Context(), "GET", "/api/v1/export/yaml", nil, nil)
+	// An app on an iPhone saves only what is sent as a file.
+	res := c.Do(t.Context(), "GET", "/api/v1/export", nil, nil)
+	_ = res.Body.Close()
+	if got := res.Header.Get("Content-Disposition"); got != `attachment; filename="viewport-connections.json"` {
+		t.Errorf("the JSON export says %q", got)
+	}
+	res = c.Do(t.Context(), "GET", "/api/v1/export/yaml", nil, nil)
+	if !strings.HasPrefix(res.Header.Get("Content-Disposition"), "attachment") {
+		t.Error("the YAML export is not sent as a file")
+	}
 	inYAML, err := io.ReadAll(res.Body)
 	_ = res.Body.Close()
 	if err != nil || !strings.HasPrefix(string(inYAML), "connections:") {

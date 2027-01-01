@@ -1,6 +1,8 @@
 import * as React from 'react'
 import { Chip, cn, DropdownMenu, IconButton, RelativeTime, Text, tintFor } from '@aurimasniekis/ts-x-ui'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
+import { inIosApp } from '@/install/browser'
+import { SaveDialog } from '@/session/save'
 import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, ExternalLink, FolderInput, Link2, Monitor, MonitorDown, Pencil, Star, Trash2, UsersRound } from 'lucide-react'
 import { useConnectionActions } from './actions'
 import { machine, type Connection, type Folder } from './queries'
@@ -58,63 +60,76 @@ export function ConnectionCard({ connection: c, folder, folders, open, compact }
 export function ConnectionMenu({ connection: c, folders, trigger }: { connection: Connection; folders: { folder: Folder; path: string }[]; trigger?: React.ReactElement }) {
   const act = useConnectionActions()
   const targets = folders.filter((f) => f.folder.shared === c.shared && f.folder.id !== c.folder_id)
+  const opener = React.useRef<HTMLButtonElement>(null)
+  const [saving, setSaving] = React.useState<HTMLElement | null>()
+  const rdp = `/api/v1/connections/${c.id}/rdp`
   return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger asChild>{trigger ?? <IconButton size="icon-sm" label={`Actions for ${c.name}`} icon={<Ellipsis />} />}</DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end">
-        <DropdownMenu.Item onSelect={() => act.connect(c)}>
-          <Monitor /> Connect
-        </DropdownMenu.Item>
-        <DropdownMenu.Item onSelect={() => act.openInTab(c)}>
-          <ExternalLink /> Connect in a new tab
-        </DropdownMenu.Item>
-        <DropdownMenu.Item onSelect={() => act.copyLink(c)}>
-          <Link2 /> Copy the link
-        </DropdownMenu.Item>
-        <DropdownMenu.Item onSelect={() => act.install(c)}>
-          <MonitorDown /> Install as an app
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item asChild>
-          <NavLink to={`/connections/${c.id}`}>
-            <Pencil /> {c.editable ? 'Edit' : 'Details'}
-          </NavLink>
-        </DropdownMenu.Item>
-        <DropdownMenu.Item asChild>
-          <NavLink to={`/connections/new?from=${c.id}`}>
-            <CopyPlus /> Duplicate
-          </NavLink>
-        </DropdownMenu.Item>
-        {c.editable && (targets.length > 0 || c.folder_id) && (
-          <DropdownMenu.Sub>
-            <DropdownMenu.SubTrigger>
-              <FolderInput /> Move to
-            </DropdownMenu.SubTrigger>
-            <DropdownMenu.SubContent>
-              {c.folder_id && <DropdownMenu.Item onSelect={() => act.move(c, '')}>No folder</DropdownMenu.Item>}
-              {targets.map((t) => (
-                <DropdownMenu.Item key={t.folder.id} onSelect={() => act.move(c, t.folder.id)}>
-                  {t.path}
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.SubContent>
-          </DropdownMenu.Sub>
-        )}
-        <DropdownMenu.Item asChild>
-          <a href={`/api/v1/connections/${c.id}/rdp`} download>
-            <Download /> Save as an .rdp file
-          </a>
-        </DropdownMenu.Item>
-        {c.editable && (
-          <>
-            <DropdownMenu.Item onSelect={() => act.archive(c)}>{c.archived ? <><ArchiveRestore /> Take out of the archive</> : <><Archive /> Archive</>}</DropdownMenu.Item>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item destructive onSelect={() => void act.remove(c)}>
-              <Trash2 /> Delete
+    <>
+      <DropdownMenu>
+        <DropdownMenu.Trigger ref={opener} asChild>{trigger ?? <IconButton size="icon-sm" label={`Actions for ${c.name}`} icon={<Ellipsis />} />}</DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end">
+          <DropdownMenu.Item onSelect={() => act.connect(c)}>
+            <Monitor /> Connect
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => act.openInTab(c)}>
+            <ExternalLink /> Connect in a new tab
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => act.copyLink(c)}>
+            <Link2 /> Copy the link
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => act.install(c)}>
+            <MonitorDown /> Install as an app
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item asChild>
+            <NavLink to={`/connections/${c.id}`}>
+              <Pencil /> {c.editable ? 'Edit' : 'Details'}
+            </NavLink>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <NavLink to={`/connections/new?from=${c.id}`}>
+              <CopyPlus /> Duplicate
+            </NavLink>
+          </DropdownMenu.Item>
+          {c.editable && (targets.length > 0 || c.folder_id) && (
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger>
+                <FolderInput /> Move to
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                {c.folder_id && <DropdownMenu.Item onSelect={() => act.move(c, '')}>No folder</DropdownMenu.Item>}
+                {targets.map((t) => (
+                  <DropdownMenu.Item key={t.folder.id} onSelect={() => act.move(c, t.folder.id)}>
+                    {t.path}
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          )}
+          {inIosApp() ? (
+            <DropdownMenu.Item onSelect={() => setSaving(opener.current)}>
+              <Download /> Save as an .rdp file
             </DropdownMenu.Item>
-          </>
-        )}
-      </DropdownMenu.Content>
-    </DropdownMenu>
+          ) : (
+            <DropdownMenu.Item asChild>
+              <a href={rdp} download>
+                <Download /> Save as an .rdp file
+              </a>
+            </DropdownMenu.Item>
+          )}
+          {c.editable && (
+            <>
+              <DropdownMenu.Item onSelect={() => act.archive(c)}>{c.archived ? <><ArchiveRestore /> Take out of the archive</> : <><Archive /> Archive</>}</DropdownMenu.Item>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item destructive onSelect={() => void act.remove(c)}>
+                <Trash2 /> Delete
+              </DropdownMenu.Item>
+            </>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu>
+      {/* The name as the server gives it to a download. */}
+      {saving !== undefined && <SaveDialog url={rdp} name={`${c.name.replace(/[^a-zA-Z0-9 _-]/gu, '-')}.rdp`} from={saving} onClose={() => setSaving(undefined)} />}
+    </>
   )
 }

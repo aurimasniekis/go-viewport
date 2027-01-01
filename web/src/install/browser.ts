@@ -13,4 +13,10 @@ export function browserKind(): Kind {
   return /Macintosh.*Version\/.*Safari\//.test(ua) ? 'mac-safari' : 'other'
 }
 
+/**
+ * An app on the Home Screen of an iPhone or iPad. A web app in the Dock of a Mac
+ * says standalone too, so the browser is asked as well.
+ */
+export const inIosApp = () => (navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios')
+
 export const onAndroid = () => /Android/.test(navigator.userAgent)

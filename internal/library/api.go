@@ -436,8 +436,12 @@ func (s *Service) fileOperations(ops *httpapi.Operations) {
 		IDs []string `query:"ids" doc:"Only these connections"`
 	}
 	httpapi.Add(ops, hide(op("export-connections", "GET", "/export", "Export the connections you see, without passwords", tag)), read,
-		func(ctx context.Context, in *exportInput) (*httpapi.Body[Exported], error) {
-			return httpapi.BodyOf(s.export(ctx, in.IDs))
+		func(ctx context.Context, in *exportInput) (*exportedJSON, error) {
+			e, err := s.export(ctx, in.IDs)
+			if err != nil {
+				return nil, err
+			}
+			return &exportedJSON{Disposition: `attachment; filename="viewport-connections.json"`, Body: e}, nil
 		})
 	httpapi.Add(ops, hide(op("export-connections-yaml", "GET", "/export/yaml", "Export the connections you see as YAML, without passwords", tag)), read,
 		func(ctx context.Context, in *exportInput) (*download, error) {
@@ -461,6 +465,12 @@ func (s *Service) fileOperations(ops *httpapi.Operations) {
 			return &download{ContentType: "application/x-rdp", Disposition: `attachment; filename="` + asciiName(x.Name) + `.rdp"`,
 				Body: rdpfile.Write(x.Host, x.Port, x.Username, x.Domain, eff.Options)}, nil
 		})
+}
+
+// exportedJSON is a file for people too, but its shape is part of the API.
+type exportedJSON struct {
+	Disposition string `header:"Content-Disposition"`
+	Body        Exported
 }
 
 // download is a file for people.

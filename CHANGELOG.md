@@ -8,9 +8,10 @@ This project follows [Semantic Versioning](https://semver.org).
   that fails says so
 - API: `position` of a favorite is its place among the favorites you see, from 1,
   so it no longer tells that there is one you may not see
-- In an app on the Home Screen of an iPhone or iPad, a file from the machine is
-  loaded in the app and handed to the share sheet, with at most 100 MiB. A normal
-  download could leave the app on a screen with no way back
+- In an app on the Home Screen of an iPhone or iPad, a file from the machine, a
+  connection saved as an `.rdp` file and an export of the library are loaded in
+  the app and handed to the share sheet, with at most 100 MiB. A normal download
+  could leave the app on a screen with no way back
 - In the library, a tap right after typing in the search is no longer lost when the
   next page is slow to load, and going back during that time no longer leaves the
   list unfiltered
@@ -23,6 +24,8 @@ This project follows [Semantic Versioning](https://semver.org).
   also when you change the order
 - API: `PUT /favorites` only puts favorites in order and adds to them. It no longer
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
+- API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
+  a file
 
 ## 0.1.0 - 2027-01-01
 

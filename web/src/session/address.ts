@@ -1,5 +1,5 @@
 import { safeNext } from '@aurimasniekis/ts-x-ui/auth'
-import { browserKind } from '@/install/browser'
+import { inIosApp } from '@/install/browser'
 
 /**
  * A connection that is installed as an app has the scope /connect/<id>, and a
@@ -7,6 +7,7 @@ import { browserKind } from '@/install/browser'
  * session and the sign-in have addresses below it.
  */
 const KEY = 'viewport.app'
+const CLOSED = 'viewport.app.closed'
 
 // A browser may refuse the storage, such as with all site data blocked. The
 // memory of this document then has to do.
@@ -39,8 +40,7 @@ export const installed = () => (navigator as { standalone?: boolean }).standalon
 
 // Where a window started that an iPhone or iPad opened as an app. Only they save
 // the address somebody was at: elsewhere an app starts where its manifest says,
-// and a window at another address was opened by a link. A web app in the Dock of
-// a Mac says standalone too, so the browser is asked as well. Taken as this
+// and a window at another address was opened by a link. Taken as this
 // loads: a tab that the browser turns into an app's window later has no such start.
 const START = 'viewport.app.start'
 
@@ -64,13 +64,15 @@ function begin() {
   // The mark also wins in a window that a link had opened before. Elsewhere than
   // at a connection it names none, and changes nothing.
   if (installed() && ((marked && id) || read(KEY) === null)) {
-    const iphone = (navigator as { standalone?: boolean }).standalone === true && browserKind().startsWith('ios')
+    const iphone = inIosApp()
     if (iphone) write(START, url.pathname)
     // An iPhone or iPad may have saved the address of the connection, or of its
     // install page, without the mark. This rests on iOS not opening links inside
     // of apps on the Home Screen: a window that starts there is that app.
     const own = marked || iphone || (!!rest && !install)
     write(KEY, (own ? id : undefined) ?? '')
+    // A start from the app's icon is a new start: a session closed before does not hold it.
+    if (marked && id) remove(CLOSED)
   }
   if (marked) {
     url.searchParams.delete('app')
@@ -105,8 +107,8 @@ export function nextInApp(next: string | undefined, home: string) {
 }
 
 // Somebody who closed a session in an app is not connected again at once, nor
-// after a reload. A fresh start from the icon has a storage of its own.
-const CLOSED = 'viewport.app.closed'
+// after a reload. A fresh start from the icon has a storage of its own, and so
+// does a start with the mark (see begin).
 export const closedByHand = () => read(CLOSED) !== null
 export const setClosedByHand = (is: boolean) => {
   if (is && appConnection()) write(CLOSED, '1')
