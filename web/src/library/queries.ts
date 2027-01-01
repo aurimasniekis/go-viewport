@@ -2,6 +2,7 @@ import type { QueryOf } from '@aurimasniekis/ts-x-ui/api'
 import { queryOptions } from '@tanstack/react-query'
 import { api, type Schemas } from '@/api'
 import type { paths } from '@/api.gen'
+import type { AppManifest } from '@/install/tags'
 
 export type Connection = Schemas['LibraryConnection']
 export type ConnectionInput = Schemas['LibraryConnectionInput']
@@ -15,6 +16,7 @@ export type Session = Schemas['SessionsView']
 export const connectionsQuery = (query: QueryOf<paths, '/connections'>) => queryOptions({ queryKey: ['connections', 'list', query], queryFn: async ({ signal }) => (await api.get('/connections', { query, signal })).items ?? [], placeholderData: (old) => old })
 export const favoritesQuery = queryOptions({ queryKey: ['connections', 'favorites'], queryFn: async ({ signal }) => (await api.get('/favorites', { signal })).items ?? [] })
 export const connectionQuery = (id: string) => queryOptions({ queryKey: ['connections', 'one', id], queryFn: ({ signal }) => api.getVersioned('/connections/{id}', { path: { id }, signal }) })
+export const manifestQuery = (id: string) => queryOptions({ queryKey: ['connections', 'manifest', id], queryFn: async ({ signal }) => (await api.get('/connections/{id}/manifest', { path: { id }, signal })) as unknown as AppManifest })
 export const effectiveQuery = (id: string) => queryOptions({ queryKey: ['connections', 'effective', id], queryFn: ({ signal }) => api.get('/connections/{id}/effective', { path: { id }, signal }) })
 export const statusQuery = (id: string) => queryOptions({ queryKey: ['sessions', 'status', id], queryFn: ({ signal }) => api.get('/connections/{id}/status', { path: { id }, signal }) })
 export const inheritedQuery = (profile_id = '', folder_id = '') => queryOptions({ queryKey: ['connections', 'inherited', profile_id, folder_id], queryFn: ({ signal }) => api.get('/options/inherited', { query: { profile_id, folder_id }, signal }), placeholderData: (old) => old })
