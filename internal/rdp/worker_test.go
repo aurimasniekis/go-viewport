@@ -145,3 +145,15 @@ func TestTheEnvironmentStaysHere(t *testing.T) {
 		t.Errorf("%v: %s", err, b)
 	}
 }
+
+func TestWhatTheWorkerSaysKeepsItsLevel(t *testing.T) {
+	var log strings.Builder
+	l := Launcher{Log: slog.New(slog.NewTextHandler(&log, nil))}
+	l.follow(strings.NewReader(`{"level":"INFO","fields":{"message":"sound"}}` + "\n" + `{"level":"WARN"}` + "\nplain\n"))
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	for i, level := range []string{"INFO", "WARN", "WARN"} {
+		if !strings.Contains(lines[i], "level="+level) {
+			t.Errorf("line %d has another level than %s: %s", i, level, lines[i])
+		}
+	}
+}

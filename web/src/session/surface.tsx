@@ -143,7 +143,7 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
       </div>
       {client && active && (
         <>
-          {showStatistics && <StatisticsOverlay client={client} state={state} />}
+          {showStatistics && <StatisticsOverlay client={client} state={state} muted={prefs.muted} />}
           {state.notice && state.link === 'open' && (
             <Pill>
               <Text>{state.notice.kind === 'idle' ? `Nobody uses the session. It ends in ${minutes(state.notice.seconds)}.` : `The session reaches its time limit in ${minutes(state.notice.seconds)}. Save your work.`}</Text>

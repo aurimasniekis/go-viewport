@@ -37,6 +37,9 @@ This project follows [Semantic Versioning](https://semver.org).
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
 - API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
   a file
+- Sound also uses the channels that Windows asks for, and the older codecs of a
+  machine that offers no PCM. A tap starts it on a phone, and an iPhone plays it with its
+  switch on silent. The statistics have a line for sound that says what is in the way
 
 ## 0.1.1 - 2027-01-01
 

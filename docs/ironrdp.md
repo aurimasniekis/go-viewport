@@ -19,6 +19,7 @@ the health page and the metric `viewport_worker_info` name it.
 | `ironrdp-session` | decoding, the graphics pipeline |
 | `ironrdp-cliprdr` | clipboard and files |
 | `ironrdp-rdpsnd` | sound |
+| `ironrdp-rdpdr` | the channel for devices, empty: Windows sends no sound without it |
 | `ironrdp-input` | keyboard and mouse |
 | `ironrdp-web`, `iron-remote-desktop` | **not used**: the client in WebAssembly |
 | `ironrdp-rdcleanpath` | **not used**: see below |
