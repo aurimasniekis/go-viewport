@@ -12,7 +12,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/api.gen.ts",
-    "gen:routes": "node scripts/routes.mjs"
+    "gen:routes": "node scripts/routes.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@aurimasniekis/ts-x-ui": "0.1.0",
