@@ -9,13 +9,13 @@ export { ADMIN, expect, startServer }
  * test gives every file a server of its own, and fails on any error in the
  * console. That includes what the Content-Security-Policy refuses.
  */
-export const test = base.extend<{ noErrors: void }, { server: Server; serverName: string }>({
+export const test = base.extend<{ noErrors: void; serverLog: void }, { server: Server; serverName: string }>({
   serverName: ['', { option: true, scope: 'worker' }],
   server: [
     async ({ serverName }, use, info) => {
       // An installation that runs already, such as one behind a proxy: "make test-proxy".
       const url = process.env.VIEWPORT_TEST_URL
-      if (url) return use({ url, stop: async () => {} } as Server)
+      if (url) return use({ url, log: () => '', stop: async () => {} } as Server)
       const s = await startServer(`${info.project.name}-${serverName || 'default'}-${info.workerIndex}`)
       await use(s)
       await s.stop()
@@ -23,6 +23,16 @@ export const test = base.extend<{ noErrors: void }, { server: Server; serverName
     { scope: 'worker' },
   ],
   baseURL: async ({ server }, use) => use(server.url),
+  // A test that fails leaves the log of its server in the report: a browser that
+  // stalled and a server that did not answer look the same otherwise.
+  serverLog: [
+    async ({ server }, use, info) => {
+      await use()
+      const body = server.log()
+      if (info.status !== info.expectedStatus && body) await info.attach('server.log', { body, contentType: 'text/plain' })
+    },
+    { auto: true },
+  ],
   noErrors: [
     async ({ page, browserName }, use) => {
       const errors: string[] = []
