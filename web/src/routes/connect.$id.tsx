@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Button, Card, Center, ErrorState, Heading, Spinner, Text } from '@aurimasniekis/ts-x-ui'
+import { Button, Card, Center, ErrorState, formatDateTime, Heading, Spinner, Text } from '@aurimasniekis/ts-x-ui'
 import { ApiError, errorMessage } from '@aurimasniekis/ts-x-ui/api'
 import { AuthGuard } from '@aurimasniekis/ts-x-ui/auth'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
@@ -9,6 +9,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useAppTags } from '@/install/tags'
 import { connectionQuery, credentialsQuery, effectiveQuery, machine, manifestQuery, statusQuery } from '@/library/queries'
 import { appConnection, closedByHand, sessionPath, setClosedByHand } from '@/session/address'
+import { SessionState } from '@/session/session-state'
 import { SignInForm } from '@/session/sign-in-form'
 import { useStartSession } from '@/session/start'
 
@@ -144,12 +145,36 @@ function Connect({ id }: { id: string }) {
           </div>
           {open.length > 0 && !again ? (
             <div className="flex flex-col gap-2">
-              <Text>You have an open session on this machine.</Text>
-              <Button asChild variant="primary" block>
-                <NavLink to={sessionPath(open[0]!.id)} onClick={resume}>
-                  Go back to it
-                </NavLink>
-              </Button>
+              {open.length === 1 ? (
+                <>
+                  <Text>You have an open session on this machine.</Text>
+                  <Button asChild variant="primary" block>
+                    <NavLink to={sessionPath(open[0]!.id)} onClick={resume}>
+                      Go back to it
+                    </NavLink>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Text>You have {open.length} open sessions on this machine. Choose one to go back to it.</Text>
+                  {/* The newest first, as the server sends them. */}
+                  <ul aria-label="Open sessions" className="flex flex-col gap-2">
+                    {open.map((s) => (
+                      <li key={s.id}>
+                        <Button asChild block className="h-auto flex-col gap-1 py-2 whitespace-normal pointer-coarse:h-auto">
+                          <NavLink to={sessionPath(s.id)} onClick={resume}>
+                            <span>Opened {formatDateTime(s.created_at)}</span>
+                            <span className="flex max-w-full flex-wrap items-center justify-center gap-2">
+                              {s.remote_user && <span className="min-w-0 text-meta break-all text-muted">as {s.remote_user}</span>}
+                              <SessionState session={s} />
+                            </span>
+                          </NavLink>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <Button
                 block
                 onClick={() => {

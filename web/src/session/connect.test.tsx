@@ -1,11 +1,11 @@
 import * as React from 'react'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The page of a connection, with the server and the router put aside.
-const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, unasked: false, held: null as Promise<void> | null, askFails: 0, id: 'con_1' }))
+const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean; created_at?: string; state?: string; remote_user?: string }[], credential: '', gone: false, down: false, unasked: false, held: null as Promise<void> | null, askFails: 0, id: 'con_1' }))
 const navigate = vi.hoisted(() => vi.fn())
 const post = vi.hoisted(() => vi.fn(async () => ({ id: 'ses_new' })))
 const remove = vi.hoisted(() => vi.fn(async () => undefined))
@@ -366,7 +366,7 @@ describe('the page of a connection', () => {
     expect(announce).not.toHaveBeenCalled()
   })
 
-  // When the server does not answer the check, the session is not ended.
+  // When the check fails, the session is not ended.
   it('says nothing and keeps a session whose check answers 401', async () => {
     server.askFails = 401
     await leave()
@@ -385,7 +385,7 @@ describe('the page of a connection', () => {
     server.askFails = status
     await leave()
     expect(remove).not.toHaveBeenCalled()
-    expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
+    expect(announce).toHaveBeenCalledExactlyOnceWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
   })
 
   /** A remove that is on its way until the test says so. */
@@ -573,5 +573,65 @@ describe('the page of a connection', () => {
     expect(screen.queryByText('Go back to it')).toBeNull()
     expect(post).toHaveBeenCalledTimes(1)
     expect(post).toHaveBeenCalledWith('/sessions', { body: expect.objectContaining({ connection_id: 'con_2' }) })
+  })
+})
+
+describe('the open sessions that the page offers', () => {
+  const two = [
+    { id: 'ses_2', created_at: '2027-01-01T10:05:00Z', state: 'detached', remote_user: 'bob' },
+    { id: 'ses_1', created_at: '2027-01-01T09:00:00Z', state: 'connected', remote_user: 'alice' },
+  ]
+  const app = () => sessionStorage.setItem('viewport.app', 'con_1')
+  const tab = () => sessionStorage.setItem('viewport.app', '')
+
+  it('are none: it offers no way back, and asks for the password', async () => {
+    tab()
+    await visit()
+    await screen.findByLabelText('Password')
+    expect(screen.queryByRole('link', { name: 'Go back to it' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Open sessions' })).toBeNull()
+  })
+
+  it('are one: it offers to go back to it, without a list', async () => {
+    tab()
+    server.open = [two[0]!]
+    await visit()
+    expect(await screen.findByRole('link', { name: 'Go back to it' })).toHaveAttribute('href', '/session/ses_2')
+    expect(screen.getByText('You have an open session on this machine.')).toBeVisible()
+    expect(screen.queryByRole('list', { name: 'Open sessions' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open another one' })).toBeVisible()
+  })
+
+  it.each([
+    ['a tab', tab, '/session/'],
+    ['the app of the connection', app, '/connect/con_1/session/'],
+  ])('are two: %s lists both, and each can be opened', async (_, where, base) => {
+    where()
+    server.credential = 'cred_1'
+    server.open = two
+    await visit()
+    await settle()
+    const { formatDateTime } = await import('@aurimasniekis/ts-x-ui')
+    expect(screen.getByText('You have 2 open sessions on this machine. Choose one to go back to it.')).toBeVisible()
+    const links = within(screen.getByRole('list', { name: 'Open sessions' })).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([`${base}ses_2`, `${base}ses_1`])
+    expect(links[0]).toHaveTextContent(`Opened ${formatDateTime(two[0]!.created_at)}as bobIn the background`)
+    expect(links[1]).toHaveTextContent(`Opened ${formatDateTime(two[1]!.created_at)}as aliceConnected`)
+    expect(screen.queryByRole('link', { name: 'Go back to it' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open another one' })).toBeVisible()
+    // The choice is the person's, also in the app.
+    expect(navigate).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it.each(['ses_1', 'ses_2'])('are two: choosing %s takes back what was closed by hand', async (id) => {
+    app()
+    sessionStorage.setItem('viewport.app.closed', '1')
+    server.open = two
+    await visit()
+    const link = (await screen.findAllByRole('link')).find((a) => a.getAttribute('href')?.endsWith(id))!
+    await userEvent.click(link)
+    expect(location.pathname).toBe(`/connect/con_1/session/${id}`)
+    expect(sessionStorage.getItem('viewport.app.closed')).toBeNull()
   })
 })

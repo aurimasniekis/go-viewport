@@ -4,6 +4,9 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- The page of a connection lists all your open sessions on it when there are
+  several, each with its time, user and state, and you choose the one to go back to.
+  Before, it offered only one of them
 - **Apps**: ViewPort and each connection can be installed as an app, with an icon of
   its own. On an iPhone or iPad, tap Share, then Add to Home Screen. An app of a
   connection goes back to its open session and takes it over, and stays with its
