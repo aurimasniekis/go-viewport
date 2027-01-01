@@ -11,7 +11,8 @@ To check the fingerprint on a Windows machine, open `certlm.msc` → Remote Desk
 Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | ForEach-Object { $_.GetCertHashString('SHA256') }
 ```
 
-- A trusted certificate is trusted for that name and port only.
+- A trusted certificate is trusted for that name and port only. A connection with
+  [several addresses](connections.md#several-addresses) asks once for each.
 - If a machine shows **another** certificate than the trusted one, the connection
   stops, an event is recorded, and somebody has to decide again. It can be a
   renewed certificate or somebody in between.

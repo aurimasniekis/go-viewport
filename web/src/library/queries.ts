@@ -37,3 +37,5 @@ export function folderTree(folders: readonly Folder[]): { folder: Folder; depth:
   return below('', 0, '')
 }
 export const address = (c: { host: string; port: number }) => (c.port === 3389 ? c.host : `${c.host.includes(':') ? `[${c.host}]` : c.host}:${c.port}`)
+/** The machine of a connection in a list: its first address, and how many more there are. */
+export const machine = (c: Connection) => (c.fallback_hosts?.length ? `${address(c)} +${c.fallback_hosts.length}` : address(c))

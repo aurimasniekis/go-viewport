@@ -1,7 +1,7 @@
 import { registerAsyncPaletteEntries, registerPaletteEntries, type Navigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { History, LibraryBig, Monitor, MonitorPlay, Plus, Settings } from 'lucide-react'
 import { queryClient } from './api'
-import { address, connectionsQuery } from './library/queries'
+import { connectionsQuery, machine } from './library/queries'
 
 /**
  * The pages of the sidebar, the phone's tab bar, the command palette and the
@@ -25,7 +25,7 @@ registerAsyncPaletteEntries(
       id: `connect.${c.id}`,
       group: 'Connect',
       label: c.name,
-      description: address(c),
+      description: machine(c),
       keywords: [q],
       icon: Monitor,
       permission: 'connections:connect',

@@ -255,7 +255,8 @@ function OptionsPart({ client, state }: { client: DesktopClient; state: State })
       <Button onClick={() => client.screen.resetZoom()}>Reset the zoom</Button>
       <KVList
         items={[
-          { label: 'Machine', value: `${s.host}:${s.port}`, mono: true },
+          { label: s.hosts ? 'Address in use' : 'Machine', value: `${s.host}:${s.port}`, mono: true },
+          ...(s.hosts ? [{ label: 'All addresses', value: s.hosts.join(', '), mono: true }] : []),
           { label: 'Account', value: s.remote_user || '–' },
           { label: 'Desktop', value: s.width ? `${s.width} × ${s.height}` : '–' },
           { label: 'Session', value: s.id, mono: true },
