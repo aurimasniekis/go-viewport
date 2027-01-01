@@ -1,6 +1,7 @@
 import { useAppMutation } from '@aurimasniekis/ts-x-ui/api'
 import { useNavigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { api, type Schemas } from '@/api'
+import { sessionPath, setClosedByHand } from './address'
 import { show } from './open'
 
 /** Opens a session with the size of this window and goes there. */
@@ -15,8 +16,9 @@ export function useStartSession() {
     forget: true, // the variables hold the password
     invalidate: [['sessions']],
     onSuccess: (s) => {
+      setClosedByHand(false)
       show(s.id)
-      navigate(`/session/${s.id}`, { replace: true })
+      navigate(sessionPath(s.id), { replace: true })
     },
   })
 }

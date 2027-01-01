@@ -207,6 +207,53 @@ func TestFavoritesOutOfSightStay(t *testing.T) {
 	}
 }
 
+func TestFavoritesOrderKeepsTheUnnamed(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	admin := s.Admin()
+	vi, _ := person(s, admin, "vi", "viewer")
+	ids := map[string]string{}
+	for _, n := range []string{"a", "archived", "hidden", "z", "added", "new"} {
+		ids[n] = create(admin, 201, "/connections?shared=true", object{"name": n, "host": n})
+	}
+	favorite := func(n string) { vi.Want(204, "PUT", "/api/v1/connections/"+ids[n]+"/favorite", nil, nil) }
+	put := func(status int, names ...string) {
+		list := []string{}
+		for _, n := range names {
+			list = append(list, ids[n])
+		}
+		vi.Want(status, "PUT", "/api/v1/favorites", object{"connection_ids": list}, nil)
+	}
+	change := func(n string, body object) {
+		body["name"], body["host"] = n, n
+		admin.Put(200, "/api/v1/connections/"+ids[n], body, nil)
+	}
+	for _, n := range []string{"a", "archived", "hidden", "z"} {
+		favorite(n)
+	}
+	change("archived", object{"archived": true})
+	change("hidden", object{"access": []string{"role:admin"}})
+	favorite("added") // in another window, after the page was loaded
+
+	put(204, "z", "a")
+	if got := order(vi); got != "z,a,added" {
+		t.Errorf("what is shown: %s", got)
+	}
+	put(404, "a", "hidden") // as for one that does not exist
+	put(204)
+	change("archived", object{})
+	change("hidden", object{})
+	if got := order(vi); got != "z,archived,hidden,a,added" {
+		t.Errorf("after they came back: %s", got)
+	}
+
+	// One that is not a favorite yet becomes one, and a second mention is none.
+	put(204, "new", "a", "z", "a")
+	if got := order(vi); got != "new,archived,hidden,a,added,z" {
+		t.Errorf("after naming a new one: %s", got)
+	}
+}
+
 func TestCredentialsStayInside(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

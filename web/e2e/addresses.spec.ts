@@ -69,7 +69,8 @@ test('several addresses of one connection', async ({ page }, info) => {
   // The library shows the first, and finds the connection by any of them.
   await page.goto('/')
   await page.getByRole('searchbox', { name: 'Search connections' }).fill('dock.inv')
-  await expect(page.getByText('vpn.invalid +1').first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: '1 found' })).toBeVisible()
+  await expect(page.getByText('vpn.invalid +1')).toBeVisible()
   await picture(page, `${info.project.name}-addresses-library`)
 
   // No address answers.
@@ -81,4 +82,38 @@ test('several addresses of one connection', async ({ page }, info) => {
   await expect(page.getByText(/None of the 2 addresses/)).toBeVisible()
   await picture(page, `${info.project.name}-addresses-none`)
   await button(page, 'Back to the library').click()
+})
+
+test('a tap right after a search is not lost', async ({ page }, info) => {
+  const name = `Tap ${info.project.name}`
+  await signIn(page)
+  await page.goto('/connections/new')
+  await box(page, 'Name').fill(name)
+  await box(page, 'Machine').fill('tap.invalid')
+  await button(page, 'Create').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+
+  // A slow network: the code of the next page has not arrived yet.
+  let arrive = () => {}
+  const arrived = new Promise<void>((done) => (arrive = done))
+  await page.route('**/assets/connect._id-*.js', async (route) => {
+    await arrived
+    await route.continue()
+  })
+
+  // The test moves the clock, so that the tap surely comes before the search
+  // is written into the address.
+  await page.clock.install()
+  await page.goto('/')
+  const link = page.getByRole('link', { name })
+  await expect(link).toBeVisible()
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await page.getByRole('searchbox', { name: 'Search connections' }).fill('tap.inv')
+  await link.click()
+  await expect(page).toHaveURL(/\/connect\//)
+  await page.clock.runFor(1_000)
+  arrive()
+  await page.clock.resume()
+  await expect(box(page, 'User name')).toBeVisible()
+  await expect(page).toHaveURL(/\/connect\//)
 })

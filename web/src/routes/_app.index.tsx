@@ -7,7 +7,7 @@ import { createPreferences, usePreferences } from '@aurimasniekis/ts-x-ui/prefer
 import { asBoolean, asText, searchParams } from '@aurimasniekis/ts-x-ui/router'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { Archive, ChevronLeft, ChevronRight, Download, Ellipsis, Folder as FolderIcon, FolderPen, FolderPlus, LayoutGrid, List, MonitorUp, Plus, Rows3, Upload, Zap } from 'lucide-react'
 import { api, queryClient } from '@/api'
 import { ConnectionCard } from '@/library/connection-card'
@@ -36,9 +36,14 @@ function Library() {
   const q = useDebounced(text.trim())
   const [dialog, setDialog] = React.useState<{ kind: 'quick' | 'import' } | { kind: 'folder'; folder?: Folder; etag?: string }>()
   const ask = React.useCallback((patch: Partial<typeof search>, replace = false) => void navigate({ search: (old) => ({ ...old, ...patch }), replace }), [navigate])
+  const router = useRouter()
   React.useEffect(() => {
+    // The words reach the address a moment after the typing. By then a tap may
+    // have left the library while the next page still loads: writing now would
+    // lead back here and the tap would be lost.
+    if (router.state.location.pathname !== '/') return
     if ((search.q ?? '') !== q) ask({ q: q || undefined }, true)
-  }, [q, search.q, ask])
+  }, [q, search.q, ask, router])
 
   const all = useQuery(connectionsQuery({ q: search.q, archived: search.archived }))
   const folders = useQuery(foldersQuery)

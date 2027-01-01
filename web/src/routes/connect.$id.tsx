@@ -1,11 +1,14 @@
 import * as React from 'react'
 import { Button, Card, Center, ErrorState, Heading, Spinner, Text } from '@aurimasniekis/ts-x-ui'
-import { errorMessage } from '@aurimasniekis/ts-x-ui/api'
+import { ApiError, errorMessage } from '@aurimasniekis/ts-x-ui/api'
 import { AuthGuard } from '@aurimasniekis/ts-x-ui/auth'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
+import { useNavigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { connectionQuery, credentialsQuery, effectiveQuery, machine, statusQuery } from '@/library/queries'
+import { useAppTags } from '@/install/tags'
+import { connectionQuery, credentialsQuery, effectiveQuery, machine, manifestQuery, statusQuery } from '@/library/queries'
+import { appConnection, closedByHand, sessionPath, setClosedByHand } from '@/session/address'
 import { SignInForm } from '@/session/sign-in-form'
 import { useStartSession } from '@/session/start'
 
@@ -13,13 +16,18 @@ import { useStartSession } from '@/session/start'
 export const Route = createFileRoute('/connect/$id')({
   component: () => (
     <AuthGuard permission="connections:connect">
-      <Connect />
+      <Page />
     </AuthGuard>
   ),
 })
 
-function Connect() {
+// What was decided for one connection does not carry over to another.
+function Page() {
   const { id } = Route.useParams()
+  return <Connect key={id} id={id} />
+}
+
+function Connect({ id }: { id: string }) {
   const connection = useQuery(connectionQuery(id))
   const status = useQuery({ ...statusQuery(id), staleTime: 0 })
   const effective = useQuery(effectiveQuery(id))
@@ -29,6 +37,13 @@ function Connect() {
   // A saved password may not go to every address, such as one added later.
   const [answer, setAnswer] = React.useState<'saved' | 'enter'>()
   const c = connection.data?.data
+  // A connection that was deleted meanwhile still has its old data here.
+  const gone = connection.error instanceof ApiError && connection.error.status === 404
+  const manifest = useQuery({ ...manifestQuery(id), enabled: !!c && !gone }).data
+  useAppTags(id, gone ? undefined : manifest)
+  const app = appConnection()
+  const { navigate } = useNavigation()
+  const [closed, setClosed] = React.useState(closedByHand)
   const open = status.data?.open ?? []
   const saved = !!c?.credential_id || !!status.data?.saved_login
   const missing = status.data?.saved_login_missing ?? []
@@ -37,21 +52,73 @@ function Connect() {
   const hidpi = effective.data?.options.hidpi ?? true
   const { mutate } = start
   const begun = React.useRef(false)
-  const ready = !!c && !!status.data && !effective.isPending
+  // What the page does by itself is decided once, with the first fresh news
+  // about the sessions. A later change, such as a session that somebody starts
+  // or ends on another device, only changes what is shown.
+  const [decided, setDecided] = React.useState<{ back?: string; connect: boolean }>()
+  if (!decided && c && status.data && status.isFetchedAfterMount && !status.isError && !effective.isPending) {
+    setDecided({
+      // An app goes straight back to its one running session and takes it over.
+      back: app && !closed && open.length === 1 ? open[0]!.id : undefined,
+      // With a saved credential there is nothing to ask, unless a session is open.
+      connect: direct && open.length === 0,
+    })
+  }
+  const back = decided?.back
   React.useEffect(() => {
-    // With a saved credential there is nothing to ask, unless a session is open.
-    if (!ready || !direct || begun.current || (open.length > 0 && !again)) return
+    if (back) navigate(sessionPath(back), { replace: true })
+  }, [back, navigate])
+  const connect = !!decided?.connect
+  React.useEffect(() => {
+    if (!connect || !direct || closed || begun.current || (open.length > 0 && !again)) return
     begun.current = true
     mutate({ connection_id: id, hidpi })
-  }, [ready, direct, open.length, again, mutate, id, hidpi])
+  }, [connect, direct, closed, open.length, again, mutate, id, hidpi])
+  const resume = () => {
+    setClosedByHand(false)
+    setClosed(false)
+  }
+  /** Somebody asked to be connected. */
+  const tapped = () => {
+    resume()
+    setDecided((d) => d && { ...d, connect: true })
+  }
 
+  const library = app ? (
+    // Outside the app's scope, so the browser shows it.
+    <a href="/" target="_blank" rel="noopener">
+      Open the library
+    </a>
+  ) : (
+    <NavLink to="/">Back to the library</NavLink>
+  )
+  if (gone)
+    return (
+      <Center className="min-h-dvh p-4">
+        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <Heading level={1} size="title">
+            This connection is not there
+          </Heading>
+          <Text>It was deleted, or you may no longer use it. Ask an administrator.{app && ' If it is gone for good, remove this app from your device.'}</Text>
+          <Button asChild variant="ghost">
+            {library}
+          </Button>
+        </div>
+      </Center>
+    )
   if (connection.isError)
     return (
       <Center className="min-h-dvh">
         <ErrorState title="The connection could not be loaded" error={connection.error} onRetry={() => void connection.refetch()} />
       </Center>
     )
-  if (!ready || !c)
+  if (!decided && status.isError && status.isFetchedAfterMount)
+    return (
+      <Center className="min-h-dvh">
+        <ErrorState title="The sessions could not be loaded" error={status.error} onRetry={() => void status.refetch()} />
+      </Center>
+    )
+  if (!decided || !c)
     return (
       <Center className="min-h-dvh">
         <Spinner />
@@ -73,9 +140,17 @@ function Connect() {
             <div className="flex flex-col gap-2">
               <Text>You have an open session on this machine.</Text>
               <Button asChild variant="primary" block>
-                <NavLink to={`/session/${open[0]!.id}`}>Go back to it</NavLink>
+                <NavLink to={sessionPath(open[0]!.id)} onClick={resume}>
+                  Go back to it
+                </NavLink>
               </Button>
-              <Button block onClick={() => setAgain(true)}>
+              <Button
+                block
+                onClick={() => {
+                  tapped()
+                  setAgain(true)
+                }}
+              >
                 Open another one
               </Button>
             </div>
@@ -85,12 +160,22 @@ function Connect() {
               <Button variant="primary" block onClick={() => setAnswer('enter')}>
                 Enter the password again
               </Button>
-              <Button block onClick={() => setAnswer('saved')}>
+              <Button
+                block
+                onClick={() => {
+                  tapped()
+                  setAnswer('saved')
+                }}
+              >
                 Connect without it there
               </Button>
             </div>
           ) : direct ? (
-            start.isError ? (
+            closed || !connect ? (
+              <Button variant="primary" block onClick={tapped}>
+                Connect
+              </Button>
+            ) : start.isError ? (
               <ErrorState title="The session could not be opened" error={start.error} onRetry={() => mutate({ connection_id: id, hidpi })} />
             ) : (
               <div role="status" className="flex items-center gap-3">
@@ -112,7 +197,7 @@ function Connect() {
             </SignInForm>
           )}
           <Button asChild variant="ghost" block>
-            <NavLink to="/">Back to the library</NavLink>
+            {library}
           </Button>
         </Card.Content>
       </Card>

@@ -2631,6 +2631,7 @@ components:
       additionalProperties: false
       properties:
         connection_ids:
+          description: In this order. One that is not a favorite yet becomes one. Favorites not named stay where they are; none is taken out.
           items:
             type: string
           maxItems: 500
@@ -3124,6 +3125,73 @@ paths:
       tags:
         - System
       x-mcp-class: read
+  /app-icons/{colour}/{size}:
+    get:
+      operationId: get-app-icon
+      parameters:
+        - in: path
+          name: colour
+          required: true
+          schema:
+            enum:
+              - red
+              - orange
+              - amber
+              - lime
+              - green
+              - teal
+              - cyan
+              - blue
+              - violet
+              - fuchsia
+              - pink
+              - slate
+            type: string
+        - description: Pixels, or the 512 pixel icon that may be cut to a shape
+          in: path
+          name: size
+          required: true
+          schema:
+            description: Pixels, or the 512 pixel icon that may be cut to a shape
+            enum:
+              - "180"
+              - "192"
+              - "512"
+              - maskable
+            type: string
+        - description: One or two capital letters or digits, or one and two digits. Without them the icon has the mark of ViewPort.
+          explode: false
+          in: query
+          name: initials
+          schema:
+            description: One or two capital letters or digits, or one and two digits. Without them the icon has the mark of ViewPort.
+            maxLength: 3
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      summary: Draw an icon of an app
+      tags:
+        - Apps
+      x-mcp-class: excluded
   /audit-events:
     get:
       description: Requires `audit:read`.
@@ -4204,6 +4272,45 @@ paths:
         - Library
       x-mcp-class: write
       x-mcp-permission: connections:read
+  /connections/{id}/manifest:
+    get:
+      description: Requires `connections:connect`.
+      operationId: get-connection-manifest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+          description: Error
+      security:
+        - session: []
+        - token: []
+      summary: Get the web app manifest that installs a connection as an app
+      tags:
+        - Apps
+      x-mcp-class: excluded
+      x-mcp-permission: connections:connect
   /connections/{id}/rdp:
     get:
       description: Requires `connections:read`.
@@ -4632,7 +4739,7 @@ paths:
       security:
         - session: []
         - token: []
-      summary: Replace your favorites and their order
+      summary: Put your favorites in order
       tags:
         - Library
       x-mcp-class: write

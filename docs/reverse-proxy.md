@@ -9,7 +9,9 @@ VIEWPORT_HTTP_TRUSTED_PROXIES=10.0.0.5/32                 # where the proxy conn
 
 The first one decides which origin a browser may come from. If it is wrong,
 signing in works or not, but sessions are refused. `X-Forwarded-For` is believed
-only from the second.
+only from the second. Without it everybody has the address of the proxy and
+shares the limits that are counted per address, such as the one on the icons of
+installable apps.
 
 The proxy has to pass WebSockets, take bodies of 2 MiB, leave a quiet connection
 open for 60 seconds or longer, and not collect answers before it sends them.

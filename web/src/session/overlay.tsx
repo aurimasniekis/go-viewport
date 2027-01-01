@@ -8,6 +8,7 @@ import { CircleAlert, MonitorOff, ShieldAlert } from 'lucide-react'
 import { api } from '@/api'
 import type { DesktopClient, State } from '@/desktop/client'
 import { statusQuery } from '@/library/queries'
+import { appConnection, homePath, setClosedByHand } from './address'
 import { endText, problemText, progressText } from './problems'
 import { SignInForm } from './sign-in-form'
 
@@ -38,12 +39,18 @@ export function ConnectionOverlay({ client, state, onClose }: { client: DesktopC
           <Panel icon={MonitorOff} title="The session has ended" text={state.closed === 'gone' && !s ? 'It is not there any more.' : endText(s)}>
             {s?.connection_id && (
               <Button asChild variant="primary">
-                <NavLink to={`/connect/${s.connection_id}`} onClick={onClose}>
+                <NavLink
+                  to={appConnection() ? homePath() : `/connect/${s.connection_id}`}
+                  onClick={() => {
+                    onClose()
+                    setClosedByHand(false)
+                  }}
+                >
                   Connect again
                 </NavLink>
               </Button>
             )}
-            <Button onClick={onClose}>Back to the library</Button>
+            <Button onClick={onClose}>{leave()}</Button>
           </Panel>
         )
     }
@@ -64,6 +71,9 @@ export function ConnectionOverlay({ client, state, onClose }: { client: DesktopC
     )
   return null
 }
+
+// An app closes to its own page; the library is not part of it.
+const leave = () => (appConnection() ? 'Close' : 'Back to the library')
 
 const Cover = ({ children, clear }: { children: React.ReactNode; clear?: boolean }) => <div className={`absolute inset-0 z-20 flex items-center justify-center overflow-y-auto p-4 ${clear ? 'bg-[#000]/50' : 'bg-[#0a0a0a]'}`}>{children}</div>
 
@@ -170,7 +180,7 @@ function Problem({ state, onClose }: { state: State; onClose: () => void }) {
             </div>
           )}
           <Button variant="ghost" onClick={() => void api.delete('/sessions/{id}', { path: { id: s.id } }).catch(() => undefined).then(onClose)}>
-            Back to the library
+            {leave()}
           </Button>
         </Card.Content>
       </Card>

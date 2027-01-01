@@ -15,7 +15,7 @@ export default defineConfig({
     // The pictures of the documentation: "make screenshots".
     ...(process.env.SCREENSHOTS ? [{ name: 'screenshots', use: { ...chromium, ...devices['Desktop Chrome'] }, testMatch: /screenshots/ }] : []),
     { name: 'desktop', use: { ...chromium, ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } }, testIgnore: /touch|video|screenshots/ },
-    { name: 'phone', use: { ...chromium, ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /(pages|addresses)\.spec/ },
+    { name: 'phone', use: { ...chromium, ...devices['iPhone 14'], browserName: 'chromium', defaultBrowserType: 'chromium' }, testMatch: /(pages|addresses|app-mode)\.spec/ },
     // A real desktop in the other browsers, only when there is a machine for it.
     ...(process.env.VIEWPORT_TEST_CONTAINER
       ? [
@@ -23,7 +23,7 @@ export default defineConfig({
           { name: 'chrome', use: { ...chromium, ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1280, height: 860 } }, testMatch: /video/ },
           { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 860 } }, testMatch: /desktop/ },
           { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 860 } }, testMatch: /desktop/ },
-          { name: 'iphone', use: { ...devices['iPhone 14'] }, testMatch: /touch/ },
+          { name: 'iphone', use: { ...devices['iPhone 14'] }, testMatch: /touch|app-mode/ },
           { name: 'android', use: { ...chromium, ...devices['Pixel 7'] }, testMatch: /touch/ },
         ]
       : []),

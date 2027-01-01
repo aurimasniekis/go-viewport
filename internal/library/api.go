@@ -4,19 +4,25 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aurimasniekis/go-x/apperr"
+	"github.com/aurimasniekis/go-x/httpmw"
 	"github.com/aurimasniekis/go-x/humakit"
 	"github.com/aurimasniekis/go-x/mcpserver"
+	"github.com/aurimasniekis/go-x/ratelimit"
 	"github.com/aurimasniekis/go-x/sqlitedb"
 
+	"github.com/aurimasniekis/go-viewport/internal/appicon"
 	"github.com/aurimasniekis/go-viewport/internal/httpapi"
 	"github.com/aurimasniekis/go-viewport/internal/options"
 	"github.com/aurimasniekis/go-viewport/internal/rdpfile"
@@ -54,6 +60,131 @@ func op(id, method, path, summary, tag string) huma.Operation {
 		o.DefaultStatus = http.StatusCreated
 	}
 	return o
+}
+
+// appManifest is the web app manifest of one connection. It holds nothing about
+// the machine: Chrome on Android sends it to Google to build the app.
+type appManifest struct {
+	// The ID is how a browser knows an installed app again. It never changes.
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	ShortName       string    `json:"short_name"`
+	StartURL        string    `json:"start_url"`
+	Scope           string    `json:"scope"`
+	Display         string    `json:"display"`
+	ThemeColor      string    `json:"theme_color"`
+	BackgroundColor string    `json:"background_color"`
+	Icons           []appLogo `json:"icons"`
+}
+
+type appLogo struct {
+	Src     string `json:"src"`
+	Sizes   string `json:"sizes"`
+	Type    string `json:"type"`
+	Purpose string `json:"purpose"`
+}
+
+// appPath is where the app of a connection starts and stays.
+const appPath = "/connect/"
+
+func manifestOf(id, name string) appManifest {
+	colour, initials := appicon.ColourOf(id), appicon.Initials(name)
+	icon := func(size appicon.Size, purpose string) appLogo {
+		src := httpapi.Prefix + "/app-icons/" + colour.Name + "/" + string(size)
+		if initials != "" {
+			src += "?initials=" + url.QueryEscape(initials)
+		}
+		return appLogo{Src: src, Sizes: fmt.Sprintf("%dx%d", size.Pixels(), size.Pixels()), Type: "image/png", Purpose: purpose}
+	}
+	return appManifest{
+		ID: appPath + id, StartURL: appPath + id, Scope: appPath + id,
+		Name: name, ShortName: name, Display: "standalone",
+		ThemeColor: colour.Hex(), BackgroundColor: "#ffffff",
+		// The page takes the one of 180 pixels as its apple-touch-icon.
+		Icons: []appLogo{icon(appicon.Touch, "any"), icon(appicon.Small, "any"), icon(appicon.Large, "any"), icon(appicon.Maskable, "maskable")},
+	}
+}
+
+// How many icons are drawn, for one client address and for all together. A
+// manifest has four, asked for at once. Behind a proxy that is not trusted
+// everybody has the address of the proxy, so one address gets enough for ten
+// apps at once and then more than one a second. All together are for a small
+// server: on a core four times slower than a fast one the largest icon takes
+// about 20 ms, so ten a second are about a fifth of it. That is an estimate,
+// not a measurement of such a machine.
+const (
+	iconRate, iconBurst         = 5, 40
+	allIconsRate, allIconsBurst = 10, 80
+)
+
+// oneAtATime has a place for one drawing, so that a burst the limit lets
+// through does not take every core and the memory of many pictures at once.
+type oneAtATime chan struct{}
+
+// draw waits for the place, unless the request is given up first.
+func (o oneAtATime) draw(ctx context.Context, draw func() ([]byte, error)) ([]byte, error) {
+	select {
+	case o <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-o }()
+	// With the place free and the request given up, select takes either.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return draw()
+}
+
+// served is a file for a browser, with how long it may be kept.
+type served struct {
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	Body         []byte
+}
+
+func (s *Service) appOperations(ops *httpapi.Operations) {
+	const tag = "Apps"
+	manifest := op("get-connection-manifest", "GET", "/connections/{id}/manifest", "Get the web app manifest that installs a connection as an app", tag)
+	manifest.Extensions = noTools()
+	httpapi.Add(ops, manifest, httpapi.Can(Connect), func(ctx context.Context, in *httpapi.ByID) (*served, error) {
+		x, err := s.Connection(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		body, err := json.Marshal(manifestOf(x.ID, x.Name))
+		return &served{ContentType: "application/manifest+json", CacheControl: "no-store", Body: body}, err
+	})
+	// Public, as an iPhone may ask for icons without the cookie. It looks
+	// nothing up, but drawing costs milliseconds of a core and there are
+	// millions of addresses to ask for, so how often it draws is limited.
+	drawings := ratelimit.NewBucket(iconRate, iconBurst, ratelimit.WithCeiling(allIconsRate, allIconsBurst))
+	turn := make(oneAtATime, 1)
+	icon := op("get-app-icon", "GET", "/app-icons/{colour}/{size}", "Draw an icon of an app", tag)
+	icon.Extensions = noTools()
+	httpapi.Add(ops, icon, httpapi.Public(), func(ctx context.Context, in *struct {
+		Colour   string `path:"colour" enum:"red,orange,amber,lime,green,teal,cyan,blue,violet,fuchsia,pink,slate"`
+		Size     string `path:"size" enum:"180,192,512,maskable" doc:"Pixels, or the 512 pixel icon that may be cut to a shape"`
+		Initials string `query:"initials" maxLength:"3" doc:"One or two capital letters or digits, or one and two digits. Without them the icon has the mark of ViewPort."`
+	}) (*served, error) {
+		size := appicon.Size(in.Size)
+		// What is refused costs nothing and takes nothing from the limit.
+		if appicon.Check(in.Colour, in.Initials, size) != nil {
+			return nil, apperr.New(apperr.CodeInvalid, "there is no such icon")
+		}
+		// Clients whose address is not known share one limit.
+		if ok, wait := drawings.Allow(ratelimit.IPKey(httpmw.ClientIPFrom(ctx).String())); !ok {
+			e := apperr.New(apperr.CodeRateLimited, "too many icons at once; wait and try again")
+			e.RetryAfter = max(wait, time.Second)
+			return nil, e
+		}
+		body, err := turn.draw(ctx, func() ([]byte, error) { return appicon.Draw(in.Colour, in.Initials, size) })
+		if err != nil {
+			return nil, err
+		}
+		// A week and not for ever: a release may draw them differently.
+		return &served{ContentType: "image/png", CacheControl: "public, max-age=604800", Body: body}, nil
+	})
 }
 
 // Operations declares the API of the library.
@@ -95,10 +226,10 @@ func (s *Service) Operations(ops *httpapi.Operations) {
 			slices.SortStableFunc(list, func(a, b Connection) int { return a.Position - b.Position })
 			return httpapi.ListOf(list, err)
 		})
-	httpapi.Add(ops, op("set-favorites", "PUT", "/favorites", "Replace your favorites and their order", tag), read,
+	httpapi.Add(ops, op("set-favorites", "PUT", "/favorites", "Put your favorites in order", tag), read,
 		func(ctx context.Context, in *struct {
 			Body struct {
-				ConnectionIDs []string `json:"connection_ids" maxItems:"500"`
+				ConnectionIDs []string `json:"connection_ids" maxItems:"500" doc:"In this order. One that is not a favorite yet becomes one. Favorites not named stay where they are; none is taken out."`
 			}
 		}) (*struct{}, error) {
 			return nil, s.SetFavorites(ctx, in.Body.ConnectionIDs)
@@ -183,6 +314,7 @@ func (s *Service) Operations(ops *httpapi.Operations) {
 	s.credentialOperations(ops)
 	s.certificateOperations(ops)
 	s.fileOperations(ops)
+	s.appOperations(ops)
 }
 
 // Passwords do not travel through a model, so credentials are no tools.
