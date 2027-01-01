@@ -32,7 +32,11 @@ func (dns) LookupNetIP(context.Context, string, string) ([]netip.Addr, error) {
 
 func server(t *testing.T) *apptest.Server {
 	t.Helper()
-	worker := fakePath(t)
+	return serverWith(t, fakePath(t))
+}
+
+func serverWith(t *testing.T, worker string) *apptest.Server {
+	t.Helper()
 	s := apptest.NewWith(t, func(o *app.Options) { o.Resolver = dns{} }, func(c *config.Config) { c.RDP.Worker = worker })
 	s.Work()
 	return s
@@ -324,6 +328,42 @@ func TestACrashOfTheWorkerIsMended(t *testing.T) {
 		t.Errorf("got %+v", v.Problem)
 	}
 	b.state("connected")
+}
+
+// What is typed while there is no connection is dropped, not kept for the next
+// one: nobody can tell where it would go then.
+func TestKeysWhileReconnectingAreDropped(t *testing.T) {
+	t.Parallel()
+	worker := fakePath(t)
+	s := serverWith(t, worker)
+	c := s.Admin()
+	b := attach(t, s, c, start(c, connection(c, nil), "ona", "right"))
+	b.state("connected")
+	// The server answers a ping after it has dealt with everything sent before.
+	dealtWith := func() {
+		b.send(0x9e, 1)
+		b.until("the echo", 0x5e, func([]byte) bool { return true })
+	}
+	release := hold(t, worker)
+	b.say(0x90, "crash")
+	b.state("reconnecting")
+	b.send(0x82, 4, 1, 0, 30) // most likely before there is a new worker
+	dealtWith()
+	apptest.Eventually(t, "the new worker", func() bool { return len(launches(t, worker)) == 2 })
+	b.send(0x82, 4, 1, 0, 31) // the new worker runs and has not connected
+	dealtWith()
+	release()
+	b.state("connected")
+	b.send(0x82, 4, 1, 0, 32)
+	// The worker tells back what it gets, in order: the first has to be the last one.
+	var got string
+	b.until("a key", 0x20, func(m []byte) bool {
+		got = string(m)
+		return strings.HasPrefix(got, "82 ")
+	})
+	if got != "82 04010020" {
+		t.Errorf("the worker got %q: a key typed while reconnecting was kept", got)
+	}
 }
 
 // The first picture of a connection may be the only one that stands alone, so
