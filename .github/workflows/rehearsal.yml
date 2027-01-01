@@ -1,0 +1,135 @@
+# Actions are pinned by commit SHA.
+#
+# The release without publishing, on pull requests that touch it: the four
+# workers, the archives as a snapshot and the image for both platforms. It runs
+# code of the pull request, so it may only read, has no secret, uses no
+# environment and logs in nowhere. Keep it so.
+name: rehearsal
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/rehearsal.yml
+      - .github/workflows/workers.yml
+      - .github/actions/**
+      - .goreleaser.yaml
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - Makefile
+      - native/viewport-worker/**
+
+permissions:
+  contents: read
+
+jobs:
+  workers:
+    uses: ./.github/workflows/workers.yml
+
+  archives:
+    needs: workers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/archives
+        with:
+          args: release --snapshot --clean
+      - name: Each archive has the server and the worker of its kind
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c checksums.txt
+          for os in linux darwin; do
+            for arch in amd64 arm64; do
+              case "$os-$arch" in
+                linux-amd64) kind='ELF 64-bit.*x86-64' ;;
+                linux-arm64) kind='ELF 64-bit.*aarch64' ;;
+                darwin-amd64) kind='Mach-O 64-bit.*x86_64' ;;
+                darwin-arm64) kind='Mach-O 64-bit.*arm64' ;;
+              esac
+              d="$(mktemp -d)"
+              tar -xzf viewport_*_"$os"_"$arch".tar.gz -C "$d"
+              for p in viewport viewport-worker; do
+                test -x "$d/$p"
+                file -b "$d/$p" | tee /dev/stderr | grep -q "$kind"
+              done
+              if [ "$os-$arch" = linux-amd64 ]; then
+                "$d/viewport" version | tee /dev/stderr | grep -q SNAPSHOT
+                "$d/viewport-worker" --version
+              fi
+            done
+          done
+
+  image:
+    needs: workers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version of the changelog, and the tags the documents name
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CHANGELOG.md | head -n 1)"
+          test -n "$version"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          named="$(grep -ohE 'aurimasniekis/viewport:[0-9][0-9.]*' README.md compose.yaml docs/*.md | sort -u)"
+          echo "$named"
+          test "$named" = "aurimasniekis/viewport:${version%.*}"
+      - uses: ./.github/actions/image
+        id: image
+        with:
+          version: v${{ steps.version.outputs.version }}
+          outputs: type=oci,dest=/tmp/image.tar
+      - name: Tags and platforms
+        env:
+          TAGS: ${{ steps.image.outputs.tags }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "$TAGS"
+          for t in "$VERSION" "${VERSION%.*}"; do
+            grep -qx "docker.io/aurimasniekis/viewport:$t" <<<"$TAGS"
+            grep -qx "ghcr.io/${GITHUB_REPOSITORY_OWNER}/viewport:$t" <<<"$TAGS"
+          done
+          mkdir /tmp/image
+          tar -xf /tmp/image.tar -C /tmp/image
+          blob() { echo "/tmp/image/blobs/${1/://}"; }
+          list="$(blob "$(jq -r '.manifests[0].digest' /tmp/image/index.json)")"
+          platforms="$(jq -r '.manifests[].platform | select(.os != "unknown") | .os + "/" + .architecture' "$list" | sort | xargs)"
+          echo "$platforms"
+          test "$platforms" = "linux/amd64 linux/arm64"
+      # The same build again, from its cache, into the local Docker.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-contexts: worker=./ready
+          load: true
+          provenance: false
+          build-args: |
+            VERSION=v${{ steps.version.outputs.version }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.image.outputs.date }}
+          tags: viewport:rehearsal
+      - name: It starts as the README says
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker run --rm viewport:rehearsal version | tee /dev/stderr | grep -q "v$VERSION"
+          docker run --rm --entrypoint /usr/local/bin/viewport-worker viewport:rehearsal --version
+          docker run -d --name viewport -p 127.0.0.1:8090:8090 -v viewport-data:/data \
+            -e VIEWPORT_HTTP_EXTERNAL_URL=http://localhost:8090 viewport:rehearsal
+          ready=
+          for _ in $(seq 30); do
+            if curl -fsS http://127.0.0.1:8090/readyz; then ready=1; break; fi
+            sleep 1
+          done
+          docker logs viewport
+          test -n "$ready"

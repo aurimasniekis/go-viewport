@@ -32,7 +32,13 @@ such as `v1.2.0`. `.github/workflows/release.yml` then builds the worker on a ma
 of each kind, the archives and the container image, which goes to Docker Hub and ghcr.io, and drafts
 the GitHub release; read it and publish it there. Docker Hub needs the secret
 `DOCKERHUB_TOKEN`.
-`make release-check` builds the archives on your machine.
+
+A pull request that touches these files runs `.github/workflows/rehearsal.yml`: the
+same workers, archives and image, without publishing. It has no secrets and no
+registry login, so pushing and drafting the release first happen with the tag.
+
+`make release-check` builds the archives on your machine. Only the worker of your
+machine is in them; the other archives get a script that says so.
 
 ## Generated files
 
