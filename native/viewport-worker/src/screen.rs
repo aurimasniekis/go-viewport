@@ -151,6 +151,22 @@ pub struct Counters {
     pub inflight: usize,
     /// The size, and whether somebody looks.
     pub desktop: (usize, usize, bool),
+    /// The graphics pipeline draws the desktop.
+    pub pipeline: bool,
+}
+
+/// Says the size of the desktop in the log, once and at each change: it decides
+/// what a session takes. It is the size the machine sends, not the one it was
+/// asked for. Looked at each second, so a machine that changes it all the time
+/// does not fill the log.
+pub fn log_size(logged: &mut (usize, usize, bool), now: &Counters) -> bool {
+    let (width, height, pipeline) = (now.desktop.0, now.desktop.1, now.pipeline);
+    if width == 0 || *logged == (width, height, pipeline) {
+        return false;
+    }
+    *logged = (width, height, pipeline);
+    tracing::info!(width, height, pipeline, "desktop size");
+    true
 }
 
 impl Screen {
@@ -347,6 +363,7 @@ impl Screen {
         c.inflight = s.inflight.len();
         c.painted = s.painted;
         c.desktop = (s.width, s.height, s.visible);
+        c.pipeline = s.pipeline;
         c
     }
 
@@ -818,6 +835,23 @@ pub(crate) mod tests {
 
     pub const EXACT: Quality =
         Quality { jpeg: 100, full_chroma: true, refine: true, fps: 0, adaptive: false, video: true };
+
+    #[test]
+    fn the_size_is_logged_once_and_at_each_change() {
+        let (screen, mut logged) = (Screen::new(Quality::default()), (0, 0, false));
+        let mut look = || log_size(&mut logged, &screen.counters());
+        assert!(!look(), "no desktop yet");
+        screen.update((64, 32), 0, 0, (1, 1), &[0]);
+        assert!(look());
+        screen.paint((0, 0, 1, 1), 4, &[0; 4], false);
+        screen.set_visible(false);
+        assert!(!look(), "the same size");
+        screen.pipeline(Some((64, 32)));
+        assert!(look(), "drawn another way");
+        screen.pipeline(Some((128, 32)));
+        assert!(look(), "another size");
+        assert!(!look());
+    }
 
     #[test]
     fn exact_frames_rebuild_the_desktop() {

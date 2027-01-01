@@ -54,7 +54,8 @@ This project follows [Semantic Versioning](https://semver.org).
   switch on silent. The statistics have a line for sound that says what is in the way
 - A session gives memory back that it no longer needs: after a new size of the desktop,
   when it stands still, and when its window is closed. Before, it kept more with every
-  new size. The installation page says what a desktop takes, by its size
+  new size. The installation page says what a desktop takes, by its size, and the log
+  says the size of the desktop that a machine sends
 
 ## 0.1.1 - 2027-01-01
 
