@@ -7,7 +7,7 @@ import { createPreferences, usePreferences } from '@aurimasniekis/ts-x-ui/prefer
 import { asBoolean, asText, searchParams } from '@aurimasniekis/ts-x-ui/router'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
 import { Archive, ChevronLeft, ChevronRight, Download, Ellipsis, Folder as FolderIcon, FolderPen, FolderPlus, LayoutGrid, List, MonitorUp, Plus, Rows3, Upload, Zap } from 'lucide-react'
 import { api, queryClient } from '@/api'
 import { ConnectionCard } from '@/library/connection-card'
@@ -37,13 +37,16 @@ function Library() {
   const [dialog, setDialog] = React.useState<{ kind: 'quick' | 'import' } | { kind: 'folder'; folder?: Folder; etag?: string }>()
   const ask = React.useCallback((patch: Partial<typeof search>, replace = false) => void navigate({ search: (old) => ({ ...old, ...patch }), replace }), [navigate])
   const router = useRouter()
+  // Somebody who comes back before the next page has loaded changes neither the
+  // words nor the address the page was rendered with, so the path is watched.
+  const path = useRouterState({ select: (s) => s.location.pathname })
   React.useEffect(() => {
     // The words reach the address a moment after the typing. By then a tap may
     // have left the library while the next page still loads: writing now would
     // lead back here and the tap would be lost.
     if (router.state.location.pathname !== '/') return
     if ((search.q ?? '') !== q) ask({ q: q || undefined }, true)
-  }, [q, search.q, ask, router])
+  }, [q, search.q, path, ask, router])
 
   const all = useQuery(connectionsQuery({ q: search.q, archived: search.archived }))
   const folders = useQuery(foldersQuery)
