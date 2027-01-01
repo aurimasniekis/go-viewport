@@ -153,6 +153,8 @@ func fakeWorker() {
 			switch string(b) {
 			case "copy":
 				say(0x21, map[string]any{"id": 7, "files": []map[string]any{{"index": 0, "name": `..\..\con.txt`, "size": len(file)}, {"index": 1, "name": "short.txt", "size": len(file) + 5}}})
+			case "big picture": // more than the buffers of a connection hold
+				send(0x12, make([]byte, 8<<20))
 			case "crash":
 				os.Exit(3)
 			case "sign out":
