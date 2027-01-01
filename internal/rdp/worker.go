@@ -180,7 +180,12 @@ func (l Launcher) follow(r io.Reader) {
 		if len(line) > 1000 {
 			line = line[:1000]
 		}
-		l.Log.Warn("rdp worker", "line", line)
+		// What the worker says about sound is no warning.
+		level := slog.LevelWarn
+		if strings.Contains(line, `"level":"INFO"`) {
+			level = slog.LevelInfo
+		}
+		l.Log.Log(context.Background(), level, "rdp worker", "line", line)
 	}
 	_, _ = io.Copy(io.Discard, r)
 }

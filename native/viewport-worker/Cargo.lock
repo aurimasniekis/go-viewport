@@ -1654,6 +1654,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironrdp-rdpdr"
+version = "0.10.0"
+source = "git+https://github.com/Devolutions/IronRDP?rev=c97ed26535d3#c97ed26535d3e1d68cfadcf648d63c02cc4e4201"
+dependencies = [
+ "bitflags 2.13.4",
+ "getrandom 0.3.4",
+ "ironrdp-core",
+ "ironrdp-error",
+ "ironrdp-pdu",
+ "ironrdp-str",
+ "ironrdp-svc",
+ "tracing",
+]
+
+[[package]]
 name = "ironrdp-rdpei"
 version = "0.4.0"
 source = "git+https://github.com/Devolutions/IronRDP?rev=c97ed26535d3#c97ed26535d3e1d68cfadcf648d63c02cc4e4201"
@@ -3890,6 +3905,7 @@ dependencies = [
  "ironrdp-input",
  "ironrdp-pdu",
  "ironrdp-propertyset",
+ "ironrdp-rdpdr",
  "ironrdp-rdpsnd",
  "ironrdp-session",
  "ironrdp-svc",

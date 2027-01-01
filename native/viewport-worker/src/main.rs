@@ -33,7 +33,8 @@ fn main() {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("VIEWPORT_WORKER_LOG").unwrap_or_else(|_| "warn".into()),
+            tracing_subscriber::EnvFilter::try_from_env("VIEWPORT_WORKER_LOG")
+                .unwrap_or_else(|_| "warn,viewport_worker::audio=info".into()),
         )
         .json()
         .init();
@@ -186,6 +187,7 @@ async fn report(handle: Arc<Handle>, out: Out) {
                 "bytes_per_second": now.bytes_per_second,
                 "saving": now.saving,
                 "inflight": now.inflight,
+                "sound": handle.sound.as_ref().map(audio::Sound::report),
             }),
         );
         before = now;

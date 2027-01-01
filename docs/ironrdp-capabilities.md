@@ -61,7 +61,7 @@ works in ViewPort.
 | Clipboard pictures and HTML | formats are passed on | No | browser |
 | Files through the clipboard | yes | Verified, both directions; no folders | server |
 | Drives | yes | No | |
-| Sound output | yes | Verified in Chromium and Firefox | browser |
+| Sound output | yes | Verified in Chromium and Firefox with xrdp | browser |
 | Microphone | yes | No, see [Audio](audio.md) | |
 | Printers | yes | No | |
 | Cameras | on Windows | No | |

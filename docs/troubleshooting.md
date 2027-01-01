@@ -32,7 +32,30 @@ what lies behind the messages.
   "Use every pixel" for the connection.
 - **Copying does not reach your clipboard**: the page is not on HTTPS, or the
   browser wants a click first. Use the button in the clipboard panel.
-- **No sound**: click into the desktop once. Browsers want that.
+- **No sound**: see [below](#no-sound).
+
+## No sound
+
+Play something on the machine, open "Statistics" in the toolbar and read the line
+"Sound". Then check in this order. [Sound](audio.md#what-the-statistics-say)
+explains every text of the line.
+
+1. **"Not played in the browser"**: set the sound of the connection to the browser.
+2. **"The machine offers none"**: on Windows, look whether a policy forbids audio
+   redirection, and whether the service "Windows Audio" runs. In macrdp, sound has to
+   be on.
+3. **"No common format"**: the line names what the machine offers. Please
+   [open an issue](https://github.com/aurimasniekis/go-viewport/issues) with it.
+4. **"nothing received"** while something plays: the machine sends nothing. On
+   Windows, look whether "Remote Audio" is its output and not muted. For a Mac see
+   [below](#remote-desktop-of-a-mac-macrdp).
+   **"blocks could not be decoded"**: sound arrives, but in a codec ViewPort cannot
+   read. Please [open an issue](https://github.com/aurimasniekis/go-viewport/issues)
+   with the line.
+5. **"Waiting for a click"**: click or tap into the desktop once.
+6. **"Needs HTTPS"**: open ViewPort over HTTPS.
+7. **"Muted"** or **"Playing"** and still silence: look at mute and volume in the
+   toolbar, then at the volume and the output of your own device.
 
 ## Remote desktop of a Mac (macrdp)
 
@@ -47,6 +70,14 @@ macrdp goes to the browser as it is, and the server has almost nothing to do. Th
 statistics of the toolbar say "Encoded by: The machine (H.264)". Without HTTPS, or in
 a browser that cannot do it, every session wants a fast line and at least two
 processor cores.
+
+**No sound from macrdp**, and the statistics say "nothing received": look at the
+version of macrdp first. Before 0.17.1 its sound could stay silent for a whole session
+after the size of the desktop changed, and ViewPort changes it
+([release history](https://github.com/clintcan/macrdp/blob/main/docs/release-history.md),
+#368). 0.17.1 and later do
+not have that fault. macrdp also needs the
+permission for screen recording, and sends nothing while the Mac is silent.
 
 ## Looking closer
 

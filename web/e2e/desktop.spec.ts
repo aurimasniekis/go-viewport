@@ -160,6 +160,8 @@ test('sound is heard', async ({ page, browserName }) => {
       return Math.max(...samples)
     })
   await expect.poll(loud, { timeout: 8000, intervals: [200] }).toBeGreaterThan(0.2)
+  await tool(page, 'Statistics').click()
+  await expect(page.getByText(/^Playing: PCM [\d.]+ kHz stereo, \d+ blocks$/)).toBeVisible()
   await tool(page, 'Mute').click()
   await expect.poll(loud).toBeLessThan(0.01)
 })

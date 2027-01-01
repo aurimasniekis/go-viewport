@@ -139,7 +139,13 @@ struct Notes {
     logon_error: Mutex<Option<String>>,
 }
 
-fn configure(start: &Start, out: &Out, notes: &Arc<Notes>, graphics: &Arc<Mutex<Graphics>>) -> anyhow::Result<Config> {
+fn configure(
+    start: &Start,
+    notes: &Arc<Notes>,
+    graphics: &Arc<Mutex<Graphics>>,
+    sound: &Sound,
+) -> anyhow::Result<Config> {
+    let client_name = if start.client_name.is_empty() { "viewport" } else { &start.client_name };
     let mut performance = PerformanceFlags::empty();
     let e = &start.experience;
     for (wanted, flag) in [
@@ -204,7 +210,7 @@ fn configure(start: &Start, out: &Out, notes: &Arc<Notes>, graphics: &Arc<Mutex<
         .with_keyboard_layout(start.keyboard_layout)
         .with_client_build(1)
         .with_client_dir("viewport")
-        .with_client_name(if start.client_name.is_empty() { "viewport" } else { &start.client_name })
+        .with_client_name(client_name)
         .with_platform(ironrdp_pdu::rdp::capability_sets::MajorPlatformType::UNSPECIFIED)
         .with_performance_flags(performance)
         .with_server_pointer(true)
@@ -238,10 +244,7 @@ fn configure(start: &Start, out: &Out, notes: &Arc<Notes>, graphics: &Arc<Mutex<
     }
     let mode = match start.audio.as_str() {
         "local" => {
-            let (own, low) = (out.clone(), start.low_bandwidth);
-            b = b.with_static_channel(move |_| {
-                Some(ironrdp_rdpsnd::client::Rdpsnd::new(Box::new(Sound::new(own.clone(), low))))
-            });
+            b = sound.attach(b, client_name.to_owned());
             AudioMode::RedirectToClient
         }
         "remote" => AudioMode::PlayOnServer,
@@ -260,6 +263,8 @@ pub struct Handle {
     pub screen: Arc<Screen>,
     pub graphics: Arc<Mutex<Graphics>>,
     pub clipboard: Clipboard,
+    /// Only when sound is played in the browser.
+    pub sound: Option<Sound>,
 }
 
 impl Handle {
@@ -345,7 +350,9 @@ pub fn prepare(start: &Start, out: &Out) -> anyhow::Result<(Handle, Session)> {
     let sender = Arc::new(OnceLock::new());
     let graphics = Graphics::new(Arc::clone(&screen), out.clone(), Arc::clone(&sender), start.quality.video);
     let graphics = Arc::new(Mutex::new(graphics));
-    let config = configure(start, out, &notes, &graphics)?;
+    let sound = Sound::new(out.clone(), start.low_bandwidth);
+    let config = configure(start, &notes, &graphics, &sound)?;
+    let sound = (start.audio == "local").then_some(sound);
     let (events, receiver) = ironrdp_client::output_channel::output_channel(256);
     let clipboard = Clipboard::new(start.clipboard.clone(), out.clone());
     let mut client = RdpClient::new(config, events).with_desktop_updates().with_server_error_info_handler({
@@ -359,7 +366,7 @@ pub fn prepare(start: &Start, out: &Out) -> anyhow::Result<(Handle, Session)> {
     let _ = sender.set(input.clone());
     clipboard.connect(input.clone());
     let keys = Mutex::new(Database::new());
-    let handle = Handle { input, keys, screen: Arc::clone(&screen), graphics, clipboard };
+    let handle = Handle { input, keys, screen: Arc::clone(&screen), graphics, clipboard, sound };
     Ok((handle, Session { client, receiver, notes, screen, out: out.clone() }))
 }
 
@@ -574,5 +581,25 @@ fn explain_end(notes: &Notes, reason: &str) -> Result<&'static str, Failure> {
             None if reason.is_empty() => Err(Failure::new("disconnected", "")),
             None => Ok("remote"),
         },
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    /// The configuration of a session with this choice for sound.
+    pub fn config(audio: &str) -> (Config, Sound) {
+        let start: Start = serde_json::from_value(serde_json::json!({
+            "host": "machine.example", "port": 3389, "address": "192.0.2.1", "username": "alice",
+            "password": "secret", "width": 800, "height": 600, "audio": audio,
+        }))
+        .unwrap();
+        let out = Out::held();
+        let screen = Screen::new(Quality::default());
+        let graphics = Graphics::new(screen, out.clone(), Arc::default(), false);
+        let sound = Sound::new(out, false);
+        let config = configure(&start, &Arc::default(), &Arc::new(Mutex::new(graphics)), &sound).unwrap();
+        (config, sound)
     }
 }

@@ -49,6 +49,9 @@ This project follows [Semantic Versioning](https://semver.org).
 - Deleting a connection on its own page goes back to the library, also with
   unsaved changes, and Back does not lead to the deleted connection. Deleting a
   folder goes to the folder above it
+- Sound also uses the channels that Windows asks for, and the older codecs of a
+  machine that offers no PCM. A tap starts it on a phone, and an iPhone plays it with its
+  switch on silent. The statistics have a line for sound that says what is in the way
 
 ## 0.1.1 - 2027-01-01
 

@@ -161,6 +161,17 @@ impl Out {
         self.send(Lane::Control, kind, serde_json::to_vec(value).expect("messages are serializable"));
     }
 
+    /// A way out that nobody empties, to look at what waits.
+    #[cfg(test)]
+    pub fn held() -> Self {
+        Self(Arc::default())
+    }
+
+    #[cfg(test)]
+    pub fn waiting(&self, lane: Lane) -> Vec<Vec<u8>> {
+        self.0.0.lock().unwrap().lanes[lane as usize].iter().map(|(_, body)| body.clone()).collect()
+    }
+
     /// Waits until everything is written, so the last error reaches the server.
     pub fn finish(&self) {
         let (queue, wake) = &*self.0;

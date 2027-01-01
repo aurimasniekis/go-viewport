@@ -1,7 +1,7 @@
 import type { Schemas } from '@/api'
 import { Keyboard, type Modifier } from './keys'
 import { Screen, type Point, type Scaling } from './screen'
-import { Sound } from './sound'
+import { Sound, type SoundReport } from './sound'
 import { defaultGestures, Touch, type Gestures } from './touch'
 import { Video } from './video'
 import { desktopSize, sameDesktop } from './size'
@@ -27,6 +27,8 @@ export interface Statistics {
   passing?: boolean
   rdp_rtt_ms?: number
   rdp_kbps?: number
+  /** null when the connection plays no sound in the browser. */
+  sound?: SoundReport | null
 }
 
 /** link is the line between browser and server; session.state is the one to the remote machine. */
@@ -517,6 +519,8 @@ export class DesktopClient {
       this.point(this.screen.toRemote(e.clientX, e.clientY))
     }, o)
     box.addEventListener('pointerup', (e) => {
+      // A finger counts for the browser when it is lifted, a mouse when it is pressed.
+      if (e.pointerType !== 'mouse') this.gestured()
       if (e.pointerType === 'touch') this.touch.up(e.pointerId, e.timeStamp)
       else {
         this.point(this.screen.toRemote(e.clientX, e.clientY))
