@@ -176,6 +176,8 @@ test('an app keeps a session within its scope', async ({ page, context, browser,
 
   // The library opens beside the app.
   const [library] = await Promise.all([context.waitForEvent('page'), press('Library')])
+  // WebKit gives a new window its address a moment after it opens.
+  await expect(library).toHaveURL(new URL('/', baseURL!).href)
   expect(path(library)).toBe('/')
   await library.close()
   expect(path(page)).toBe(session)
