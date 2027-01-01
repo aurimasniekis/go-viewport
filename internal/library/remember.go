@@ -53,7 +53,9 @@ func (s *Service) Remembered(ctx context.Context, x Connection) (bool, error) {
 }
 
 // Remember saves what the caller signed in with, as a credential of their own
-// that goes to the addresses of this machine only.
+// that goes to the addresses of this machine only. x is the connection as it
+// was when the session began: an address that was removed or added since is
+// left out.
 func (s *Service) Remember(ctx context.Context, x Connection, l Login) error {
 	c, err := s.caller(ctx)
 	if err != nil {
@@ -66,6 +68,14 @@ func (s *Service) Remember(ctx context.Context, x Connection, l Login) error {
 		return apperr.New(apperr.CodeInvalid, "there is no password to save")
 	}
 	return s.st.Tx(ctx, "credential.remember", func(tx *sqlitedb.Tx) error {
+		now, err := getConnection(ctx, tx, c.UserID, x.ID)
+		if err != nil {
+			return err
+		}
+		hosts := slices.DeleteFunc(x.Hosts(), func(h string) bool { return now.Port != x.Port || !slices.Contains(now.Hosts(), h) })
+		if len(hosts) == 0 {
+			return apperr.New(apperr.CodeConflict, "the connection now leads to another machine")
+		}
 		cr, _, err := s.remembered(ctx, tx, c, x)
 		if err != nil {
 			return err
@@ -87,14 +97,14 @@ func (s *Service) Remember(ctx context.Context, x Connection, l Login) error {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO credentials (id, name, owner_id, kind, username, domain, sealed, hosts, last_used_at, created_at, updated_at)
-				VALUES (?, ?, ?, 'password', ?, ?, ?, ?, ?, ?, ?)`, id, name, c.UserID, l.Username, l.Domain, sealed, encode(x.Hosts()), tx.NowMillis(), tx.NowMillis(), tx.NowMillis()); err != nil {
+				VALUES (?, ?, ?, 'password', ?, ?, ?, ?, ?, ?, ?)`, id, name, c.UserID, l.Username, l.Domain, sealed, encode(hosts), tx.NowMillis(), tx.NowMillis(), tx.NowMillis()); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO saved_logins (user_id, connection_id, credential_id) VALUES (?, ?, ?)`, c.UserID, x.ID, id); err != nil {
 				return err
 			}
 		} else if _, err := tx.ExecContext(ctx, `UPDATE credentials SET username = ?, domain = ?, sealed = ?, hosts = ?, last_used_at = ?, updated_at = ?, version = version + 1 WHERE id = ?`,
-			l.Username, l.Domain, sealed, encode(x.Hosts()), tx.NowMillis(), tx.NowMillis(), id); err != nil {
+			l.Username, l.Domain, sealed, encode(hosts), tx.NowMillis(), tx.NowMillis(), id); err != nil {
 			return err
 		}
 		if cr, err = getCredential(ctx, tx, id); err != nil {

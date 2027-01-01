@@ -2,6 +2,8 @@ package sessions_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -255,48 +257,64 @@ func TestARefusedAddressIsNeverDialed(t *testing.T) {
 	}
 }
 
-func TestACertificateCountsForEveryAddress(t *testing.T) {
+// Trust is for one address. Each asks for its own, and what it shows is not a
+// reason to try the next.
+func TestEachAddressHasItsOwnCertificate(t *testing.T) {
 	t.Parallel()
 	s, l, started := inLAN(t)
 	c := s.Admin()
-	conn := several(c, nil, cable, wifi)
-	trust := func(user string) {
-		id := start(c, conn, user, "right")
+	conn := several(c, nil, cable, wifi, vpn)
+	asks := func(host string) {
+		t.Helper()
+		before := len(started())
+		id := start(c, conn, "shows one", "right")
 		b := attach(t, s, c, id)
 		v := b.state("failed")
-		if v.Problem.Class != "certificate" || v.Problem.Certificate.Host != cable {
-			t.Fatalf("got %+v", v.Problem)
+		if v.Problem.Class != "certificate" || v.Host != host || v.Problem.Certificate.Host != host {
+			t.Fatalf("got %+v at %s", v.Problem, v.Host)
+		}
+		if got := started()[before:]; len(got) != 1 || got[0].Host != host || got[0].PinsOnly || len(got[0].Pins) != 0 {
+			t.Errorf("started %+v", got)
 		}
 		c.Want(200, "POST", "/api/v1/certificates/"+v.Problem.Certificate.ID+"/trust", object{}, nil)
 		c.Want(200, "POST", "/api/v1/sessions/"+id+"/retry", object{}, nil)
 		b.state("connected")
 		c.Want(204, "DELETE", "/api/v1/sessions/"+id, nil, nil)
 	}
-	trust("shows one")
+	asks(cable)
 	l.set(cable, "refused")
-	id := start(c, conn, "shows one", "right")
-	attach(t, s, c, id).state("connected") // the same key is the same machine
-	c.Want(204, "DELETE", "/api/v1/sessions/"+id, nil, nil)
-
-	// Another one on the second address: no sign-in, and no third address.
+	asks(wifi) // the same certificate, and still a question
+	// Another one than the trusted one.
 	before := len(started())
-	id = start(c, several(c, nil, cable, wifi, vpn), "shows its own", "right")
-	b := attach(t, s, c, id)
-	v := b.state("failed")
-	if v.Problem.Class != "certificate_changed" || v.Host != wifi || v.Problem.Certificate.Host != wifi || !strings.Contains(v.Problem.Message, wifi) {
+	v := attach(t, s, c, start(c, conn, "shows its own", "right")).state("failed")
+	if v.Problem.Class != "certificate_changed" || v.Host != wifi {
 		t.Errorf("got %+v at %s", v.Problem, v.Host)
 	}
-	got := started()[before:]
-	if len(got) != 1 || got[0].Host != wifi || !got[0].PinsOnly || len(got[0].Pins) != 1 {
-		t.Fatalf("started %+v", got)
+	if got := started()[before:]; len(got) != 1 || got[0].Host != wifi || !got[0].PinsOnly || len(got[0].Pins) != 1 {
+		t.Errorf("started %+v", got)
 	}
-	// Somebody who compared it can trust it for this address, which then has
-	// its own. The other address keeps what is trusted for it.
-	c.Want(200, "POST", "/api/v1/certificates/"+v.Problem.Certificate.ID+"/trust", object{"replace": true}, nil)
-	c.Want(200, "POST", "/api/v1/sessions/"+id+"/retry", object{}, nil)
-	b.state("connected")
-	l.set(cable, "")
-	attach(t, s, c, start(c, conn, "shows one", "right")).state("connected")
+}
+
+// Who may edit a connection but not trust certificates cannot make one count
+// for the machine by adding an address that has it.
+func TestAnAddedAddressBringsNoTrust(t *testing.T) {
+	t.Parallel()
+	s, _, started := inLAN(t)
+	c := s.Admin()
+	// The fake shows this certificate everywhere; it is trusted for the added address.
+	sum := sha256.Sum256([]byte("certificate"))
+	c.Want(201, "POST", "/api/v1/certificates", object{"host": vpn, "port": 3389, "sha256": hex.EncodeToString(sum[:])}, nil)
+	conn := connection(c, object{"host": cable})
+	c.Want(201, "POST", "/api/v1/users", object{"username": "ed", "password": "correct horse battery staple", "roles": []string{"editor"}}, nil)
+	ed := s.SignIn("ed", "correct horse battery staple")
+	ed.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": cable, "fallback_hosts": []string{vpn}}, nil)
+	v := attach(t, s, c, start(c, conn, "shows one", "right")).state("failed")
+	if v.Problem.Class != "certificate" || v.Host != cable {
+		t.Errorf("got %+v at %s", v.Problem, v.Host)
+	}
+	if got := started(); len(got) != 1 || got[0].Host != cable || len(got[0].Pins) != 0 {
+		t.Errorf("started %+v", got)
+	}
 }
 
 // Out of the dock and back: the session moves to the other address, and a
@@ -344,6 +362,20 @@ func TestNoAddressAnswers(t *testing.T) {
 	want := "None of the 3 addresses could be used: vpn.example.com (not allowed), cable.example.com (refused the connection), wifi.example.com (the name was not found)."
 	if v.Problem.Class != "unreachable" || v.Problem.Message != want || !v.Problem.Retry || v.Host != cable {
 		t.Errorf("got %+v at %s", v.Problem, v.Host)
+	}
+	// Others see that it failed, not which addresses there are.
+	const brief = "None of the 3 addresses could be used."
+	c.Want(201, "POST", "/api/v1/users", object{"username": "boss", "password": "correct horse battery staple", "roles": []string{"admin"}}, nil)
+	boss := s.SignIn("boss", "correct horse battery staple")
+	apptest.Eventually(t, "the failure in the history", func() bool {
+		var row sessions.View
+		boss.Want(200, "GET", "/api/v1/sessions/"+id, nil, &row)
+		return row.EndMessage == brief && row.Problem == nil && row.Hosts == nil
+	})
+	var live struct{ Items []sessions.View }
+	boss.Want(200, "GET", "/api/v1/sessions?all=true", nil, &live)
+	if len(live.Items) != 1 || live.Items[0].EndMessage != brief || live.Items[0].Problem != nil || live.Items[0].Hosts != nil {
+		t.Errorf("an administrator sees %+v", live.Items)
 	}
 	l.set(wifi, "")
 	c.Want(200, "POST", "/api/v1/sessions/"+id+"/retry", object{}, nil)
@@ -426,6 +458,28 @@ func TestARememberedPasswordCoversTheAddressesItWasSavedFor(t *testing.T) {
 	}
 	if got := hostsOf(started()); got != "cable wifi" || slices.Contains(l.dialed(), vpn) {
 		t.Errorf("started for %s, dialed %v", got, l.dialed())
+	}
+}
+
+// The list may change between the start of a session and the sign-in.
+func TestAPasswordIsNotRememberedForARemovedAddress(t *testing.T) {
+	t.Parallel()
+	s, _, _ := inLAN(t)
+	c := s.Admin()
+	conn := several(c, nil, cable, wifi)
+	id := start(c, conn, "ona", "wrong")
+	b := attach(t, s, c, id)
+	b.state("failed")
+	c.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": cable, "fallback_hosts": []string{vpn}}, nil)
+	c.Want(200, "POST", "/api/v1/sessions/"+id+"/retry", object{"password": "right", "remember": true}, nil)
+	b.state("connected")
+	var creds struct{ Items []library.Credential }
+	apptest.Eventually(t, "the password", func() bool {
+		c.Want(200, "GET", "/api/v1/credentials", nil, &creds)
+		return len(creds.Items) == 1
+	})
+	if !slices.Equal(creds.Items[0].Hosts, []string{cable}) {
+		t.Errorf("saved for %v", creds.Items[0].Hosts)
 	}
 }
 

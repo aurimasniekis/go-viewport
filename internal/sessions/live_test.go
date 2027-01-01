@@ -63,8 +63,7 @@ func TestLive(t *testing.T) {
 			c.Want(204, "DELETE", "/api/v1/sessions/"+id, nil, nil)
 			b.state("disconnected")
 
-			// Nothing listens on 127.0.0.2. The certificate that is trusted for the
-			// one address counts for the connection, wherever it is in the list.
+			// Nothing listens on 127.0.0.2. The certificate of 127.0.0.1 is trusted.
 			for _, hosts := range [][]string{{"127.0.0.2", "127.0.0.1"}, {"127.0.0.1", "127.0.0.2"}} {
 				id = start(c, connection(c, object{"host": hosts[0], "fallback_hosts": hosts[1:], "port": ap.Port(), "options": object{"require_nla": nla}}), "tester", "Test-1234")
 				if v := attach(t, s, c, id).state("connected"); v.Host != "127.0.0.1" {

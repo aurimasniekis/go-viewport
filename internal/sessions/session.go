@@ -331,7 +331,7 @@ func (s *Session) open(ctx context.Context, run int) error {
 	if err != nil {
 		return err
 	}
-	pins, err := s.m.Library.Pins(ctx, at.host, s.conn.Port, hosts)
+	pins, err := s.m.Library.Pins(ctx, at.host, s.conn.Port)
 	if err != nil {
 		return err
 	}
@@ -489,7 +489,7 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 		s.host = cmp.Or(s.good, s.conn.Host) // none of them is in use
 	}
 	s.since = time.Time{}
-	host, hosts := s.host, s.hosts
+	host := s.host
 	if !s.connected.IsZero() && *s.eff.Options.AutoReconnect && slices.Contains(temporary, f.Class) && s.tries < s.limits.ReconnectAttempts {
 		s.tries++
 		s.setState("reconnecting")
@@ -506,16 +506,13 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 	if f.Class == "certificate" && f.Certificate != nil {
 		p.Reason = f.Certificate.Problem
 		if der, err := hex.DecodeString(f.Certificate.DER); err == nil {
-			c, changed, err := s.m.Library.Seen(s.background(), host, s.conn.Port, hosts, der)
+			c, changed, err := s.m.Library.Seen(s.background(), host, s.conn.Port, der)
 			if err == nil {
 				p.Certificate = &c
 			}
 			if changed {
 				p.Class = "certificate_changed"
 				p.Message = "The machine shows another certificate than the one that is trusted. Your password was not sent."
-				if len(hosts) > 1 {
-					p.Message = host + " shows another certificate than the one that is trusted for this connection. Your password was not sent."
-				}
 			}
 		}
 	}
@@ -537,7 +534,7 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 		return
 	}
 	s.problem, s.failed, s.tries = p, time.Now(), 0
-	s.reason, s.message = p.Class, p.Message
+	s.reason, s.message = p.Class, cmp.Or(f.Brief, p.Message)
 	s.setState("failed")
 	s.tell()
 	s.mu.Unlock()

@@ -74,7 +74,8 @@ func (u *unreached) failure() *rdp.Failure {
 			class = "unreachable"
 		}
 	}
-	return &rdp.Failure{Class: class, Message: fmt.Sprintf("None of the %d addresses could be used: %s.", len(u.missed), strings.Join(parts, ", "))}
+	none := fmt.Sprintf("None of the %d addresses could be used", len(u.missed))
+	return &rdp.Failure{Class: class, Message: none + ": " + strings.Join(parts, ", ") + ".", Brief: none + "."}
 }
 
 // anyAllowed returns why none of the hosts is allowed, or nil.
