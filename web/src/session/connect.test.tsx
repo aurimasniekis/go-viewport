@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The page of a connection, with the server and the router put aside.
-const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, id: 'con_1' }))
+const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, unasked: false, id: 'con_1' }))
 const navigate = vi.hoisted(() => vi.fn())
 const post = vi.hoisted(() => vi.fn(async () => ({ id: 'ses_new' })))
 const remove = vi.hoisted(() => vi.fn(async () => undefined))
@@ -22,7 +22,12 @@ vi.mock('@/api', () => ({
       const { id } = args.path
       return { data: { id, name: id === 'con_1' ? 'Machine' : 'Other machine', host: 'machine.example.com', port: 3389, credential_id: server.credential } }
     },
-    get: async (path: string) => {
+    get: async (path: string, args?: { path?: { id: string } }) => {
+      if (path === '/sessions/{id}') {
+        if (server.unasked) throw new Error('No answer')
+        const id = args!.path!.id
+        return { id, attached: !!server.open.find((s) => s.id === id)?.attached }
+      }
       if (path.endsWith('/status')) {
         if (server.gone || server.down) throw new Error('No answer')
         return { open: server.open }
@@ -81,7 +86,7 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
 const button = (name: string) => screen.findByRole('button', { name })
 
 beforeEach(() => {
-  Object.assign(server, { open: [], credential: '', gone: false, down: false, id: 'con_1' })
+  Object.assign(server, { open: [], credential: '', gone: false, down: false, unasked: false, id: 'con_1' })
   sessionStorage.clear()
   sessionStorage.setItem('viewport.app', 'con_1')
   history.replaceState(null, '', '/connect/con_1')
@@ -312,6 +317,104 @@ describe('the page of a connection', () => {
     await leave(() => (server.open = [{ id: 'ses_new', attached: true }]))
     expect(remove).not.toHaveBeenCalled()
     expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('keeps a session that another window shows, also when the page is gone', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    const view = await visit()
+    await settle()
+    history.pushState(null, '', '/')
+    // Nothing fetches the status of the connection any more.
+    view.unmount()
+    server.open = [{ id: 'ses_new', attached: true }]
+    await answer()
+    await settle()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('keeps a session that it cannot ask the server about', async () => {
+    server.unasked = true
+    await leave()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
+  })
+
+  /** A remove that is on its way until the test says so. */
+  const slowRemove = () => {
+    let done = () => {}
+    remove.mockImplementationOnce(() => new Promise<undefined>((r) => (done = () => r(undefined))))
+    return () => act(async () => done())
+  }
+
+  it('starts another one for a tap made while the first is being ended', async () => {
+    const done = slowRemove()
+    await leave(() => (server.open = [{ id: 'ses_new' }]))
+    history.pushState(null, '', '/connect/con_1')
+    await userEvent.click(await button('Open another one'))
+    await done()
+    await settle()
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  /** Somebody signs in on the page; the password is saved while the session is started. */
+  const signIn = async () => {
+    const answer = slow()
+    const { news } = await visit()
+    await userEvent.type(screen.getByLabelText('Password'), 'secret')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    server.credential = 'cred_1'
+    await news()
+    return answer
+  }
+
+  it('does not take back a start that is newer than the one it gives up', async () => {
+    const first = await signIn()
+    const second = slow()
+    await userEvent.click(await button('Connect'))
+    history.pushState(null, '', '/')
+    await first()
+    await settle()
+    history.pushState(null, '', '/connect/con_1')
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull()
+    await second()
+    await settle()
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(navigate).toHaveBeenCalledWith('/connect/con_1/session/ses_new', { replace: true })
+  })
+
+  it('does not take back a start made while an older one is being ended', async () => {
+    const done = slowRemove()
+    const first = await signIn()
+    history.pushState(null, '', '/')
+    await first()
+    await settle()
+    history.pushState(null, '', '/connect/con_1')
+    slow()
+    await userEvent.click(await button('Connect'))
+    await done()
+    await settle()
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull()
+  })
+
+  it('offers to connect when the session that somebody went to ends before the page is left', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    const { news } = await visit()
+    await settle()
+    server.open = [{ id: 'ses_new' }]
+    await news()
+    await userEvent.click(await screen.findByRole('link', { name: 'Go back to it' }))
+    await answer()
+    await settle()
+    // Back before the code of the session's page was there, and the session ends.
+    history.pushState(null, '', '/connect/con_1')
+    server.open = []
+    await news()
+    await button('Connect')
+    expect(screen.queryByText('Connecting…')).toBeNull()
   })
 
   it('offers to connect again to somebody who comes back after the session was ended', async () => {
