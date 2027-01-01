@@ -13,32 +13,11 @@ on:
 permissions:
   contents: read
 
+# The steps are shared with rehearsal.yml, which runs them on pull requests
+# without publishing.
 jobs:
-  # The worker has C and C++ in it, so every kind of machine builds its own.
   workers:
-    strategy:
-      matrix:
-        include:
-          - { name: linux-amd64, runner: ubuntu-24.04, container: "rust:1.94.1-bookworm" }
-          - { name: linux-arm64, runner: ubuntu-24.04-arm, container: "rust:1.94.1-bookworm" }
-          - { name: darwin-arm64, runner: macos-15 }
-          - { name: darwin-amd64, runner: macos-15-intel }
-    runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.container }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - if: ${{ !matrix.container }}
-        run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
-      - run: cargo build --release --locked
-        working-directory: native/viewport-worker
-      - run: ./native/viewport-worker/target/release/viewport-worker --version
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: worker-${{ matrix.name }}
-          path: native/viewport-worker/target/release/viewport-worker
-          if-no-files-found: error
+    uses: ./.github/workflows/workers.yml
 
   archives:
     needs: workers
@@ -50,30 +29,10 @@ jobs:
         with:
           fetch-depth: 0 # the notes list the commits since the last tag
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/archives
         with:
-          go-version-file: go.mod
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.23.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: make lint race web-check
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: worker-*
-          path: /tmp/workers
-      # After the checks: goreleaser wants a tree without changes, and /workers/ is ignored.
-      - run: for d in /tmp/workers/worker-*; do install -D -m 0755 "$d/viewport-worker" "workers/${d##*/worker-}/viewport-worker"; done
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: v2.20.5
           args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+          token: ${{ github.token }}
 
   image:
     needs: archives
@@ -86,12 +45,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: worker-linux-*
-          path: /tmp/workers
-      - run: for a in amd64 arm64; do install -D -m 0755 "/tmp/workers/worker-linux-$a/viewport-worker" "ready/out/$a/viewport-worker"; done
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -102,26 +55,7 @@ jobs:
           registry: docker.io
           username: aurimasniekis
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+      - uses: ./.github/actions/image
         with:
-          images: |
-            ghcr.io/${{ github.repository_owner }}/viewport
-            docker.io/aurimasniekis/viewport
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          build-contexts: worker=./ready
-          push: true
-          build-args: |
-            VERSION=${{ github.ref_name }}
-            COMMIT=${{ github.sha }}
-            DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          provenance: true
-          sbom: true
+          version: ${{ github.ref_name }}
+          push: "true"
