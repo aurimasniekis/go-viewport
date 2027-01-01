@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"github.com/aurimasniekis/go-x/mcpserver"
 	"github.com/aurimasniekis/go-x/sqlitedb"
 
+	"github.com/aurimasniekis/go-viewport/internal/appicon"
 	"github.com/aurimasniekis/go-viewport/internal/httpapi"
 	"github.com/aurimasniekis/go-viewport/internal/options"
 	"github.com/aurimasniekis/go-viewport/internal/rdpfile"
@@ -54,6 +57,86 @@ func op(id, method, path, summary, tag string) huma.Operation {
 		o.DefaultStatus = http.StatusCreated
 	}
 	return o
+}
+
+// appManifest is the web app manifest of one connection. It holds nothing about
+// the machine: Chrome on Android sends it to Google to build the app.
+type appManifest struct {
+	// The ID is how a browser knows an installed app again. It never changes.
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	ShortName       string    `json:"short_name"`
+	StartURL        string    `json:"start_url"`
+	Scope           string    `json:"scope"`
+	Display         string    `json:"display"`
+	ThemeColor      string    `json:"theme_color"`
+	BackgroundColor string    `json:"background_color"`
+	Icons           []appLogo `json:"icons"`
+}
+
+type appLogo struct {
+	Src     string `json:"src"`
+	Sizes   string `json:"sizes"`
+	Type    string `json:"type"`
+	Purpose string `json:"purpose"`
+}
+
+// appPath is where the app of a connection starts and stays.
+const appPath = "/connect/"
+
+func manifestOf(id, name string) appManifest {
+	colour, initials := appicon.ColourOf(id), appicon.Initials(name)
+	icon := func(size appicon.Size, purpose string) appLogo {
+		src := httpapi.Prefix + "/app-icons/" + colour.Name + "/" + string(size)
+		if initials != "" {
+			src += "?initials=" + url.QueryEscape(initials)
+		}
+		return appLogo{Src: src, Sizes: fmt.Sprintf("%dx%d", size.Pixels(), size.Pixels()), Type: "image/png", Purpose: purpose}
+	}
+	return appManifest{
+		ID: appPath + id, StartURL: appPath + id, Scope: appPath + id,
+		Name: name, ShortName: name, Display: "standalone",
+		ThemeColor: colour.Hex(), BackgroundColor: "#ffffff",
+		// The page takes the one of 180 pixels as its apple-touch-icon.
+		Icons: []appLogo{icon(appicon.Touch, "any"), icon(appicon.Small, "any"), icon(appicon.Large, "any"), icon(appicon.Maskable, "maskable")},
+	}
+}
+
+// served is a file for a browser, with how long it may be kept.
+type served struct {
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	Body         []byte
+}
+
+func (s *Service) appOperations(ops *httpapi.Operations) {
+	const tag = "Apps"
+	manifest := op("get-connection-manifest", "GET", "/connections/{id}/manifest", "Get the web app manifest that installs a connection as an app", tag)
+	manifest.Extensions = noTools()
+	httpapi.Add(ops, manifest, httpapi.Can(Connect), func(ctx context.Context, in *httpapi.ByID) (*served, error) {
+		x, err := s.Connection(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		body, err := json.Marshal(manifestOf(x.ID, x.Name))
+		return &served{ContentType: "application/manifest+json", CacheControl: "no-store", Body: body}, err
+	})
+	// Public, as an iPhone may ask for icons without the cookie. It looks
+	// nothing up, and all it takes is from short lists.
+	icon := op("get-app-icon", "GET", "/app-icons/{colour}/{size}", "Draw an icon of an app", tag)
+	icon.Extensions = noTools()
+	httpapi.Add(ops, icon, httpapi.Public(), func(_ context.Context, in *struct {
+		Colour   string `path:"colour" enum:"red,orange,amber,lime,green,teal,cyan,blue,violet,fuchsia,pink,slate"`
+		Size     string `path:"size" enum:"180,192,512,maskable" doc:"Pixels, or the 512 pixel icon that may be cut to a shape"`
+		Initials string `query:"initials" maxLength:"3" doc:"One or two capital letters or digits, or one and two digits. Without them the icon has the mark of ViewPort."`
+	}) (*served, error) {
+		body, err := appicon.Draw(in.Colour, in.Initials, appicon.Size(in.Size))
+		if err != nil {
+			return nil, apperr.New(apperr.CodeInvalid, "there is no such icon")
+		}
+		// A week and not for ever: a release may draw them differently.
+		return &served{ContentType: "image/png", CacheControl: "public, max-age=604800", Body: body}, nil
+	})
 }
 
 // Operations declares the API of the library.
@@ -183,6 +266,7 @@ func (s *Service) Operations(ops *httpapi.Operations) {
 	s.credentialOperations(ops)
 	s.certificateOperations(ops)
 	s.fileOperations(ops)
+	s.appOperations(ops)
 }
 
 // Passwords do not travel through a model, so credentials are no tools.
