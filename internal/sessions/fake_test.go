@@ -50,6 +50,26 @@ type launch struct {
 	Width, Height                     int
 }
 
+// held says that a test keeps workers that start from connecting, see hold.
+func held(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "hold"))
+	return err == nil
+}
+
+// hold keeps workers that start from now on from connecting, until release.
+func hold(t *testing.T, worker string) (release func()) {
+	t.Helper()
+	p := filepath.Join(filepath.Dir(worker), "hold")
+	if err := os.WriteFile(p, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // note keeps the start message next to the program, for launches.
 func note(raw []byte) {
 	f, err := os.OpenFile(filepath.Join(filepath.Dir(os.Args[0]), "launches"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -129,6 +149,9 @@ func fakeWorker() {
 		fail(start.Username)
 	case start.Password != "right":
 		fail("authentication")
+	}
+	for held(filepath.Dir(os.Args[0])) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	say(0x02, map[string]any{"state": "connected"})
 	send(0x20, fmt.Appendf(nil, "size %dx%d", start.Width, start.Height))
