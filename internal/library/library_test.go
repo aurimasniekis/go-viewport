@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/aurimasniekis/go-viewport/internal/apptest"
@@ -112,6 +113,97 @@ func TestFavorites(t *testing.T) {
 	c.Want(204, "DELETE", "/api/v1/connections/"+b+"/favorite", nil, nil)
 	if got := names(c, "?favorites=true"); got != "a" {
 		t.Errorf("got %s", got)
+	}
+}
+
+// atOnce sends one request per path at the same moment and wants each done.
+func atOnce(t *testing.T, c *apptest.Client, method string, paths []string) {
+	t.Helper()
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for _, p := range paths {
+		wg.Go(func() {
+			<-start
+			res := c.Do(t.Context(), method, p, nil, nil)
+			_ = res.Body.Close()
+			if res.StatusCode != http.StatusNoContent {
+				t.Errorf("%s %s: got %d", method, p, res.StatusCode)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+}
+
+func TestFavoritesAtTheSameTime(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	c := s.Admin()
+	var paths []string
+	for _, n := range strings.Split("abcdefghijkl", "") {
+		id := create(c, 201, "/connections", object{"name": n, "host": n})
+		paths = append(paths, "/api/v1/connections/"+id+"/favorite")
+	}
+	atOnce(t, c, "PUT", paths)
+	if got := names(c, "?favorites=true"); got != "a,b,c,d,e,f,g,h,i,j,k,l" {
+		t.Errorf("after adding at once: %s", got)
+	}
+	atOnce(t, c, "DELETE", paths[:6])
+	if got := names(c, "?favorites=true"); got != "g,h,i,j,k,l" {
+		t.Errorf("after removing at once: %s", got)
+	}
+}
+
+// order is the caller's favorites, in their order.
+func order(c *apptest.Client) string {
+	var out struct{ Items []library.Connection }
+	c.Want(200, "GET", "/api/v1/favorites", nil, &out)
+	list := []string{}
+	for _, x := range out.Items {
+		list = append(list, x.Name)
+	}
+	return strings.Join(list, ",")
+}
+
+func TestFavoritesOutOfSightStay(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	admin := s.Admin()
+	vi, _ := person(s, admin, "vi", "viewer")
+	ids := map[string]string{}
+	for _, n := range []string{"a", "archived", "hidden", "z", "later"} {
+		ids[n] = create(admin, 201, "/connections?shared=true", object{"name": n, "host": n})
+	}
+	favorite := func(n string) string { return "/api/v1/connections/" + ids[n] + "/favorite" }
+	for _, n := range []string{"a", "archived", "hidden", "z"} {
+		vi.Want(204, "PUT", favorite(n), nil, nil)
+	}
+	change := func(n string, body object) {
+		body["name"], body["host"] = n, n
+		admin.Put(200, "/api/v1/connections/"+ids[n], body, nil)
+	}
+	change("archived", object{"archived": true})
+	change("hidden", object{"access": []string{"role:admin"}})
+
+	vi.Want(204, "PUT", favorite("later"), nil, nil)
+	vi.Want(204, "DELETE", favorite("a"), nil, nil)
+	vi.Want(404, "PUT", favorite("hidden"), nil, nil)
+	if got := order(vi); got != "z,later" {
+		t.Errorf("while two are out of sight: %s", got)
+	}
+
+	change("archived", object{})
+	change("hidden", object{})
+	if got := order(vi); got != "archived,hidden,z,later" {
+		t.Errorf("after they came back: %s", got)
+	}
+
+	// Taking out what is out of sight works, and says nothing about it.
+	change("hidden", object{"access": []string{"role:admin"}})
+	vi.Want(204, "DELETE", favorite("hidden"), nil, nil)
+	change("hidden", object{})
+	if got := order(vi); got != "archived,z,later" {
+		t.Errorf("after taking out a hidden one: %s", got)
 	}
 }
 

@@ -61,7 +61,9 @@ ViewPort server reaches. Then try again.
 
 - The search looks at name, description, every address, tags and folder. `⌘K` or `Ctrl K` finds
   connections from every page.
-- Favorites come first, in the order you give them.
+- Favorites come first, in the order you give them. One that is archived, or that
+  you may not see for a while, comes back in its place. Changing the order in the
+  meantime drops it.
 - Folders can hold folders. A folder can carry options, which everything in it
   inherits.
 - An archived connection keeps its history and is not shown.

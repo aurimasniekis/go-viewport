@@ -2285,7 +2285,7 @@ export interface components {
             port: number;
             /**
              * Format: int64
-             * @description Place among your favorites, from 1
+             * @description Orders your favorites, the lowest first; 0: not one of them
              */
             position: number;
             /** @description Profile the connection inherits options from */
