@@ -45,11 +45,11 @@ test('probe', async ({ browser }) => {
     await page.waitForTimeout(1500)
     console.log(`PROBE alone: ${seen.join(' | ')}`)
   }
-  for (const how of ['load', 'click']) {
+  for (const how of ['click']) {
     // 2. Leave around that moment, in steps of 1 ms.
     let hits = 0
     let runs = 0
-    for (let round = 0; round < 3; round++)
+    for (let round = 0; round < 2; round++)
       for (let wait = 85; wait <= 135; wait++) {
         await change()
         await page.waitForTimeout(wait)
