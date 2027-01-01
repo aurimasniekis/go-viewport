@@ -450,7 +450,7 @@ func TestAnOpenSessionFollowsItsConnection(t *testing.T) {
 	id := start(c, conn, "ona", "right")
 	b := attach(t, s, c, id)
 	b.state("connected")
-	c.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": "pc.example.com", "options": object{"view_only": true, "clipboard": "disabled"}}, nil)
+	c.Put(200, "/api/v1/connections/"+conn, object{"name": "PC", "host": "pc.example.com", "options": object{"view_only": true, "clipboard": "remote_to_local"}}, nil)
 	var out sessions.OptionsResult
 	c.Want(200, "PATCH", "/api/v1/sessions/"+id+"/options", object{"view_only": false, "clipboard": "bidirectional"}, &out)
 	if fmt.Sprint(out.Changes) != "[{view_only restricted} {clipboard restricted}]" {
@@ -458,12 +458,14 @@ func TestAnOpenSessionFollowsItsConnection(t *testing.T) {
 	}
 	b.send(0x82, 4, 1, 0, 30)
 	b.say(0x90, "secret")
-	b.send(0x86, 1)
+	// The echo of this marks the end. It comes back as clipboard text, so the
+	// clipboard has to stay open in that direction. Attaching sends "86 01".
+	b.send(0x86, 2)
 	b.until("only what is allowed", 0x20, func(m []byte) bool {
 		if strings.HasPrefix(string(m), "82") || strings.HasPrefix(string(m), "text") {
 			t.Fatalf("%s got through", m)
 		}
-		return strings.HasPrefix(string(m), "86 01")
+		return strings.HasPrefix(string(m), "86 02")
 	})
 }
 
