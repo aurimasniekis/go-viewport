@@ -4,6 +4,7 @@ import { useNavigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { announce } from '@aurimasniekis/ts-x-ui/notifications'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from '@/api'
+import { desktopSize, type SizeOptions } from '@/desktop/size'
 import { appConnection, sessionIn, sessionPath, setClosedByHand } from './address'
 import { show, shown } from './open'
 
@@ -23,12 +24,11 @@ export function useStartSession(onLeft?: () => void) {
     return () => void (asking.current = false)
   }, [])
   return useAppMutation({
-    mutationFn: async ({ hidpi = true, ...body }: Omit<Schemas['SessionsStartInput'], 'width' | 'height' | 'scale'> & { hidpi?: boolean }) => {
+    mutationFn: async ({ hidpi, phone_room, ...body }: Omit<Schemas['SessionsStartInput'], 'width' | 'height' | 'scale'> & SizeOptions) => {
       // The page stays while the code of the next one loads; the address does not.
       const from = location.pathname
       const nth = ++starts.current
-      const density = hidpi ? window.devicePixelRatio || 1 : 1
-      const s = await api.post('/sessions', { body: { ...body, width: Math.round(window.innerWidth * density), height: Math.round(window.innerHeight * density), scale: Math.round(density * 100) } })
+      const s = await api.post('/sessions', { body: { ...body, ...desktopSize(window.innerWidth, window.innerHeight, { hidpi, phone_room }) } })
       return { id: s.id, from, nth }
     },
     silentErrors: true,

@@ -49,7 +49,8 @@ type Session struct {
 	problem          *Problem
 	windowW, windowH int // what the browser asked for
 	width, height    int // what the remote desktop was told
-	scale            int
+	scale            int // what the browser asked for
+	sentScale        int // what the remote desktop was told
 	resizable        bool
 	keysOnly         bool
 	connected        time.Time // zero: not yet
@@ -191,8 +192,14 @@ func (s *Session) target() (w, h, scale int) {
 	if !*o.HiDPI {
 		scale = 100
 	}
-	w, h = fitPixels(w, h, *o.MaxPixels)
-	return w, h, min(max(scale, 100), 500)
+	scale = min(max(scale, 100), 500)
+	fw, fh := fitPixels(w, h, *o.MaxPixels)
+	// A smaller desktop is enlarged to the window again, so its text shrinks with
+	// it. The height tells the factor: the width also loses an odd pixel.
+	if fh < h {
+		scale = max((scale*fh+h/2)/h, 100)
+	}
+	return fw, fh, scale
 }
 
 // fitPixels brings a size into what RDP allows and below the limit, keeping
@@ -345,13 +352,13 @@ func (s *Session) open(ctx context.Context, run int) error {
 		return nil
 	}
 	o := s.eff.Options
-	s.width, s.height, s.scale = pick(s.target())
+	s.width, s.height, s.sentScale = s.target()
 	sendText, receiveText := options.Directions(*o.Clipboard)
 	sendFiles, receiveFiles := options.Directions(*o.Files)
 	layout, _ := options.LayoutID(*o.KeyboardLayout)
 	start := rdp.Start{
 		Host: at.host, Port: s.conn.Port, Address: at.addr.String(), Username: s.login.Username, Domain: s.login.Domain, Password: s.login.Password,
-		Width: s.width, Height: s.height, Scale: s.scale, RequireNLA: *o.RequireNLA, Pins: pins, PinsOnly: *o.PinnedOnly || len(pins) > 0,
+		Width: s.width, Height: s.height, Scale: s.sentScale, RequireNLA: *o.RequireNLA, Pins: pins, PinsOnly: *o.PinnedOnly || len(pins) > 0,
 		KeyboardLayout: layout, ClientName: *o.ClientName, AdminSession: *o.AdminSession, AlternateShell: *o.AlternateShell, WorkDir: *o.WorkDir,
 		LoadBalanceInfo: *o.LoadBalanceInfo, Audio: *o.Audio, LowBandwidth: *o.Quality == "low_bandwidth",
 		Experience: rdp.Experience{Wallpaper: *o.Wallpaper, Themes: *o.Themes, Animations: *o.Animations, WindowDrag: *o.WindowDrag,
@@ -403,8 +410,6 @@ func (s *Session) open(ctx context.Context, run int) error {
 	})
 	return nil
 }
-
-func pick(w, h, scale int) (int, int, int) { return w, h, scale }
 
 // changed follows the worker's states.
 func (s *Session) changed(run int, c rdp.StateChange) {
@@ -782,6 +787,7 @@ func (s *Session) SetOptions(ctx context.Context, in options.Options) (View, []C
 		merged = s.session.Merge(in)
 	}
 	s.session = &merged
+	hidpi := *s.eff.Options.HiDPI
 	s.mu.Unlock()
 	if err := s.resolveOptions(ctx); err != nil {
 		return View{}, nil, err
@@ -793,23 +799,29 @@ func (s *Session) SetOptions(ctx context.Context, in options.Options) (View, []C
 		c := Change{Name: n, Result: "reconnect"}
 		if s.eff.Origins[n].Source == "policy" || !s.eff.Options.Has(n, in) {
 			c.Result = "restricted"
-		} else if slices.Contains(options.Live, n) || s.worker == nil {
+		} else if s.worker == nil || slices.Contains(options.Live, n) && (s.resizable || n != "hidpi" && n != "phone_room") {
+			// These two may change only the text scale, which the panel cannot see
+			// on a desktop that keeps its size.
 			c.Result = "applied"
 		}
 		changes = append(changes, c)
 	}
-	s.applyLive()
+	// A browser sends its size again when high density changes. A resize from
+	// here as well would be a second one, with the old size.
+	s.applyLive(s.att == nil || *s.eff.Options.HiDPI == hidpi)
 	s.tell()
 	return s.view(), changes, nil
 }
 
 // applyLive brings a running connection to the options. The caller holds mu.
-func (s *Session) applyLive() {
+func (s *Session) applyLive(resize bool) {
 	if s.worker == nil {
 		return
 	}
 	s.worker.Send(rdp.Quality, rdp.JSON(options.EncodingOf(s.eff.Options, s.maxFPS)))
-	s.resizeLocked()
+	if resize {
+		s.resizeLocked()
+	}
 }
 
 // reapply takes over a policy or permission that changed meanwhile.
@@ -823,7 +835,7 @@ func (s *Session) reapply(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.eff.Options.Stored() != before {
-		s.applyLive()
+		s.applyLive(true)
 		s.tell()
 	}
 }

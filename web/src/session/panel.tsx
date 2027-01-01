@@ -234,7 +234,8 @@ function OptionsPart({ client, state }: { client: DesktopClient; state: State })
     setError(undefined)
     try {
       const r = await api.patch('/sessions/{id}/options', { path: { id: s.id }, body: patch as Options })
-      setChanges((old) => [...old.filter((c) => !(r.changes ?? []).some((n) => n.name === c.name)), ...(r.changes ?? [])])
+      const vain = (c: Schemas['SessionsChange']) => c.result === 'reconnect' && client.sameDesktop(c.name, eff.options, { ...eff.options, ...patch })
+      setChanges((old) => [...old.filter((c) => !(r.changes ?? []).some((n) => n.name === c.name)), ...(r.changes ?? []).filter((c) => !vain(c))])
     } catch (e) {
       setError(errorMessage(e))
     }

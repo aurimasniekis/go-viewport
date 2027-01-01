@@ -35,6 +35,59 @@ test('the screen keyboard and the key bar write', async ({ page }, info) => {
   await arrives('cat c.txt', /^130\n$/)
 })
 
+test('a phone has twice the room, and a finger still hits', async ({ page }, info) => {
+  interface Size { width: number; height: number; scale: number }
+  let started: Size | undefined
+  const resizes: Size[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/api/v1/sessions')) started = r.postDataJSON() as Size
+  })
+  page.on('websocket', (ws) =>
+    ws.on('framesent', ({ payload }) => {
+      if (typeof payload !== 'string' && payload[0] === 0x83) resizes.push({ width: payload.readUInt16LE(1), height: payload.readUInt16LE(3), scale: payload.readUInt32LE(5) })
+    }),
+  )
+  await desktop(page)
+  const density = await page.evaluate(() => window.devicePixelRatio)
+  const asked = (room: number) => {
+    const { width, height } = page.viewportSize()!
+    const pixels = Math.max(density, room)
+    return { width: Math.round(width * pixels), height: Math.round(height * pixels), scale: Math.round((100 * pixels) / room) }
+  }
+  const canvas = page.locator('canvas[role=img]')
+  // The desktop itself, which has an even width.
+  const isNow = (room: number) => expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]), { timeout: 15_000 }).toEqual([asked(room).width & ~1, asked(room).height])
+  expect(started).toMatchObject(asked(2))
+  expect(resizes[0]).toEqual(asked(2))
+  await isNow(2)
+
+  // Turned, it keeps the room.
+  const upright = page.viewportSize()!
+  await page.setViewportSize({ width: upright.height, height: upright.width })
+  await expect.poll(() => resizes.at(-1)).toEqual(asked(2))
+  await isNow(2)
+  await page.setViewportSize(upright)
+  await isNow(2)
+
+  // The panel changes the size of the running session.
+  await tool(page, 'Options of this session').tap()
+  const panel = page.getByRole('complementary', { name: 'Session panel' })
+  await panel.getByLabel('Room on a phone').selectOption('3x')
+  await expect.poll(() => resizes.at(-1)).toEqual(asked(3))
+  await isNow(3)
+  await panel.getByLabel('A finger is').selectOption('The pointer itself')
+  await panel.getByRole('button', { name: 'Close the panel' }).tap()
+  await picture(page, `touch-${info.project.name}-room`)
+
+  // The pointer goes to the pixel below the finger.
+  const box = (await canvas.boundingBox())!
+  const finger = { x: 130, y: 300 }
+  await page.touchscreen.tap(finger.x, finger.y)
+  const scale = box.width / (asked(3).width & ~1)
+  await expect.poll(() => Math.abs(pointer()[0] - (finger.x - box.x) / scale)).toBeLessThanOrEqual(1)
+  expect(Math.abs(pointer()[1] - (finger.y - box.y) / scale)).toBeLessThanOrEqual(1)
+})
+
 test('fingers move, click and zoom', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium takes more than taps from a test')
   await desktop(page)

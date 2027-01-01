@@ -22,6 +22,7 @@ type Options struct {
 	Height      *int    `json:"height,omitempty" minimum:"480" maximum:"4320" doc:"Height of the desktop in pixels, for the fixed mode"`
 	Scaling     *string `json:"scaling,omitempty" enum:"fit,actual,fit_width,fit_height" doc:"How a desktop that does not match the window is shown"`
 	HiDPI       *bool   `json:"hidpi,omitempty" doc:"Use every pixel of a high-density screen, with larger text on the remote machine"`
+	PhoneRoom   *string `json:"phone_room,omitempty" enum:"1,1.5,2,3" doc:"How much larger than the screen of a phone a dynamic desktop is; tablets and computers are not affected"`
 	MaxPixels   *int    `json:"max_pixels,omitempty" minimum:"307200" maximum:"33177600" doc:"The most pixels a dynamic desktop may have"`
 
 	Quality *string `json:"quality,omitempty" enum:"automatic,low_bandwidth,balanced,high,maximum,mobile,custom" doc:"How much detail is kept when the line is slow"`
@@ -69,7 +70,7 @@ func ptr[T any](v T) *T { return &v }
 // Defaults are the options of a new installation. Every field is set.
 func Defaults() Options {
 	return Options{
-		DisplayMode: ptr("dynamic"), Width: ptr(1920), Height: ptr(1080), Scaling: ptr("fit"), HiDPI: ptr(true), MaxPixels: ptr(3840 * 2160),
+		DisplayMode: ptr("dynamic"), Width: ptr(1920), Height: ptr(1080), Scaling: ptr("fit"), HiDPI: ptr(true), PhoneRoom: ptr("2"), MaxPixels: ptr(3840 * 2160),
 		Quality: ptr("automatic"), FPS: ptr(30), Detail: ptr(80),
 		Wallpaper: ptr(true), Themes: ptr(true), Animations: ptr(false), WindowDrag: ptr(true), FontSmoothing: ptr(true), Composition: ptr(true),
 		KeyboardLayout: ptr(""), KeyboardMode: ptr("physical"), CommandKey: ptr("control"),
@@ -86,7 +87,7 @@ func Defaults() Options {
 //
 //nolint:gochecknoglobals // read-only table
 var Personal = []string{
-	"scaling", "hidpi", "quality", "fps", "detail", "keyboard_layout", "keyboard_mode", "command_key", "touch_mode", "pointer_speed", "scroll_speed",
+	"scaling", "hidpi", "phone_room", "quality", "fps", "detail", "keyboard_layout", "keyboard_mode", "command_key", "touch_mode", "pointer_speed", "scroll_speed",
 	"natural_scroll", "view_only", "release_on_blur", "show_statistics", "toolbar_auto_hide", "toolbar_placement",
 }
 
@@ -247,6 +248,7 @@ func (o Options) Check(v *apperr.Validation, prefix string) {
 	between(o.Width, "width", 640, 7680)
 	between(o.Height, "height", 480, 4320)
 	oneOf(o.Scaling, "scaling", "fit", "actual", "fit_width", "fit_height")
+	oneOf(o.PhoneRoom, "phone_room", "1", "1.5", "2", "3")
 	between(o.MaxPixels, "max_pixels", 640*480, 7680*4320)
 	oneOf(o.Quality, "quality", "automatic", "low_bandwidth", "balanced", "high", "maximum", "mobile", "custom")
 	between(o.FPS, "fps", 0, 60)

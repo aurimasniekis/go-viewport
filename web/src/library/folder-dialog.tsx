@@ -11,7 +11,7 @@ import { optionGroups } from './options'
 import { foldersQuery, folderTree, inheritedQuery, type Folder } from './queries'
 
 /** Creates a folder or changes one: its name, place, who sees it and the options of what is in it. */
-export function FolderDialog({ folder, etag, onClose }: { folder?: Folder; etag?: string; onClose: () => void }) {
+export function FolderDialog({ folder, etag, onClose, onDeleted }: { folder?: Folder; etag?: string; onClose: () => void; onDeleted?: (f: Folder) => void }) {
   const mayShare = useCan('folders:manage')
   const [shared, setShared] = React.useState(folder?.shared ?? mayShare)
   const [draft, setDraft] = React.useState<Schemas['LibraryFolderInput']>({ name: folder?.name ?? '', parent_id: folder?.parent_id ?? '', access: folder?.access ?? [], options: folder?.options ?? {} })
@@ -29,7 +29,7 @@ export function FolderDialog({ folder, etag, onClose }: { folder?: Folder; etag?
     silentErrors: true,
     onSuccess: onClose,
   })
-  const remove = useAppMutation({ mutationFn: () => api.delete('/folders/{id}', { path: { id: folder!.id } }), success: `The folder was deleted.`, invalidate: [['folders'], ['connections']], onSuccess: onClose })
+  const remove = useAppMutation({ mutationFn: () => api.delete('/folders/{id}', { path: { id: folder!.id } }), success: `The folder was deleted.`, invalidate: [['folders'], ['connections']], onSuccess: () => (onDeleted?.(folder!), onClose()) })
   const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {}
   const places = folderTree((folders.data ?? []).filter((f) => f.shared === shared && f.id !== folder?.id))
   return (

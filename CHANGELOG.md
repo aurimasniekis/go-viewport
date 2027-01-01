@@ -4,6 +4,15 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- **Phones**: the desktop of a phone is now twice the size of its screen, so that
+  Windows can be used; pinch to zoom in. The new option "Room on a phone" has 1x,
+  1.5x, 2x (the default) and 3x. Tablets and computers are not affected. A server
+  which ignores the wish for larger text, such as xrdp, shows things smaller. On a
+  machine that cannot resize, a change in a running session comes when it connects
+  again. API: options have the new field `phone_room`
+- A desktop that is made smaller to stay within the largest size also asks for
+  smaller text, never below 100 %, so that text keeps its size on the screen. This
+  holds on every device
 - The page of a connection no longer drops what you typed when the connection is
   changed meanwhile. It asks whether to keep your changes on top of the new
   version or to use the new version, and names what both changed. Saving again
@@ -37,6 +46,9 @@ This project follows [Semantic Versioning](https://semver.org).
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
 - API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
   a file
+- Deleting a connection on its own page goes back to the library, also with
+  unsaved changes, and Back does not lead to the deleted connection. Deleting a
+  folder goes to the folder above it
 - Sound also uses the channels that Windows asks for, and the older codecs of a
   machine that offers no PCM. A tap starts it on a phone, and an iPhone plays it with its
   switch on silent. The statistics have a line for sound that says what is in the way

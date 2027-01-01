@@ -47,7 +47,7 @@ type launch struct {
 	Pins                              []string
 	PinsOnly                          bool `json:"pins_only"`
 	TimeoutSeconds                    int  `json:"timeout_seconds"`
-	Width, Height                     int
+	Width, Height, Scale              int
 }
 
 // held says that a test keeps workers that start from connecting, see hold.
@@ -178,6 +178,8 @@ func fakeWorker() {
 				say(0x21, map[string]any{"id": 7, "files": []map[string]any{{"index": 0, "name": `..\..\con.txt`, "size": len(file)}, {"index": 1, "name": "short.txt", "size": len(file) + 5}}})
 			case "big picture": // more than the buffers of a connection hold
 				send(0x12, make([]byte, 8<<20))
+			case "no resize":
+				say(0x02, map[string]any{"state": "resize_unsupported"})
 			case "crash":
 				os.Exit(3)
 			case "sign out":
