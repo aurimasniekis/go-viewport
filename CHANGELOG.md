@@ -4,6 +4,8 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- In the library, a tap right after typing in the search is no longer lost when the
+  next page is slow to load
 - Favorites added or removed at nearly the same time no longer undo each other, and
   one that is archived or that you may not see for a while is kept in its place,
   also when you change the order
