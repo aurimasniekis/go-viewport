@@ -176,7 +176,7 @@ async fn report(handle: Arc<Handle>, out: Out) {
             graphics.passing()
         };
         let now = handle.screen.counters();
-        keeper.look(now.desktop, now.frames);
+        keeper.look(&now);
         let frames = now.frames - before.frames;
         out.json(
             proto::STATS,

@@ -64,6 +64,8 @@ struct Shared {
     pixels: Vec<u32>,
     dirty: Vec<bool>,
     any_dirty: bool,
+    /// How often the machine changed something, also while nobody looks.
+    painted: u64,
     /// What the browser has as video. Here are older pixels then.
     cover: Mask,
     /// Tiles whose pixels the browser does not have from here: video was on them.
@@ -136,6 +138,8 @@ pub struct Screen {
 #[derive(Default, Clone, Copy)]
 pub struct Counters {
     pub frames: u64,
+    /// Pictures of the machine, whether or not they reach a browser.
+    pub painted: u64,
     /// Those of them that were passed on as H.264.
     pub video: u64,
     pub bytes: u64,
@@ -177,6 +181,7 @@ impl Screen {
             let at = (top + row) * stride + left;
             s.pixels[at..at + w].copy_from_slice(line);
         }
+        s.painted += 1;
         s.touch((left, top, left + w, top + h));
         drop(s);
         self.wake.notify_all();
@@ -211,6 +216,7 @@ impl Screen {
                 *to = u32::from_be_bytes([0, p[0], p[1], p[2]]);
             }
         }
+        s.painted += 1;
         if !shown {
             s.touch(area);
             drop(s);
@@ -221,6 +227,7 @@ impl Screen {
     /// Passes a picture on, unless nobody looks, and remembers where it is shown.
     pub fn video(&self, out: &Out, send: bool, codec: Option<&str>, areas: &[Area], data: &[u8]) {
         let mut s = self.shared.lock().unwrap();
+        s.painted += 1;
         let columns = s.width.div_ceil(TILE);
         for &(left, top, right, bottom) in areas {
             s.cover.set((left, top, right, bottom), true);
@@ -338,6 +345,7 @@ impl Screen {
         c.bytes_per_second = s.pace.bytes_per_second;
         c.saving = s.pace.saving;
         c.inflight = s.inflight.len();
+        c.painted = s.painted;
         c.desktop = (s.width, s.height, s.visible);
         c
     }

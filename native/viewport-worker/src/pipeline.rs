@@ -1242,8 +1242,9 @@ mod tests {
                 if ours {
                     let at = Instant::now();
                     now += Duration::from_secs(10);
-                    keeper.look_at((w, h, true), u64::from(frame_id), now);
-                    keeper.look_at((w, h, true), u64::from(frame_id), now + Duration::from_secs(5));
+                    let counters = screen.counters();
+                    keeper.look_at(&counters, now);
+                    keeper.look_at(&counters, now + Duration::from_secs(5));
                     giving += at.elapsed();
                 }
                 if i == 0 {
@@ -1254,8 +1255,9 @@ mod tests {
         println!("{size} {:.1} ms to give memory back", giving.as_secs_f32() * 1000.0 / 22.0);
         graphics.set_visible(false);
         std::thread::sleep(Duration::from_millis(200));
-        keeper.look_at((w, h, false), 0, now + Duration::from_secs(20));
-        keeper.look_at((w, h, false), 0, now + Duration::from_secs(40));
+        let counters = screen.counters();
+        keeper.look_at(&counters, now + Duration::from_secs(20));
+        keeper.look_at(&counters, now + Duration::from_secs(40));
         tell("the smaller size, with nobody looking");
     }
 

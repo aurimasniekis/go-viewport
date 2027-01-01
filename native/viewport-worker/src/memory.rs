@@ -5,6 +5,8 @@
 
 use std::time::{Duration, Instant};
 
+use crate::screen::Counters;
+
 /// How long a desktop stands still before its memory is looked through.
 const QUIET: Duration = Duration::from_secs(3);
 /// The same for one that never does: a blinking cursor or a clock is enough.
@@ -35,7 +37,7 @@ fn give_back() {
 #[derive(Default)]
 pub struct Keeper {
     desktop: (usize, usize, bool),
-    frames: u64,
+    work: (u64, u64),
     /// Since when nothing has changed, until the memory was given back.
     since: Option<Instant>,
     /// The first change since the memory was given back.
@@ -44,24 +46,26 @@ pub struct Keeper {
 }
 
 impl Keeper {
-    /// Called each second with the size, whether somebody looks, and the frames so far.
-    pub fn look(&mut self, desktop: (usize, usize, bool), frames: u64) {
-        self.look_at(desktop, frames, Instant::now());
+    /// Called each second.
+    pub fn look(&mut self, counters: &Counters) {
+        self.look_at(counters, Instant::now());
     }
 
-    pub fn look_at(&mut self, desktop: (usize, usize, bool), frames: u64, now: Instant) {
-        if self.due(desktop, frames, now) {
+    pub fn look_at(&mut self, counters: &Counters, now: Instant) {
+        if self.due(counters, now) {
             give_back();
         }
     }
 
-    fn due(&mut self, desktop: (usize, usize, bool), frames: u64, now: Instant) -> bool {
-        if desktop != self.desktop {
-            self.desktop = desktop;
+    fn due(&mut self, counters: &Counters, now: Instant) -> bool {
+        if counters.desktop != self.desktop {
+            self.desktop = counters.desktop;
             self.changed = Some(now);
         }
-        if frames != self.frames {
-            self.frames = frames;
+        // With the window closed nothing is sent, but the machine still paints.
+        let work = (counters.frames, counters.painted);
+        if work != self.work {
+            self.work = work;
             self.since = Some(now);
             self.moving.get_or_insert(now);
         }
@@ -77,12 +81,14 @@ impl Keeper {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screen::{Quality, Screen};
 
     #[test]
     fn gives_back_once_after_a_new_size_and_once_after_work() {
         let (mut keeper, start) = (Keeper::default(), Instant::now());
         let mut look = |second: u64, width, frames| {
-            keeper.due((width, 100, width > 0), frames, start + Duration::from_secs(second))
+            let counters = Counters { desktop: (width, 100, width > 0), frames, ..Counters::default() };
+            keeper.due(&counters, start + Duration::from_secs(second))
         };
         assert!(!look(0, 800, 1));
         assert!(!look(1, 800, 2));
@@ -100,8 +106,37 @@ mod tests {
     }
 
     #[test]
+    fn goes_on_with_the_window_closed_while_the_machine_paints() {
+        let (mut keeper, start) = (Keeper::default(), Instant::now());
+        let screen = Screen::new(Quality::default());
+        screen.pipeline(Some((128, 128)));
+        screen.set_visible(false);
+        let mut look = |second| keeper.due(&screen.counters(), start + Duration::from_secs(second));
+        let paint = || screen.paint((0, 0, 1, 1), 4, &[0; 4], false);
+        let times = (0..100).filter(|s| {
+            paint();
+            look(*s)
+        });
+        // Once for the new size, then now and then.
+        assert_eq!(times.count(), 4);
+        assert!(!look(100) && !look(101));
+        assert!(look(102), "it stands still");
+        assert!((103..200).all(|s| !look(s)), "and stays quiet");
+    }
+
+    #[test]
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     fn what_is_freed_between_used_blocks_goes_back() {
+        // It reads the memory of the whole process, so it runs in one of its own:
+        // other tests allocate and free beside it.
+        if std::env::var_os("VIEWPORT_ALONE").is_none() {
+            let name = "memory::tests::what_is_freed_between_used_blocks_goes_back";
+            let mut alone = std::process::Command::new(std::env::current_exe().unwrap());
+            let out = alone.args(["--exact", name]).env("VIEWPORT_ALONE", "1").output().unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
         fn resident() -> usize {
             let pages = std::fs::read_to_string("/proc/self/statm").unwrap();
             pages.split(' ').nth(1).unwrap().parse::<usize>().unwrap() * 4096

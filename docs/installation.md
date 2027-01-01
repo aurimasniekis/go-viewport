@@ -69,14 +69,17 @@ seconds after:
 
 | Desktop | xrdp | H.264, decoded by ViewPort | H.264, passed on to the browser |
 | ------- | ---- | -------------------------- | ------------------------------- |
-| 1920 × 1080 | 104 MB, then 92 | 117 MB, then 109 | 47 MB, then 42 |
-| 2880 × 1800 | 222 MB, then 191 to 220 | 239 MB, then 226 | 70 MB, then 66 |
-| 3840 × 2160 | 319 MB, then 288 | 360 MB, then 339 | 95 MB, then 91 |
+| 1920 × 1080 | 109 MB, then 96 | 123 MB, then 114 | 49 MB, then 44 |
+| 2880 × 1800 | 233 MB, then 200 to 231 | 251 MB, then 237 | 73 MB, then 69 |
+| 3840 × 2160 | 334 MB, then 302 | 377 MB, then 355 | 100 MB, then 95 |
 
 The H.264 came from FreeRDP. With made-up data in the size of a Mac with a dense
-screen, 4112 × 2658, the graphics part alone took up to 474 MB, and 337 MB at rest.
+screen, 4112 × 2658, the graphics part alone took up to 497 MB, and 353 MB at rest.
 Windows was not measured. Version 0.1.0 was seen with up to 930 MB in real use.
 
-Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one. The
-largest size in the [settings for the display](display.md) limits it. A session uses
-the processor only while something moves. See [Performance](performance.md).
+Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one up to
+3840 × 2160, the largest size by default. The [settings for the display](display.md)
+limit the size. A raised limit needs more: about 700 MB for each desktop of
+4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates from the
+graphics part measured alone. A session uses the processor only while something
+moves. See [Performance](performance.md).
