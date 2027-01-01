@@ -18,13 +18,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-amd64, runner: ubuntu-24.04, container: "rust:1.94.1-bookworm" }
-          - { name: linux-arm64, runner: ubuntu-24.04-arm, container: "rust:1.94.1-bookworm" }
+          - { name: linux-amd64, runner: ubuntu-24.04, container: "rust:1.94.1-slim-bookworm" }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm, container: "rust:1.94.1-slim-bookworm" }
           - { name: darwin-arm64, runner: macos-15 }
           - { name: darwin-amd64, runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
     steps:
+      # The image and the packages of the worker stage in the Dockerfile. The
+      # full rust image also has zlib's headers: the worker then asks for
+      # libz.so.1, which the base of our image does not have.
+      - if: ${{ matrix.container }}
+        run: apt-get update && apt-get install -y --no-install-recommends g++ make nasm git ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -32,14 +37,18 @@ jobs:
         run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
       # Without nasm, OpenH264 is built for x86 without its assembly and says
       # nothing: the video is then much slower.
-      - if: ${{ matrix.container }}
-        run: apt-get update && apt-get install -y --no-install-recommends nasm
       - if: ${{ !matrix.container }}
         run: command -v nasm || brew install nasm
       - run: nasm -v
       - run: cargo build --release --locked
         working-directory: native/viewport-worker
       - run: ./native/viewport-worker/target/release/viewport-worker --version
+      # Only what the base of the image has, and any Linux with glibc.
+      - if: ${{ matrix.container }}
+        run: |
+          libs="$(ldd native/viewport-worker/target/release/viewport-worker)"
+          echo "$libs"
+          ! echo "$libs" | grep -vE 'linux-vdso|ld-linux|lib(c|m|gcc_s|stdc\+\+)\.so'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: worker-${{ matrix.name }}
