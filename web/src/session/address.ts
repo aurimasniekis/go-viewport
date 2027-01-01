@@ -37,27 +37,50 @@ const remove = (key: string) => {
 
 export const installed = () => (navigator as { standalone?: boolean }).standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches
 
-/**
- * The connection whose app this window is. It is what the window showed first:
- * the library's app starts at "/" and stays the library's wherever it goes.
- * Single sign-on leaves the app and comes back, so the answer is kept.
- */
-export function appConnection(): string | undefined {
-  let id = read(KEY)
-  if (id === null) {
-    if (!installed()) return undefined
-    id = /^\/connect\/([^/]+)/.exec(location.pathname)?.[1] ?? ''
-    write(KEY, id)
-  }
-  return id || undefined
-}
-
 // Where a window started that an iPhone or iPad opened as an app. Only they save
 // the address somebody was at: elsewhere an app starts where its manifest says,
 // and a window at another address was opened by a link. Taken as this
 // loads: a tab that the browser turns into an app's window later has no such start.
 const START = 'viewport.app.start'
-if (inIosApp() && read(KEY) === null) write(START, location.pathname)
+
+/**
+ * The manifest of a connection starts its app at /connect/<id>?app=1. Except on
+ * an iPhone or iPad, the mark alone tells that app from a window that a link
+ * opened at the same connection, such as the library's. It is read once and
+ * taken out of the address, so that no copied link has it. Single sign-on leaves
+ * the app and comes back, so the answer is kept.
+ *
+ * Android empties the storage of a window that the system closed and brings it
+ * back where it was. Only the app of a connection makes the addresses of its
+ * session and its sign-in, so they count without the mark. Brought back at
+ * /connect/<id>, that app cannot be told from a link, and asks.
+ */
+function begin() {
+  const url = new URL(location.href)
+  const [, id, rest] = /^\/connect\/([^/]+)(\/install|\/sign-in|\/session\/[^/]+)?$/.exec(url.pathname) ?? []
+  const install = rest === '/install'
+  const marked = !install && url.searchParams.get('app') === '1'
+  // The mark also wins in a window that a link had opened before. Elsewhere than
+  // at a connection it names none, and changes nothing.
+  if (installed() && ((marked && id) || read(KEY) === null)) {
+    const iphone = inIosApp()
+    if (iphone) write(START, url.pathname)
+    // An iPhone or iPad may have saved the address of the connection, or of its
+    // install page, without the mark. This rests on iOS not opening links inside
+    // of apps on the Home Screen: a window that starts there is that app.
+    const own = marked || iphone || (!!rest && !install)
+    write(KEY, (own ? id : undefined) ?? '')
+  }
+  if (marked) {
+    url.searchParams.delete('app')
+    history.replaceState(history.state, '', url)
+  }
+}
+begin()
+
+/** The connection whose app this window is. */
+export const appConnection = (): string | undefined => read(KEY) || undefined
+
 /** Whether the app was saved with this address, and so starts at it. */
 export const startedAt = (path: string) => read(START) === path
 

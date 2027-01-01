@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -58,7 +59,7 @@ type Connection struct {
 	Shared          bool      `json:"shared" doc:"Belongs to everyone who has access and not to one person"`
 	Editable        bool      `json:"editable" doc:"You may change it"`
 	Favorite        bool      `json:"favorite" doc:"One of your favorites"`
-	Position        int       `json:"position" doc:"Orders your favorites, the lowest first; 0: not one of them"`
+	Position        int       `json:"position" doc:"Place among the favorites you see, from 1; 0: not one of them"`
 	LastConnectedAt time.Time `json:"last_connected_at,omitzero" doc:"When you last connected"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -136,7 +137,48 @@ func (s *Service) Connections(ctx context.Context, f Filter) ([]Connection, erro
 		x.Editable = c.edits(x.owner, Write, Personal) == nil
 		out = append(out, x)
 	}
+	at := places(c, t, all)
+	for i := range out {
+		out[i].Position = at[out[i].ID]
+	}
 	return out, err
+}
+
+// places numbers the favorites among list that the caller sees, from 1, in their
+// order. The stored numbers have gaps where something is out of sight or was
+// deleted, so an answer never holds them: it would tell which of the two it is.
+func places(c Caller, t tree, list []Connection) map[string]int {
+	var seen []Connection
+	for _, x := range list {
+		if x.Favorite && c.sees(x.owner, t.access(x.Access, x.FolderID)) {
+			seen = append(seen, x)
+		}
+	}
+	slices.SortFunc(seen, func(a, b Connection) int {
+		return cmp.Or(cmp.Compare(a.Position, b.Position), cmp.Compare(a.ID, b.ID))
+	})
+	at := map[string]int{}
+	for i, x := range seen {
+		at[x.ID] = i + 1
+	}
+	return at
+}
+
+// place puts the number an answer holds into one connection.
+func place(ctx context.Context, q querier, c Caller, x *Connection) error {
+	if !x.Favorite {
+		return nil
+	}
+	t, err := loadTree(ctx, q)
+	if err != nil {
+		return err
+	}
+	list, err := many(ctx, q, scanConnection, connectionQuery+` WHERE c.id IN (SELECT connection_id FROM favorites WHERE user_id = ?1)`, c.UserID)
+	if err != nil {
+		return err
+	}
+	x.Position = places(c, t, list)[x.ID]
+	return nil
 }
 
 // Connection returns one connection the caller sees.
@@ -145,7 +187,11 @@ func (s *Service) Connection(ctx context.Context, id string) (Connection, error)
 	if err != nil {
 		return Connection{}, err
 	}
-	return s.visible(ctx, s.st.Read(), c, id)
+	x, err := s.visible(ctx, s.st.Read(), c, id)
+	if err != nil {
+		return x, err
+	}
+	return x, place(ctx, s.st.Read(), c, &x)
 }
 
 func (s *Service) visible(ctx context.Context, q querier, c Caller, id string) (Connection, error) {
@@ -343,6 +389,9 @@ func (s *Service) UpdateConnection(ctx context.Context, id string, in Connection
 			return err
 		}
 		x.Editable = true
+		if err := place(ctx, tx, c, &x); err != nil {
+			return err
+		}
 		return s.recordConnection(ctx, tx, "update", x)
 	})
 	return x, err
@@ -389,24 +438,36 @@ func (s *Service) SetFavorites(ctx context.Context, ids []string) error {
 			}
 			named = append(named, id)
 		}
-		old, err := many(ctx, tx, func(row scanner) (id string, err error) { return id, row(&id) },
-			`SELECT connection_id FROM favorites WHERE user_id = ? ORDER BY position, connection_id`, c.UserID)
+		if len(named) == 0 {
+			return nil
+		}
+		type favorite struct {
+			id       string
+			position int
+		}
+		old, err := many(ctx, tx, func(row scanner) (f favorite, err error) { return f, row(&f.id, &f.position) },
+			`SELECT connection_id, position FROM favorites WHERE user_id = ? ORDER BY position, connection_id`, c.UserID)
 		if err != nil {
 			return err
 		}
-		// The named ones take the places that named ones had, in their new
-		// order, and the rest of them go to the end. The others do not move.
-		var order []string
-		next := 0
-		for _, id := range old {
-			if slices.Contains(named, id) {
-				id, next = named[next], next+1
+		// The named ones take the numbers that named ones had, in their new
+		// order, and those beyond that go to the end. No other number changes:
+		// a caller sees the numbers and must not learn from them what is hidden.
+		var places []int
+		last := 0
+		for _, f := range old {
+			if slices.Contains(named, f.id) {
+				places = append(places, f.position)
 			}
-			order = append(order, id)
+			last = f.position
 		}
-		for i, id := range append(order, named[next:]...) {
+		for len(places) < len(named) {
+			last++
+			places = append(places, last)
+		}
+		for i, id := range named {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO favorites (user_id, connection_id, position) VALUES (?, ?, ?)
-				ON CONFLICT (user_id, connection_id) DO UPDATE SET position = excluded.position`, c.UserID, id, i+1); err != nil {
+				ON CONFLICT (user_id, connection_id) DO UPDATE SET position = excluded.position`, c.UserID, id, places[i]); err != nil {
 				return err
 			}
 		}

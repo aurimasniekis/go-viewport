@@ -7,13 +7,14 @@ import { createPreferences, usePreferences } from '@aurimasniekis/ts-x-ui/prefer
 import { asBoolean, asText, searchParams } from '@aurimasniekis/ts-x-ui/router'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router'
 import { Archive, ChevronLeft, ChevronRight, Download, Ellipsis, Folder as FolderIcon, FolderPen, FolderPlus, LayoutGrid, List, MonitorUp, Plus, Rows3, Upload, Zap } from 'lucide-react'
 import { api, queryClient } from '@/api'
 import { inIosApp } from '@/install/browser'
 import { ConnectionCard } from '@/library/connection-card'
 import { FolderDialog } from '@/library/folder-dialog'
 import { ImportDialog } from '@/library/import-dialog'
+import { useFavoriteOrder } from '@/library/favorite-order'
 import { connectionsQuery, favoritesQuery, foldersQuery, folderTree, sessionsQuery, type Connection, type Folder } from '@/library/queries'
 import { QuickConnect } from '@/library/quick-connect'
 import { SaveDialog } from '@/session/save'
@@ -45,13 +46,16 @@ function Library() {
   const more = React.useRef<HTMLButtonElement>(null)
   const ask = React.useCallback((patch: Partial<typeof search>, replace = false) => void navigate({ search: (old) => ({ ...old, ...patch }), replace }), [navigate])
   const router = useRouter()
+  // Somebody who comes back before the next page has loaded changes neither the
+  // words nor the address the page was rendered with, so the path is watched.
+  const path = useRouterState({ select: (s) => s.location.pathname })
   React.useEffect(() => {
     // The words reach the address a moment after the typing. By then a tap may
     // have left the library while the next page still loads: writing now would
     // lead back here and the tap would be lost.
     if (router.state.location.pathname !== '/') return
     if ((search.q ?? '') !== q) ask({ q: q || undefined }, true)
-  }, [q, search.q, ask, router])
+  }, [q, search.q, path, ask, router])
 
   const all = useQuery(connectionsQuery({ q: search.q, archived: search.archived }))
   const folders = useQuery(foldersQuery)
@@ -252,27 +256,21 @@ function Library() {
 /** Favorites in the person's own order, with buttons to change it that work without a mouse. */
 function Favorites({ list, children }: { list: Connection[]; children: (items: Connection[]) => React.ReactNode }) {
   const [sorting, setSorting] = React.useState(false)
-  const move = async (i: number, by: number) => {
-    const ids = list.map((c) => c.id)
-    const [x] = ids.splice(i, 1)
-    ids.splice(i + by, 0, x!)
-    await api.put('/favorites', { body: { connection_ids: ids } })
-    await queryClient.invalidateQueries({ queryKey: ['connections', 'favorites'] })
-  }
+  const { ordered, move } = useFavoriteOrder(list)
   return (
     <>
       {sorting ? (
         <ol className="flex flex-col gap-1">
-          {list.map((c, i) => (
+          {ordered.map((c, i) => (
             <li key={c.id} className="flex items-center gap-1 rounded-md border border-subtle bg-surface py-1 pr-1 pl-3 text-[13px]">
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <IconButton size="icon-sm" label={`Move ${c.name} forward`} icon={<ChevronLeft className="rotate-90" />} disabled={i === 0} onClick={() => void move(i, -1)} />
-              <IconButton size="icon-sm" label={`Move ${c.name} back`} icon={<ChevronRight className="rotate-90" />} disabled={i === list.length - 1} onClick={() => void move(i, 1)} />
+              <IconButton size="icon-sm" label={`Move ${c.name} forward`} icon={<ChevronLeft className="rotate-90" />} disabled={i === 0} onClick={() => move(c.id, -1)} />
+              <IconButton size="icon-sm" label={`Move ${c.name} back`} icon={<ChevronRight className="rotate-90" />} disabled={i === ordered.length - 1} onClick={() => move(c.id, 1)} />
             </li>
           ))}
         </ol>
       ) : (
-        children(list)
+        children(ordered)
       )}
       {list.length > 1 && (
         <Button size="sm" variant="ghost" className="self-start" onClick={() => setSorting(!sorting)}>

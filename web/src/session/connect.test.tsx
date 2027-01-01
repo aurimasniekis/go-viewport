@@ -1,17 +1,20 @@
 import * as React from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The page of a connection, with the server and the router put aside.
-const server = vi.hoisted(() => ({ open: [] as { id: string }[], credential: '', gone: false, down: false, id: 'con_1' }))
+const server = vi.hoisted(() => ({ open: [] as { id: string; attached?: boolean }[], credential: '', gone: false, down: false, id: 'con_1' }))
 const navigate = vi.hoisted(() => vi.fn())
 const post = vi.hoisted(() => vi.fn(async () => ({ id: 'ses_new' })))
+const remove = vi.hoisted(() => vi.fn(async () => undefined))
+const announce = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api', () => ({
   api: {
     post,
+    delete: remove,
     getVersioned: async (_: string, args: { path: { id: string } }) => {
       // The module is loaded anew with each visit, and the page knows its own errors.
       const { ApiError } = await import('@aurimasniekis/ts-x-ui/api')
@@ -30,12 +33,21 @@ vi.mock('@/api', () => ({
     },
   },
 }))
+vi.mock('@aurimasniekis/ts-x-ui/notifications', () => ({ announce }))
 vi.mock('@tanstack/react-router', () => ({ createFileRoute: () => (options: object) => ({ options, useParams: () => ({ id: server.id }) }) }))
 vi.mock('@aurimasniekis/ts-x-ui/auth', () => ({ AuthGuard: ({ children }: { children: React.ReactNode }) => children, safeNext: (next: string) => next }))
 vi.mock('@aurimasniekis/ts-x-ui/navigation', () => ({
   useNavigation: () => ({ navigate }),
-  NavLink: ({ to, children, ...props }: React.ComponentProps<'a'> & { to: string }) => (
-    <a href={to} {...props}>
+  NavLink: ({ to, children, onClick, ...props }: React.ComponentProps<'a'> & { to: string }) => (
+    <a
+      {...props}
+      href={to}
+      onClick={(e) => {
+        e.preventDefault()
+        history.pushState(null, '', to)
+        onClick?.(e)
+      }}
+    >
       {children}
     </a>
   ),
@@ -72,8 +84,80 @@ beforeEach(() => {
   Object.assign(server, { open: [], credential: '', gone: false, down: false, id: 'con_1' })
   sessionStorage.clear()
   sessionStorage.setItem('viewport.app', 'con_1')
+  history.replaceState(null, '', '/connect/con_1')
   navigate.mockClear()
   post.mockClear()
+  remove.mockClear()
+  announce.mockClear()
+})
+
+// With one open session an app takes it over, and a tab asks.
+describe('the app of a connection and a link to it', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    server.open = [{ id: 'ses_1' }]
+  })
+  afterEach(() => {
+    delete (navigator as { standalone?: boolean }).standalone
+    history.pushState(null, '', '/')
+  })
+  const asApp = () => Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  const open = async (path: string) => {
+    history.pushState(null, '', path)
+    await visit()
+    await settle()
+  }
+  const asks = async () => {
+    expect(screen.getByRole('link', { name: 'Go back to it' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open another one' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Back to the library' })).toBeVisible()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  }
+  const goesBack = () => expect(navigate).toHaveBeenLastCalledWith('/connect/con_1/session/ses_1', { replace: true })
+
+  it('asks in the library app', async () => {
+    asApp()
+    history.pushState(null, '', '/')
+    vi.resetModules()
+    await import('@/session/address')
+    await open('/connect/con_1')
+    await asks()
+  })
+
+  it('asks in an app window that a link opened', async () => {
+    asApp()
+    await open('/connect/con_1')
+    await asks()
+  })
+
+  it('asks in a tab, also with the mark', async () => {
+    await open('/connect/con_1?app=1')
+    await asks()
+    expect(location.search).toBe('')
+  })
+
+  it('goes straight to the session in the app of the connection, also after a reload', async () => {
+    asApp()
+    await open('/connect/con_1?app=1')
+    goesBack()
+    expect(location.search).toBe('')
+    cleanup()
+    navigate.mockClear()
+    await open('/connect/con_1')
+    goesBack()
+  })
+
+  it('goes straight to the session in the app after signing in', async () => {
+    asApp()
+    // Signed out, the app starts and is sent to the sign-in, which comes back.
+    history.pushState(null, '', '/connect/con_1?app=1')
+    vi.resetModules()
+    await import('@/session/address')
+    history.pushState(null, '', '/connect/con_1/sign-in?next=%2Fconnect%2Fcon_1')
+    await open('/connect/con_1')
+    goesBack()
+  })
 })
 
 describe('the page of a connection', () => {
@@ -130,6 +214,158 @@ describe('the page of a connection', () => {
     await userEvent.click(connect)
     await settle()
     expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  /** A session that is not there until the test says so. */
+  const slow = () => {
+    let answer = () => {}
+    post.mockImplementationOnce(() => new Promise((r) => (answer = () => r({ id: 'ses_new' }))))
+    return () => act(async () => answer())
+  }
+
+  // The page is still there while the code of the next one loads, and gone afterwards.
+  it.each(['still there', 'gone'])('ends the session of somebody who left while it was started, the page %s', async (page) => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    const view = await visit()
+    await settle()
+    expect(post).toHaveBeenCalledTimes(1)
+    history.pushState(null, '', '/')
+    if (page === 'gone') view.unmount()
+    await answer()
+    await settle()
+    expect(remove).toHaveBeenCalledWith('/sessions/{id}', { path: { id: 'ses_new' } })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(announce).toHaveBeenCalledWith('You left before the session was open, so it was ended.', 'info')
+  })
+
+  /** Somebody with a saved password opens the page, leaves while it connects, and the answer comes. */
+  const leave = async (before?: () => void) => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    const view = await visit()
+    await settle()
+    history.pushState(null, '', '/')
+    before?.()
+    await answer()
+    await settle()
+    return view
+  }
+
+  /** What the remove of a session that fails is rejected with. */
+  const refuse = (status: number) =>
+    remove.mockImplementationOnce(async () => {
+      // The page knows the errors of the modules it was loaded with.
+      const { ApiError } = await import('@aurimasniekis/ts-x-ui/api')
+      throw new ApiError(status, 'refused', 'Refused')
+    })
+
+  it('keeps a session that somebody went to before the answer of its start', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    const { news } = await visit()
+    await settle()
+    server.open = [{ id: 'ses_new' }]
+    await news()
+    await userEvent.click(await screen.findByRole('link', { name: 'Go back to it' }))
+    await answer()
+    await settle()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('keeps a session that somebody went to while the list of sessions still loaded', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    // Another session of this window has the list on screen, and it is slow to come again.
+    let listed = () => {}
+    let asked = 0
+    await visit((client) => {
+      new QueryObserver(client, { queryKey: ['sessions', 'list', false], queryFn: () => (asked++ ? new Promise<[]>((r) => (listed = () => r([]))) : []) }).subscribe(() => {})
+    })
+    await settle()
+    server.open = [{ id: 'ses_new' }]
+    await answer()
+    await userEvent.click(await screen.findByRole('link', { name: 'Go back to it' }))
+    await act(async () => listed())
+    await settle()
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('keeps a session that this window has shown, also when somebody left it again', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    await visit()
+    await settle()
+    // What the host of the sessions does with the one it is sent to.
+    const { show } = await import('./open')
+    show('ses_new')
+    history.pushState(null, '', '/')
+    await answer()
+    await settle()
+    expect(remove).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('keeps a session that another window shows', async () => {
+    await leave(() => (server.open = [{ id: 'ses_new', attached: true }]))
+    expect(remove).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('offers to connect again to somebody who comes back after the session was ended', async () => {
+    await leave()
+    expect(remove).toHaveBeenCalled()
+    // The code of the next page had not arrived, so this page was never gone.
+    history.pushState(null, '', '/connect/con_1')
+    await userEvent.click(await button('Connect'))
+    await settle()
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes a session that has ended by itself as ended', async () => {
+    refuse(404)
+    await leave()
+    expect(announce).toHaveBeenCalledExactlyOnceWith('You left before the session was open, so it was ended.', 'info')
+  })
+
+  it('says nothing about the session after a sign-out', async () => {
+    refuse(401)
+    await leave()
+    expect(remove).toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  it('does not send somebody in the app of a connection to the sessions page', async () => {
+    remove.mockRejectedValueOnce(new Error('no line'))
+    await leave()
+    expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. Open this app again to go back to it.', 'error')
+  })
+
+  it('says so when the session of somebody who left could not be ended', async () => {
+    sessionStorage.setItem('viewport.app', '')
+    server.credential = 'cred_1'
+    const answer = slow()
+    remove.mockRejectedValueOnce(new Error('no line'))
+    await visit()
+    await settle()
+    history.pushState(null, '', '/')
+    await answer()
+    await settle()
+    expect(announce).toHaveBeenCalledWith('A session was started after you left and could not be ended. End it under Sessions.', 'error')
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('goes to the session of somebody who waited for it', async () => {
+    server.credential = 'cred_1'
+    const answer = slow()
+    await visit()
+    await settle()
+    await answer()
+    await settle()
+    expect(navigate).toHaveBeenCalledWith('/connect/con_1/session/ses_new', { replace: true })
+    expect(remove).not.toHaveBeenCalled()
   })
 
   it('gives the tags back when the connection is deleted', async () => {

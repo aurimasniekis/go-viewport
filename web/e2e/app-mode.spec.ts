@@ -9,6 +9,9 @@ test.use({ serverName: 'apps' })
 
 const asApp = (page: Page) => page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
 
+/** Where the manifest starts the app of a connection. */
+const startOf = (id: string) => `/connect/${id}?app=1`
+
 /** Does something as the administrator, in a browser of its own. */
 async function aside<T>(browser: Browser, baseURL: string, run: (page: Page) => Promise<T>) {
   const context = await browser.newContext({ baseURL })
@@ -65,11 +68,12 @@ test('the page of a connection installs the connection', async ({ page, browser,
 test('an app signs in inside its scope, and goes nowhere else from there', async ({ page, browser, baseURL }) => {
   const id = await connection(browser, baseURL!, 'Signed')
   await asApp(page)
-  await page.goto(`/connect/${id}`)
+  await page.goto(startOf(id))
   await expect(page).toHaveURL(new RegExp(`/connect/${id}/sign-in\\?next=`))
   await fillIn(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Signed' })).toBeVisible()
-  expect(path(page)).toBe(`/connect/${id}`)
+  // The mark is gone from the address, and the app is still known.
+  expect(page.url()).toBe(new URL(`/connect/${id}`, baseURL).href)
   await expect(page.getByRole('link', { name: 'Open the library' })).toHaveAttribute('target', '_blank')
 
   // A failed single sign-on comes back to /sign-in, which is outside.
@@ -89,10 +93,11 @@ test('an app signs in inside its scope, and goes nowhere else from there', async
 
 test('in a tab, sign-in is where it was', async ({ page, browser, baseURL }) => {
   const id = await connection(browser, baseURL!, 'Tab')
-  await page.goto(`/connect/${id}`)
+  await page.goto(startOf(id))
   await expect(page).toHaveURL(new RegExp('^[^?]*//[^/]+/sign-in\\?next='))
   await fillIn(page)
   await expect(page).toHaveURL(new RegExp(`/connect/${id}$`))
+  await expect(page.getByRole('link', { name: 'Back to the library' })).toBeVisible()
 })
 
 test('an app that was saved with the install address goes on to the connection', async ({ page, browser, baseURL }) => {
@@ -115,7 +120,7 @@ test('a connection that is gone says what to do', async ({ page }) => {
 
   const app = await page.context().newPage()
   await asApp(app)
-  await app.goto('/connect/con_gone')
+  await app.goto(startOf('con_gone'))
   await expect(app.getByText('remove this app from your device')).toBeVisible()
   await expect(app.getByRole('link', { name: 'Open the library' })).toBeVisible()
   await app.close()
@@ -141,7 +146,7 @@ test('an app keeps a session within its scope', async ({ page, context, browser,
   }
 
   await asApp(page)
-  await page.goto(app)
+  await page.goto(startOf(id))
   await fillIn(page)
   await page.getByRole('alertdialog').getByRole('button', { name: /Trust/ }).click()
   await expect(page).toHaveURL(inSession)
@@ -153,9 +158,21 @@ test('an app keeps a session within its scope', async ({ page, context, browser,
   expect(path(page)).toBe(session)
 
   // Started again, the app goes straight back to the one session.
-  await page.goto(app)
+  await page.goto(startOf(id))
   await expect(page).toHaveURL(new RegExp(`${session}$`))
   await shows()
+
+  // The same address without the mark, as a link opens it in the library's app,
+  // asks instead of taking the session over.
+  const linked = await context.newPage()
+  await asApp(linked)
+  // Not as an iPhone: there an app that starts here was saved with this address.
+  await linked.addInitScript((value) => Object.defineProperty(navigator, 'userAgent', { value }), devices['Pixel 7'].userAgent)
+  await linked.goto(app)
+  await expect(linked.getByRole('button', { name: 'Open another one' })).toBeVisible()
+  await expect(linked.getByRole('link', { name: 'Back to the library' })).toBeVisible()
+  expect(path(linked)).toBe(app)
+  await linked.close()
 
   // The library opens beside the app.
   const [library] = await Promise.all([context.waitForEvent('page'), press('Library')])

@@ -4,12 +4,20 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Changing the order of favorites twice in a row keeps both changes, and a change
+  that fails says so
+- API: `position` of a favorite is its place among the favorites you see, from 1,
+  so it no longer tells that there is one you may not see
 - In an app on the Home Screen of an iPhone or iPad, a file from the machine, a
   connection saved as an `.rdp` file and an export of the library are loaded in
   the app and handed to the share sheet, with at most 100 MiB. A normal download
   could leave the app on a screen with no way back
 - In the library, a tap right after typing in the search is no longer lost when the
-  next page is slow to load
+  next page is slow to load, and going back during that time no longer leaves the
+  list unfiltered
+- A session or a new connection that is ready only after you left its page no longer
+  pulls you back. Such a session is ended, and you are told, unless you went to it
+  meanwhile or another window shows it
 - Favorites added or removed at nearly the same time no longer undo each other, and
   one that is archived or that you may not see for a while is kept in its place,
   also when you change the order

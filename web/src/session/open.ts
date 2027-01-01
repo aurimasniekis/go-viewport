@@ -11,6 +11,7 @@ function set(next: readonly string[]) {
 }
 
 export const show = (id: string) => set(list.includes(id) ? list : [...list, id])
+export const shown = (id: string) => list.includes(id)
 export const forget = (id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : list)
 
 export const useOpened = () =>

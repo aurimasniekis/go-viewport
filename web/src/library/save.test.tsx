@@ -9,6 +9,7 @@ import type { Connection } from './queries'
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: object) => ({ ...options, useSearch: () => ({}), useNavigate: () => () => {} }),
   useRouter: () => ({ state: { location: { pathname: '/' } } }),
+  useRouterState: ({ select }: { select: (s: object) => unknown }) => select({ location: { pathname: '/' } }),
 }))
 vi.mock('@tanstack/react-query', async (original) => ({ ...(await original<object>()), useQuery: () => ({ data: [], isPending: false }) }))
 vi.mock('@aurimasniekis/ts-x-ui/permissions', () => ({ useCan: () => false, usePermissions: () => ({ meets: () => false }) }))
