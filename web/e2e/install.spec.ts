@@ -15,6 +15,7 @@ test('the library can be installed', async ({ page }) => {
   expect(url).toMatch(/\/manifest\.webmanifest$/)
   expect(errors, 'manifest errors').toEqual([])
   expect(parsed?.scope).toBe(new URL('/', page.url()).href)
+  expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, 'installability').toEqual([])
 
   const request = page.context().request
   const response = await request.get('/manifest.webmanifest')
@@ -37,6 +38,23 @@ test('the library can be installed', async ({ page }) => {
 
   // There is no service worker to install, so the app reloads from the network.
   expect((await request.get('/sw.js')).status()).toBe(404)
+})
+
+// A connection's app has a manifest of its own, with the scope of the connection.
+test('the app of a connection can be installed', async ({ page }) => {
+  await signIn(page)
+  const made = await page.context().request.post('/api/v1/connections', { headers: await csrf(page), data: { name: 'Installable', host: 'machine.example.com' } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { id } = (await made.json()) as { id: string }
+  await page.goto(`/connect/${id}`)
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/api/v1/connections/${id}/manifest`)
+
+  const cdp = await page.context().newCDPSession(page)
+  const { url, errors, parsed } = await cdp.send('Page.getAppManifest')
+  expect(url).toMatch(new RegExp(`/api/v1/connections/${id}/manifest$`))
+  expect(errors, 'manifest errors').toEqual([])
+  expect(parsed?.scope).toBe(new URL(`/connect/${id}`, page.url()).href)
+  expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, 'installability').toEqual([])
 })
 
 test('the pages that install an app', async ({ page }, info) => {
