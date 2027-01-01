@@ -5,6 +5,7 @@ import { SectionForm, SettingsField, SettingsFields, SettingsLinesField, Setting
 import { NativeSelect, Textarea } from '@aurimasniekis/ts-x-ui'
 import { useQuery } from '@tanstack/react-query'
 import { api, type Schemas } from '@/api'
+import { InstallApp } from '@/install/install-app'
 import { OptionFields } from '@/library/option-fields'
 import { groupsOf, optionGroups, personal, pixelLimits, type Options } from '@/library/options'
 import { inheritedQuery, myOptionsQuery } from '@/library/queries'
@@ -152,6 +153,9 @@ export function DesktopPreferencesPage() {
           Prefer nothing
         </Button>
       )}
+      <Card title="Install ViewPort">
+        <InstallApp library name="ViewPort" icon="/icons/apple-touch-icon.png" manifest="/manifest.webmanifest" />
+      </Card>
       <Card title="This device">
         <Text tone="muted" className="mb-4">
           Kept in this browser only.

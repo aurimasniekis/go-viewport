@@ -112,7 +112,8 @@ function Connect({ id }: { id: string }) {
         <ErrorState title="The connection could not be loaded" error={connection.error} onRetry={() => void connection.refetch()} />
       </Center>
     )
-  if (!decided && status.isError && status.isFetchedAfterMount)
+  // A connection that is being looked up again may turn out to be gone.
+  if (!decided && c && !connection.isFetching && status.isError && status.isFetchedAfterMount)
     return (
       <Center className="min-h-dvh">
         <ErrorState title="The sessions could not be loaded" error={status.error} onRetry={() => void status.refetch()} />

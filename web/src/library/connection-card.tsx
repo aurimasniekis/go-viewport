@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Chip, cn, DropdownMenu, IconButton, RelativeTime, Text, tintFor } from '@aurimasniekis/ts-x-ui'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
-import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, ExternalLink, FolderInput, Link2, Monitor, Pencil, Star, Trash2, UsersRound } from 'lucide-react'
+import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, ExternalLink, FolderInput, Link2, Monitor, MonitorDown, Pencil, Star, Trash2, UsersRound } from 'lucide-react'
 import { useConnectionActions } from './actions'
 import { machine, type Connection, type Folder } from './queries'
 
@@ -70,6 +70,9 @@ export function ConnectionMenu({ connection: c, folders, trigger }: { connection
         </DropdownMenu.Item>
         <DropdownMenu.Item onSelect={() => act.copyLink(c)}>
           <Link2 /> Copy the link
+        </DropdownMenu.Item>
+        <DropdownMenu.Item onSelect={() => act.install(c)}>
+          <MonitorDown /> Install as an app
         </DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item asChild>

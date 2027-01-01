@@ -7,7 +7,34 @@ import { safeNext } from '@aurimasniekis/ts-x-ui/auth'
  */
 const KEY = 'viewport.app'
 
-const installed = () => (navigator as { standalone?: boolean }).standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches
+// A browser may refuse the storage, such as with all site data blocked. The
+// memory of this document then has to do.
+const memory = new Map<string, string>()
+const read = (key: string) => {
+  try {
+    return memory.get(key) ?? sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+const write = (key: string, value: string) => {
+  try {
+    sessionStorage.setItem(key, value)
+    memory.delete(key)
+  } catch {
+    memory.set(key, value)
+  }
+}
+const remove = (key: string) => {
+  memory.delete(key)
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // Nothing is kept there.
+  }
+}
+
+export const installed = () => (navigator as { standalone?: boolean }).standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches
 
 /**
  * The connection whose app this window is. It is what the window showed first:
@@ -15,14 +42,21 @@ const installed = () => (navigator as { standalone?: boolean }).standalone === t
  * Single sign-on leaves the app and comes back, so the answer is kept.
  */
 export function appConnection(): string | undefined {
-  let id = sessionStorage.getItem(KEY)
+  let id = read(KEY)
   if (id === null) {
     if (!installed()) return undefined
     id = /^\/connect\/([^/]+)/.exec(location.pathname)?.[1] ?? ''
-    sessionStorage.setItem(KEY, id)
+    write(KEY, id)
   }
   return id || undefined
 }
+
+// Where a window started that was opened as an app. Taken as this loads: a tab
+// that the browser turns into an app's window later has no such start.
+const START = 'viewport.app.start'
+if (installed() && read(KEY) === null) write(START, location.pathname)
+/** Whether the app was saved with this address, and so starts at it. */
+export const startedAt = (path: string) => read(START) === path
 
 const below = (rest: string, otherwise: string) => {
   const app = appConnection()
@@ -46,8 +80,8 @@ export function nextInApp(next: string | undefined, home: string) {
 // Somebody who closed a session in an app is not connected again at once, nor
 // after a reload. A fresh start from the icon has a storage of its own.
 const CLOSED = 'viewport.app.closed'
-export const closedByHand = () => sessionStorage.getItem(CLOSED) !== null
+export const closedByHand = () => read(CLOSED) !== null
 export const setClosedByHand = (is: boolean) => {
-  if (is && appConnection()) sessionStorage.setItem(CLOSED, '1')
-  else sessionStorage.removeItem(CLOSED)
+  if (is && appConnection()) write(CLOSED, '1')
+  else remove(CLOSED)
 }

@@ -95,6 +95,15 @@ test('in a tab, sign-in is where it was', async ({ page, browser, baseURL }) => 
   await expect(page).toHaveURL(new RegExp(`/connect/${id}$`))
 })
 
+test('an app that was saved with the install address goes on to the connection', async ({ page, browser, baseURL }) => {
+  const id = await connection(browser, baseURL!, 'Saved')
+  await asApp(page)
+  await page.goto(`/connect/${id}/install`)
+  await fillIn(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible()
+  expect(path(page)).toBe(`/connect/${id}`)
+})
+
 test('a connection that is gone says what to do', async ({ page }) => {
   await signIn(page)
   await page.goto('/connect/con_gone')

@@ -3,6 +3,8 @@ import { AuthProvider } from '@aurimasniekis/ts-x-ui/auth'
 import { routerDefaults } from '@aurimasniekis/ts-x-ui/router'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { client, queryClient } from './api'
+// Listens from the start for the browser's offer to install.
+import './install/prompt'
 import { Logo } from './logo'
 import { routeTree } from './routeTree.gen'
 import { signInPath } from './session/address'

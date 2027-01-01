@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { csrf, expect, goodPage, picture, signIn, test } from './fixtures'
 
 // The library is an app of its own: a browser installs it from the manifest, and
 // an iPhone's Home Screen takes the apple-touch-icon.
@@ -37,4 +37,32 @@ test('the library can be installed', async ({ page }) => {
 
   // There is no service worker to install, so the app reloads from the network.
   expect((await request.get('/sw.js')).status()).toBe(404)
+})
+
+test('the pages that install an app', async ({ page }, info) => {
+  await signIn(page)
+  const made = await page.context().request.post('/api/v1/connections', { headers: await csrf(page), data: { name: 'Install me', host: 'machine.example.com' } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { id } = (await made.json()) as { id: string }
+  const sessions: string[] = []
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/v1/sessions') && sessions.push(r.url()))
+
+  // From the menu, so without loading a page: the tags have to follow.
+  await page.reload()
+  await page.getByRole('button', { name: 'Actions for Install me' }).first().click()
+  await page.getByRole('menuitem', { name: 'Install as an app' }).click()
+  await expect(page).toHaveURL(new RegExp(`/connect/${id}/install$`))
+  await expect(page.getByRole('heading', { level: 1, name: 'Install as an app' })).toBeVisible()
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/api/v1/connections/${id}/manifest`)
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Install me')
+  await goodPage(page)
+  await picture(page, `${info.project.name}-install-connection`)
+
+  await page.goto('/settings/desktop')
+  await expect(page.getByRole('heading', { name: 'Install ViewPort' })).toBeVisible()
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
+  await goodPage(page)
+  await page.getByRole('heading', { name: 'Install ViewPort' }).scrollIntoViewIfNeeded()
+  await picture(page, `${info.project.name}-install-viewport`)
+  expect(sessions).toEqual([])
 })
