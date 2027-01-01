@@ -12,6 +12,7 @@ import type { GestureAction, Gestures } from '@/desktop/touch'
 import { OptionFields } from '@/library/option-fields'
 import { groupsOf, ofSession, optionGroups, type Options } from '@/library/options'
 import { preferences, tools } from './preferences'
+import { inApp, SaveDialog } from './save'
 import { toolNames } from './toolbar'
 import { downloadURL } from './uploads'
 
@@ -146,6 +147,8 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
   const cancel = (t: Transfer) =>
     void (t.direction === 'upload' ? api.delete('/sessions/{id}/uploads/{upload}', { path: { id: t.session_id, upload: t.upload ?? 0 } }) : api.delete('/sessions/{id}/downloads/{transfer}', { path: { id: t.session_id, transfer: t.id } })).catch((e: unknown) => announce(errorMessage(e), 'error'))
   const remote = state.remoteFiles
+  // Kept here and not with the entry: the list changes when the machine copies something else.
+  const [saving, setSaving] = React.useState<{ url: string; name: string; size?: number }>()
   return (
     <div className="flex flex-col gap-6">
       {send && (
@@ -172,13 +175,17 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
                     {f.name}
                   </span>
                   {f.size !== null && !f.folder && <span className="text-meta text-muted">{formatBytes(f.size)}</span>}
-                  {!f.folder && s && (
-                    <Button asChild size="icon-sm" variant="ghost">
-                      <a href={downloadURL(s.id, remote.id, f.index)} download={f.name} aria-label={`Save ${f.name}`}>
-                        <Download />
-                      </a>
-                    </Button>
-                  )}
+                  {!f.folder &&
+                    s &&
+                    (inApp() ? (
+                      <IconButton size="icon-sm" label={`Save ${f.name}`} icon={<Download />} onClick={() => setSaving({ url: downloadURL(s.id, remote.id, f.index), name: f.name, size: f.size ?? undefined })} />
+                    ) : (
+                      <Button asChild size="icon-sm" variant="ghost">
+                        <a href={downloadURL(s.id, remote.id, f.index)} download={f.name} aria-label={`Save ${f.name}`}>
+                          <Download />
+                        </a>
+                      </Button>
+                    ))}
                 </li>
               ))}
             </ul>
@@ -204,6 +211,7 @@ function FilesPart({ state, onFiles }: { state: State; onFiles: (files: File[]) 
           ))}
         </ul>
       </section>
+      {saving && <SaveDialog {...saving} onClose={() => setSaving(undefined)} />}
     </div>
   )
 }

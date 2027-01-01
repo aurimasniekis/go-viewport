@@ -8,6 +8,9 @@ This project follows [Semantic Versioning](https://semver.org).
   that fails says so
 - API: `position` of a favorite is its place among the favorites you see, from 1,
   so it no longer tells that there is one you may not see
+- In an app on the Home Screen of an iPhone or iPad, a file from the machine is
+  loaded in the app and handed to the share sheet, with at most 100 MiB. A normal
+  download could leave the app on a screen with no way back
 - In the library, a tap right after typing in the search is no longer lost when the
   next page is slow to load
 - Favorites added or removed at nearly the same time no longer undo each other, and

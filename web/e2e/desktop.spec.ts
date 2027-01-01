@@ -96,6 +96,25 @@ test('files go both ways', async ({ page }) => {
   const [d] = await Promise.all([page.waitForEvent('download'), panel.getByRole('link', { name: 'Save back.bin' }).click()])
   const sum = execFileSync('shasum', ['-a', '256', (await d.path())!], { encoding: 'utf8' }).split(' ')[0]!
   expect(inside('sha256sum back.bin')).toContain(sum)
+
+  // The same file in an app on the Home Screen, as far as a browser can be told
+  // that it is one. The share sheet is a stand-in that keeps what it is given.
+  await page.evaluate(() => {
+    const share = async ({ files }: { files: File[] }) => {
+      const hash = await crypto.subtle.digest('SHA-256', await files[0]!.arrayBuffer())
+      document.body.dataset.shared = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    }
+    for (const [name, value] of Object.entries({ standalone: true, canShare: () => true, share })) Object.defineProperty(navigator, name, { value, configurable: true })
+  })
+  await panel.getByRole('button', { name: 'Close the panel' }).click()
+  await tool(page, 'Files').click()
+  await expect(panel.getByRole('link', { name: 'Save back.bin' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Save back.bin' }).click()
+  const save = page.getByRole('dialog', { name: 'Save a file' })
+  await save.getByRole('button', { name: 'Share' }).click()
+  await expect(save.getByText('Handed to the share sheet.')).toBeVisible()
+  await expect(page.locator('body')).toHaveAttribute('data-shared', sum)
+  await picture(page, 'session-save-in-app')
 })
 
 test('a page that was reloaded comes back to the same desktop', async ({ page }) => {
