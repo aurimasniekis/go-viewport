@@ -44,6 +44,8 @@ import { Route as AppSettingsTerraformRouteImport } from './routes/_app.settings
 import { Route as AppSettingsTokensRouteImport } from './routes/_app.settings.tokens'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app.settings.users'
 import { Route as AppSettingsWebhooksRouteImport } from './routes/_app.settings.webhooks'
+import { Route as ConnectIdSignInRouteImport } from './routes/connect.$id_.sign-in'
+import { Route as ConnectIdSessionSessionRouteImport } from './routes/connect.$id_.session.$session'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -219,6 +221,16 @@ const AppSettingsWebhooksRoute = AppSettingsWebhooksRouteImport.update({
   path: '/webhooks',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const ConnectIdSignInRoute = ConnectIdSignInRouteImport.update({
+  id: '/connect/$id_/sign-in',
+  path: '/connect/$id/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectIdSessionSessionRoute = ConnectIdSessionSessionRouteImport.update({
+  id: '/connect/$id_/session/$session',
+  path: '/connect/$id/session/$session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -255,6 +267,8 @@ export interface FileRoutesByFullPath {
   '/settings/tokens': typeof AppSettingsTokensRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id/sign-in': typeof ConnectIdSignInRoute
+  '/connect/$id/session/$session': typeof ConnectIdSessionSessionRoute
 }
 export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
@@ -291,6 +305,8 @@ export interface FileRoutesByTo {
   '/settings/tokens': typeof AppSettingsTokensRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id/sign-in': typeof ConnectIdSignInRoute
+  '/connect/$id/session/$session': typeof ConnectIdSessionSessionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -329,6 +345,8 @@ export interface FileRoutesById {
   '/_app/settings/tokens': typeof AppSettingsTokensRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/settings/webhooks': typeof AppSettingsWebhooksRoute
+  '/connect/$id_/sign-in': typeof ConnectIdSignInRoute
+  '/connect/$id_/session/$session': typeof ConnectIdSessionSessionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -367,6 +385,8 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/settings/users'
     | '/settings/webhooks'
+    | '/connect/$id/sign-in'
+    | '/connect/$id/session/$session'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/setup'
@@ -403,6 +423,8 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/settings/users'
     | '/settings/webhooks'
+    | '/connect/$id/sign-in'
+    | '/connect/$id/session/$session'
   id:
     | '__root__'
     | '/_app'
@@ -440,6 +462,8 @@ export interface FileRouteTypes {
     | '/_app/settings/tokens'
     | '/_app/settings/users'
     | '/_app/settings/webhooks'
+    | '/connect/$id_/sign-in'
+    | '/connect/$id_/session/$session'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -448,6 +472,8 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   ConnectIdRoute: typeof ConnectIdRoute
   SessionIdRoute: typeof SessionIdRoute
+  ConnectIdSignInRoute: typeof ConnectIdSignInRoute
+  ConnectIdSessionSessionRoute: typeof ConnectIdSessionSessionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -697,6 +723,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsWebhooksRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/connect/$id_/sign-in': {
+      id: '/connect/$id_/sign-in'
+      path: '/connect/$id/sign-in'
+      fullPath: '/connect/$id/sign-in'
+      preLoaderRoute: typeof ConnectIdSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect/$id_/session/$session': {
+      id: '/connect/$id_/session/$session'
+      path: '/connect/$id/session/$session'
+      fullPath: '/connect/$id/session/$session'
+      preLoaderRoute: typeof ConnectIdSessionSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -784,6 +824,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   ConnectIdRoute: ConnectIdRoute,
   SessionIdRoute: SessionIdRoute,
+  ConnectIdSignInRoute: ConnectIdSignInRoute,
+  ConnectIdSessionSessionRoute: ConnectIdSessionSessionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

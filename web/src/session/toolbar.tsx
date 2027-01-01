@@ -6,6 +6,7 @@ import { Activity, Clipboard, FolderUp, GripHorizontal, Keyboard, LayoutGrid, Ma
 import { shortcuts } from '@/desktop/keys'
 import type { DesktopClient, State } from '@/desktop/client'
 import type { Session } from '@/library/queries'
+import { appConnection, sessionPath } from './address'
 import type { PanelTab } from './panel'
 import { preferences, type Tool } from './preferences'
 
@@ -65,7 +66,7 @@ export function FloatingToolbar(p: ToolbarProps) {
   }, [])
 
   const buttons: Record<Tool, React.ReactNode> = {
-    library: <IconButton key="library" label="Library" icon={<LayoutGrid />} onClick={() => navigate('/')} />,
+    library: <IconButton key="library" label="Library" icon={<LayoutGrid />} onClick={() => (appConnection() ? window.open('/', '_blank', 'noopener') : navigate('/'))} />,
     sessions: p.others.length > 0 && (
       <DropdownMenu key="sessions" onOpenChange={setMenu}>
         <DropdownMenu.Trigger asChild>
@@ -73,7 +74,7 @@ export function FloatingToolbar(p: ToolbarProps) {
         </DropdownMenu.Trigger>
         <DropdownMenu.Content>
           {p.others.map((s) => (
-            <DropdownMenu.Item key={s.id} onSelect={() => navigate(`/session/${s.id}`)}>
+            <DropdownMenu.Item key={s.id} onSelect={() => navigate(sessionPath(s.id))}>
               <Monitor /> {s.name || s.host}
             </DropdownMenu.Item>
           ))}

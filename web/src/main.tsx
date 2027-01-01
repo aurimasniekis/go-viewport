@@ -5,6 +5,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { client, queryClient } from './api'
 import { Logo } from './logo'
 import { routeTree } from './routeTree.gen'
+import { signInPath } from './session/address'
 import { useLook } from './theme'
 import './index.css'
 
@@ -16,12 +17,15 @@ declare module '@tanstack/react-router' {
   }
 }
 
+// Read before anything navigates: an app is known by where it starts.
+const loginPath = signInPath()
+
 createApplication({
   app: { name: 'ViewPort', logo: <Logo /> },
   client,
   queryClient,
   theme: useLook,
   // The session, permissions and enabled modules, for every page.
-  providers: (children) => <AuthProvider>{children}</AuthProvider>,
+  providers: (children) => <AuthProvider loginPath={loginPath}>{children}</AuthProvider>,
   render: () => <RouterProvider router={router} />,
 }).mount()

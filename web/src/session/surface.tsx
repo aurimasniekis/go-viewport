@@ -8,6 +8,7 @@ import { errorMessage } from '@aurimasniekis/ts-x-ui/api'
 import { Volume2 } from 'lucide-react'
 import { api, queryClient } from '@/api'
 import { DesktopClient, type State } from '@/desktop/client'
+import { homePath, setClosedByHand } from './address'
 import { ConnectionOverlay } from './overlay'
 import { forget } from './open'
 import { SessionSidePanel, type PanelTab } from './panel'
@@ -101,7 +102,9 @@ export function SessionSurface({ id, active, others }: { id: string; active: boo
 
   const close = () => {
     forget(id)
-    if (active) navigate('/')
+    if (!active) return
+    setClosedByHand(true)
+    navigate(homePath())
   }
   const disconnect = async () => {
     const running = state.transfers.some((t) => t.state === 'running')

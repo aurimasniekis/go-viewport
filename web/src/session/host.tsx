@@ -4,6 +4,7 @@ import { NavLink, useNavigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { sessionsQuery } from '@/library/queries'
+import { appConnection, sessionIn, sessionPath } from './address'
 import { forget, show, useOpened } from './open'
 import { SessionSurface } from './surface'
 
@@ -13,14 +14,16 @@ import { SessionSurface } from './surface'
  */
 export function SessionHost() {
   const { usePathname, navigate } = useNavigation()
-  const active = /^\/session\/([^/]+)$/.exec(usePathname())?.[1]
+  const active = sessionIn(usePathname())
   const opened = useOpened()
   React.useEffect(() => {
     if (active) show(active)
   }, [active])
   const { data } = useQuery({ ...sessionsQuery(), enabled: opened.length > 0 })
   if (!opened.length) return null
-  const others = (data ?? []).filter((s) => s.id !== active)
+  // The app of a connection offers only its own sessions.
+  const app = appConnection()
+  const others = (data ?? []).filter((s) => s.id !== active && (!app || s.connection_id === app))
   const tabs = opened.length > 1
   const name = (id: string) => {
     const s = data?.find((x) => x.id === id)
@@ -32,7 +35,7 @@ export function SessionHost() {
         <nav aria-label="Sessions of this window" className="no-scrollbar hidden shrink-0 gap-1 overflow-x-auto border-b border-[#fff]/15 px-2 pt-1 md:flex">
           {opened.map((id) => (
             <div key={id} className={cn('flex max-w-56 items-center rounded-t-md border border-b-0 pl-3', id === active ? 'border-[#fff]/15 bg-[#fff]/15 text-[#fff]' : 'border-transparent text-[#fff]/75')}>
-              <NavLink to={`/session/${id}`} aria-current={id === active ? 'page' : undefined} className="truncate py-1.5 text-[13px] text-inherit hover:text-[#fff]">
+              <NavLink to={sessionPath(id)} aria-current={id === active ? 'page' : undefined} className="truncate py-1.5 text-[13px] text-inherit hover:text-[#fff]">
                 {name(id)}
               </NavLink>
               <IconButton
@@ -42,7 +45,7 @@ export function SessionHost() {
                 icon={<X />}
                 onClick={() => {
                   forget(id)
-                  if (id === active) navigate(`/session/${opened.find((x) => x !== id)}`)
+                  if (id === active) navigate(sessionPath(opened.find((x) => x !== id)!))
                 }}
               />
             </div>
