@@ -942,7 +942,7 @@ components:
           minimum: 1
           type: integer
         position:
-          description: "Orders your favorites, the lowest first; 0: not one of them"
+          description: "Place among the favorites you see, from 1; 0: not one of them"
           format: int64
           type: integer
         profile_id:

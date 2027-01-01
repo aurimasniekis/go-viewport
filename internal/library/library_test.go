@@ -3,10 +3,12 @@ package library_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -252,6 +254,64 @@ func TestFavoritesOrderKeepsTheUnnamed(t *testing.T) {
 	if got := order(vi); got != "new,archived,hidden,a,added,z" {
 		t.Errorf("after naming a new one: %s", got)
 	}
+}
+
+// What the numbers say must not depend on whether one that is out of sight is
+// still there or was deleted.
+func TestFavoritePlacesTellNothing(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	admin := s.Admin()
+	vi, _ := person(s, admin, "vi", "viewer")
+	ids := map[string]string{}
+	for _, n := range []string{"a", "z", "hidden", "new"} {
+		ids[n] = create(admin, 201, "/connections?shared=true", object{"name": n, "host": n})
+	}
+	favorite := func(n string) { vi.Want(204, "PUT", "/api/v1/connections/"+ids[n]+"/favorite", nil, nil) }
+	put := func(names ...string) {
+		list := []string{}
+		for _, n := range names {
+			list = append(list, ids[n])
+		}
+		vi.Want(204, "PUT", "/api/v1/favorites", object{"connection_ids": list}, nil)
+	}
+	// Every answer that holds a number: the favorites, the library, one alone.
+	places := func(when, want string) {
+		t.Helper()
+		for _, path := range []string{"/api/v1/favorites", "/api/v1/connections"} {
+			var out struct{ Items []library.Connection }
+			vi.Want(200, "GET", path, nil, &out)
+			list := []string{}
+			for _, x := range out.Items {
+				if !x.Favorite {
+					continue
+				}
+				list = append(list, fmt.Sprintf("%s=%d", x.Name, x.Position))
+				var one library.Connection
+				vi.Want(200, "GET", "/api/v1/connections/"+x.ID, nil, &one)
+				if one.Position != x.Position {
+					t.Errorf("%s: %s alone has %d, in %s %d", when, x.Name, one.Position, path, x.Position)
+				}
+			}
+			slices.Sort(list) // by name: the positions say the order
+			if got := strings.Join(list, ","); got != want {
+				t.Errorf("%s, %s: %s, want %s", when, path, got, want)
+			}
+		}
+	}
+
+	for _, n := range []string{"a", "z", "hidden"} {
+		favorite(n)
+	}
+	admin.Put(200, "/api/v1/connections/"+ids["hidden"], object{"name": "hidden", "host": "hidden", "access": []string{"role:admin"}}, nil)
+	places("while the last one is hidden", "a=1,z=2")
+	favorite("new")
+	places("a new one after the hidden one", "a=1,new=3,z=2")
+	admin.Want(204, "DELETE", "/api/v1/connections/"+ids["hidden"], nil, nil)
+	places("after the hidden one was deleted", "a=1,new=3,z=2")
+	put("new", "a")
+	put()
+	places("after ordering", "a=3,new=1,z=2")
 }
 
 func TestCredentialsStayInside(t *testing.T) {

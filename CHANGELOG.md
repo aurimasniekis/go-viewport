@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Changing the order of favorites twice in a row keeps both changes, and a change
+  that fails says so
+- API: `position` of a favorite is its place among the favorites you see, from 1,
+  so it no longer tells that there is one you may not see
 - In an app on the Home Screen of an iPhone or iPad, a file from the machine is
   loaded in the app and handed to the share sheet, with at most 100 MiB. A normal
   download could leave the app on a screen with no way back
