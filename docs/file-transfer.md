@@ -24,6 +24,11 @@ installed there.
 - Names lose what is not allowed in Windows, and invisible characters that make a
   name look like another.
 - Downloads are always saved, never opened in the page.
+- In an app on the Home Screen of an iPhone or iPad, a normal download can leave
+  the app on a screen with no way back. There, a file from the machine is loaded
+  in the app first. Then "Share" hands it to the share sheet. The app holds the
+  file in memory, so it saves at most 100 MiB. For a larger one, open ViewPort in
+  Safari.
 - The history keeps name, size and result for 30 days, never the contents.
 - ViewPort does not look for viruses.
 
