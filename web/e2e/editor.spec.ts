@@ -60,7 +60,7 @@ test('one person saves again at once, also when reading the connection again fai
   expect((await stored(page, id)).name).toBe('third')
 })
 
-test('two people change the same connection', async ({ page, browser, baseURL }) => {
+test('two people change the same connection', async ({ page, browser, baseURL }, info) => {
   await signIn(page)
   const res = await page.context().request.post('/api/v1/users', { headers: await csrf(page), data: { ...colleague, roles: ['editor'] } })
   expect(res.status()).toBe(201)
@@ -91,7 +91,7 @@ test('two people change the same connection', async ({ page, browser, baseURL })
   await expect(changed(page)).not.toContainText('Changed both here')
   await expect(field(page, 'Description')).toHaveValue('typed by the first')
   expect((await stored(page, id)).description ?? '').toBe('')
-  await picture(page, 'editor-changed')
+  await picture(page, `${info.project.name}-editor-changed`)
   await goodPage(page)
   await changed(page).getByRole('button', { name: 'Keep my changes' }).click()
   await expect(save(page)).toBeFocused()
@@ -169,6 +169,75 @@ test('a refused save says how the reading of the new version goes', async ({ pag
   await refused.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('button', { name: 'Keep my changes' })).toBeVisible()
   await expect(refused).toHaveCount(0)
+})
+
+test('a refused save without a network waits for it', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit logs every request that the missing network cuts off')
+  await signIn(page)
+  const id = await create(page, 'offline')
+  await page.route('**/api/v1/changes*', (route) => route.fulfill({ status: 404 }))
+  await page.goto(`/connections/${id}`)
+  await page.getByRole('textbox', { name: 'Name' }).fill('mine')
+  await change(page, id, { host: 'theirs.example.com' })
+  // The network goes away with the refusal.
+  await page.route(`**/api/v1/connections/${id}`, async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    await context.setOffline(true)
+    await route.fulfill({ response })
+  })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const refused = page.getByRole('alert').filter({ hasText: 'nothing was saved' })
+  await expect(refused).toContainText('loaded when the network is back')
+  await expect(refused.getByRole('button')).toHaveCount(0)
+  await context.setOffline(false)
+  await expect(page.getByRole('button', { name: 'Keep my changes' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('mine')
+})
+
+// With a keyboard the browser scrolls to the field, and the bar must not cover it.
+test('Tab goes through the form without a field behind the bar', async ({ page }, info) => {
+  test.skip(info.project.name === 'desktop', 'phone size')
+  await signIn(page)
+  const id = await create(page, 'tab')
+  await page.goto(`/connections/${id}`)
+  const form = page.getByRole('form', { name: 'Connection' })
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const through = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await form.getByRole('textbox', { name: 'Name' }).focus()
+    let fields = 0
+    // Safari leaves buttons and switches out of the order of Tab unless Option is held.
+    const tab = info.project.name === 'iphone' ? 'Alt+Tab' : 'Tab'
+    for (; fields < 40; fields++) {
+      await page.keyboard.press(tab)
+      const at = await page.evaluate(() => {
+        const el = document.activeElement!
+        const bar = document.querySelector('form button[type=submit]')!.parentElement!.parentElement!
+        const { bottom, top, height } = el.getBoundingClientRect()
+        // Only what comes before the bar in the form can be behind it.
+        const before = el.closest('form') && !bar.contains(el)
+        return before ? { what: el.outerHTML.slice(0, 80), hidden: Math.round(bottom - bar.getBoundingClientRect().top), top, height } : null
+      })
+      if (!at) break
+      expect(at.hidden, at.what).toBeLessThanOrEqual(1)
+    }
+    expect(fields).toBeGreaterThan(5)
+  }
+  await through()
+  // The bar is higher with the notice.
+  await form.getByRole('textbox', { name: 'Name' }).fill('mine')
+  await change(page, id, { name: 'theirs' })
+  await expect(page.getByRole('alert').filter({ hasText: 'was changed while you were editing' })).toBeVisible()
+  await through()
+  await expect(save).toBeDisabled()
+  // Other pages keep their own.
+  await page.getByRole('button', { name: 'Keep my changes' }).click()
+  await save.click()
+  await expect.poll(async () => (await stored(page, id)).name).toBe('mine')
+  await page.getByRole('navigation').getByRole('link', { name: 'Library' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).toBe('')
 })
 
 test('an error about what was replaced goes away', async ({ page }) => {

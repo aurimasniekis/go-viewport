@@ -14,7 +14,7 @@ This project follows [Semantic Versioning](https://semver.org).
   right after a save is no longer refused when the page is slow to load the
   connection again
 - On a phone, Cancel and Save of a connection are no longer hidden behind the tab
-  bar
+  bar, and a field that you reach with Tab no longer stays behind them
 - The page of a connection lists all your open sessions on it when there are
   several, each with its time, user and state, and you choose the one to go back to.
   Before, it offered only one of them

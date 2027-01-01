@@ -108,6 +108,23 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const form = React.useRef<HTMLFormElement>(null)
   const submit = React.useRef<HTMLButtonElement>(null)
   const noticeId = React.useId()
+  const bar = React.useRef<HTMLDivElement>(null)
+  // The bar lies over the end of the window. A field that gets the focus has to
+  // stop above it, and the bar grows with the notice.
+  React.useEffect(() => {
+    const el = bar.current!
+    const page = document.documentElement
+    // Its distance from the end of the window is the tab bar of phones.
+    const keep = () => (page.style.scrollPaddingBottom = `${el.offsetHeight + (parseFloat(getComputedStyle(el).bottom) || 0)}px`)
+    const observer = new ResizeObserver(keep)
+    observer.observe(el, { box: 'border-box' })
+    window.addEventListener('resize', keep)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', keep)
+      page.style.scrollPaddingBottom = ''
+    }
+  }, [])
   // The button that was pressed goes away; without this the focus is lost.
   const focus = (to: React.RefObject<HTMLElement | null>) => requestAnimationFrame(() => to.current?.focus({ preventScroll: true }))
   const saved = React.useEffectEvent((c: Connection) => onSaved?.(c))
@@ -125,6 +142,11 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
       tabIndex={-1}
       aria-label="Connection"
       className="flex flex-col gap-(--space-section) outline-none"
+      // Safari does not heed the padding of the page when Tab moves the focus.
+      onFocus={({ target: el, currentTarget }) => {
+        const over = bar.current!
+        if (el !== currentTarget && !over.contains(el) && el.getBoundingClientRect().bottom > over.getBoundingClientRect().top) el.scrollIntoView({ block: 'nearest' })
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate({ sent: draft, from: base })
@@ -136,7 +158,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
           tone="danger"
           icon
           actions={
-            refused && reading.isError && !reading.isFetching ? (
+            refused && reading.isError && reading.fetchStatus === 'idle' ? (
               <Button
                 size="sm"
                 onClick={() => {
@@ -151,7 +173,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
         >
           {!refused
             ? errorMessage(error)
-            : `The connection was changed while you were editing, so nothing was saved. ${reading.isFetching ? 'The new version is being loaded.' : reading.isError ? 'The new version could not be loaded. What you typed is still here.' : 'Save again.'}`}
+            : `The connection was changed while you were editing, so nothing was saved. ${reading.fetchStatus === 'paused' ? 'The new version is loaded when the network is back. What you typed is still here.' : reading.isFetching ? 'The new version is being loaded.' : reading.isError ? 'The new version could not be loaded. What you typed is still here.' : 'Save again.'}`}
         </Notice>
       )}
       <Tabs value={tab} onValueChange={setTab}>
@@ -247,7 +269,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
           ))}
       </Tabs>
       {/* Above the tab bar of phones, and clear of the home indicator. */}
-      <div className="sticky bottom-[calc(var(--tabbar-height,0px)+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 border-t border-subtle bg-canvas py-3 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div ref={bar} className="sticky bottom-[calc(var(--tabbar-height,0px)+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 border-t border-subtle bg-canvas py-3 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {choosing && (
           // Next to Save, which is where somebody is who is about to press it.
           <Notice tone="warning" icon role="alert" id={noticeId}>
