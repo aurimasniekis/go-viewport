@@ -19,7 +19,8 @@ start ▶ connecting ───────────▶ connected ◀──▶
 - **Failed**: a session waits 2 minutes, so that a certificate can be trusted or
   a password corrected without starting over.
 
-Keys pressed while the line was broken are dropped, never sent later.
+Keys pressed while the line was broken are dropped, never sent later. After a
+reconnect, xrdp can ignore keys for a moment.
 
 ## Four ways to leave
 
