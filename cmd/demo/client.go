@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"time"
 
@@ -35,13 +36,27 @@ type person struct {
 
 func (s site) signIn(ctx context.Context, username string) *person {
 	jar, err := cookiejar.New(nil)
-	p := &person{ctx: ctx, site: s, http: &http.Client{Jar: jar, Timeout: requestTimeout}, err: err}
+	p := &person{ctx: ctx, site: s, http: &http.Client{Jar: jar, Transport: direct(s.url), Timeout: requestTimeout}, err: err}
 	var me struct {
 		CSRF string `json:"csrf_token"`
 	}
 	p.post("/auth/login", object{"username": username, "password": demoPassword}, &me)
 	p.csrf = me.CSRF
 	return p
+}
+
+// direct sends requests for the public address to the server itself. Cookies
+// of an HTTPS address are kept only for that address.
+type direct string
+
+func (d direct) RoundTrip(r *http.Request) (*http.Response, error) {
+	to, err := url.Parse(string(d))
+	if err != nil {
+		return nil, err
+	}
+	r = r.Clone(r.Context())
+	r.URL.Scheme, r.URL.Host = to.Scheme, to.Host
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 type object = map[string]any
@@ -83,7 +98,7 @@ func (p *person) try(method, path, etag string, body, out any) (string, error) {
 		}
 		r = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(p.ctx, method, p.site.url+"/api/v1"+path, r)
+	req, err := http.NewRequestWithContext(p.ctx, method, p.site.origin+"/api/v1"+path, r)
 	if err != nil {
 		return "", err
 	}

@@ -22,8 +22,8 @@ export interface Statistics {
   frame_ms?: number
   saving?: number
   inflight?: number
-  /** Pictures a second that came as the machine encoded them. */
-  video?: number
+  /** Whether H.264 of the machine is passed on, also while nothing moves. */
+  passing?: boolean
   rdp_rtt_ms?: number
   rdp_kbps?: number
 }
@@ -293,7 +293,8 @@ export class DesktopClient {
         this.sound.play(m)
         break
       case In.stats:
-        this.measured.remote = parseJSON(m)
+        // The picture and the line to the machine are told apart from each other.
+        this.measured.remote = { ...this.measured.remote, ...parseJSON<Statistics>(m) }
         break
       case In.locks:
         this.set({ locks: m.getUint8(1) })

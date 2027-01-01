@@ -18,7 +18,7 @@ func TestDemo(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	filled := false
-	err = serve(ctx, l, slog.New(slog.DiscardHandler), func(url string) {
+	err = serve(ctx, l, "", slog.New(slog.DiscardHandler), func(url string) {
 		defer stop()
 		filled = true
 		for _, p := range people {

@@ -166,7 +166,11 @@ async fn report(handle: Arc<Handle>, out: Out) {
     let mut before = screen::Counters::default();
     loop {
         every.tick().await;
-        handle.graphics.lock().unwrap().answered();
+        let passing = {
+            let mut graphics = handle.graphics.lock().unwrap();
+            graphics.answered();
+            graphics.passing()
+        };
         let now = handle.screen.counters();
         let frames = now.frames - before.frames;
         out.json(
@@ -174,6 +178,7 @@ async fn report(handle: Arc<Handle>, out: Out) {
             &serde_json::json!({
                 "fps": frames,
                 "video": now.video - before.video,
+                "passing": passing,
                 "bytes": now.bytes - before.bytes,
                 "encode_ms": if frames > 0 { (now.encode_us - before.encode_us) as f64 / 1000.0 / frames as f64 } else { 0.0 },
                 "frame_ms": now.delay_ms,

@@ -34,6 +34,7 @@ func demo(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("demo", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	listen := fs.String("listen", "127.0.0.1:8098", "`address` to listen on; everyone who reaches it can sign in")
+	public := fs.String("url", "", "the `address` people open, when a proxy or tunnel on this computer stands in front")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -45,7 +46,7 @@ func demo(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	return serve(ctx, l, log, func(url string) {
+	return serve(ctx, l, *public, log, func(url string) {
 		fmt.Fprintf(stdout, "\n  %s with demo data: %s\n\n", config.Title, url)
 		for _, p := range people {
 			if !p.disabled {
@@ -58,7 +59,7 @@ func demo(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 
 // serve runs the server on l until ctx ends, and calls ready when the data is
 // in.
-func serve(ctx context.Context, l net.Listener, log *slog.Logger, ready func(url string)) (err error) {
+func serve(ctx context.Context, l net.Listener, public string, log *slog.Logger, ready func(url string)) (err error) {
 	defer func() { _ = l.Close() }()
 	dir, err := os.MkdirTemp("", config.Name+"-demo-")
 	if err != nil {
@@ -73,9 +74,13 @@ func serve(ctx context.Context, l net.Listener, log *slog.Logger, ready func(url
 	if host, port, splitErr := net.SplitHostPort(addr); splitErr == nil && host == "127.0.0.1" {
 		url = "http://localhost:" + port
 	}
+	var proxies []string
+	if public != "" {
+		url, proxies = public, []string{"127.0.0.1/32"}
+	}
 	a, err := app.New(ctx, config.Config{
 		Data:      config.Data{Dir: dir},
-		HTTP:      config.HTTP{Listen: addr, ExternalURL: url},
+		HTTP:      config.HTTP{Listen: addr, ExternalURL: url, TrustedProxies: proxies},
 		Bootstrap: config.Bootstrap{Username: people[0].username, Password: gxconfig.NewSecret(demoPassword)},
 		Features:  config.AllFeatures(),
 	}, app.Options{Info: buildinfo.Info{Version: "demo"}, Log: log, Listener: l})

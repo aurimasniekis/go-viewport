@@ -303,6 +303,11 @@ impl Graphics {
         }
     }
 
+    /// Whether the browser gets the H.264 of the machine.
+    pub fn passing(&self) -> bool {
+        self.stream.as_ref().is_some_and(|s| s.sending)
+    }
+
     /// Called when the browser answered, and each second.
     pub fn answered(&mut self) {
         if self.asked.is_some_and(|at| at.elapsed() > TO_SAY) {

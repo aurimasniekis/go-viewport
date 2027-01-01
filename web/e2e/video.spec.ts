@@ -92,6 +92,9 @@ test('H.264 of the machine reaches the browser as it is', async ({ page }) => {
   await expect(page.getByLabel('Statistics', { exact: true }).getByText('The machine (H.264)')).toBeVisible()
   await picture(page, 'session-h264')
   await done(page)
+  // Nothing moves now, and the way stays the same.
+  await page.waitForTimeout(2_000)
+  await expect(page.getByLabel('Statistics', { exact: true }).getByText('The machine (H.264)')).toBeVisible()
   await same(page)
 })
 

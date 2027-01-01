@@ -1,8 +1,8 @@
 # Cloudflare Tunnel
 
-::: warning Not tested
-ViewPort is built to work behind a tunnel, but no session has run through
-Cloudflare yet. What is below follows from Cloudflare's documentation and from
+::: warning Hardly tested
+One short session ran through a quick tunnel of Cloudflare, with picture and
+pointer. The rest of what is below follows from Cloudflare's documentation and from
 the tests behind other proxies.
 :::
 
