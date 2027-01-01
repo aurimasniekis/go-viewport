@@ -369,21 +369,44 @@ func (s *Service) DeleteConnection(ctx context.Context, id string) error {
 	})
 }
 
-// SetFavorites replaces the caller's favorites, in this order.
+// SetFavorites puts the named connections in this order among the caller's
+// favorites, adding those that are none yet. It takes none out: a page does not
+// name what it does not show, such as an archived or hidden one, or one added
+// elsewhere since it was loaded, and the caller must not learn of the hidden.
 func (s *Service) SetFavorites(ctx context.Context, ids []string) error {
 	c, err := s.caller(ctx)
 	if err != nil {
 		return err
 	}
 	return s.st.Tx(ctx, "favorites.put", func(tx *sqlitedb.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM favorites WHERE user_id = ?`, c.UserID); err != nil {
-			return err
-		}
-		for i, id := range ids {
+		var named []string
+		for _, id := range ids {
+			if slices.Contains(named, id) {
+				continue
+			}
 			if _, err := s.visible(ctx, tx, c, id); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO favorites (user_id, connection_id, position) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, c.UserID, id, i+1); err != nil {
+			named = append(named, id)
+		}
+		old, err := many(ctx, tx, func(row scanner) (id string, err error) { return id, row(&id) },
+			`SELECT connection_id FROM favorites WHERE user_id = ? ORDER BY position, connection_id`, c.UserID)
+		if err != nil {
+			return err
+		}
+		// The named ones take the places that named ones had, in their new
+		// order, and the rest of them go to the end. The others do not move.
+		var order []string
+		next := 0
+		for _, id := range old {
+			if slices.Contains(named, id) {
+				id, next = named[next], next+1
+			}
+			order = append(order, id)
+		}
+		for i, id := range append(order, named[next:]...) {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO favorites (user_id, connection_id, position) VALUES (?, ?, ?)
+				ON CONFLICT (user_id, connection_id) DO UPDATE SET position = excluded.position`, c.UserID, id, i+1); err != nil {
 				return err
 			}
 		}

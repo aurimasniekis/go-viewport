@@ -786,7 +786,7 @@ export interface paths {
          */
         get: operations["list-favorites"];
         /**
-         * Replace your favorites and their order
+         * Put your favorites in order
          * @description Requires `connections:read`.
          */
         put: operations["set-favorites"];
@@ -3094,6 +3094,7 @@ export interface components {
             width?: number;
         };
         "Set-favoritesRequest": {
+            /** @description In this order. One that is not a favorite yet becomes one. Favorites not named stay where they are; none is taken out. */
             connection_ids: string[] | null;
         };
         SettingsGeneralValues: {

@@ -2631,6 +2631,7 @@ components:
       additionalProperties: false
       properties:
         connection_ids:
+          description: In this order. One that is not a favorite yet becomes one. Favorites not named stay where they are; none is taken out.
           items:
             type: string
           maxItems: 500
@@ -4632,7 +4633,7 @@ paths:
       security:
         - session: []
         - token: []
-      summary: Replace your favorites and their order
+      summary: Put your favorites in order
       tags:
         - Library
       x-mcp-class: write

@@ -5,7 +5,10 @@ This project follows [Semantic Versioning](https://semver.org).
 ## Unreleased
 
 - Favorites added or removed at nearly the same time no longer undo each other, and
-  one that is archived or that you may not see for a while is kept in its place
+  one that is archived or that you may not see for a while is kept in its place,
+  also when you change the order
+- API: `PUT /favorites` only puts favorites in order and adds to them. It no longer
+  takes out those it does not name; use `DELETE /connections/{id}/favorite`
 
 ## 0.1.0 - 2027-01-01
 
