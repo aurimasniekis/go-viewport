@@ -8,7 +8,7 @@ import { useConnectionActions } from '@/library/actions'
 import { ConnectionMenu } from '@/library/connection-card'
 import { ConnectionEditor } from '@/library/connection-editor'
 import { describe, optionGroups, sourceText } from '@/library/options'
-import { address, connectionQuery, effectiveQuery, foldersQuery, folderTree, historyQuery, type Connection } from '@/library/queries'
+import { connectionQuery, effectiveQuery, foldersQuery, folderTree, historyQuery, machine, type Connection } from '@/library/queries'
 import { SessionState } from '@/session/session-state'
 
 export const Route = createFileRoute('/_app/connections/$id')({ component: ConnectionPage })
@@ -33,7 +33,7 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
       header={
         <Page.Header
           title={c.name}
-          description={address(c)}
+          description={machine(c)}
           breadcrumbs={[{ label: 'Library', to: '/' }, { label: c.name }]}
           back={{ to: '/', label: 'Library' }}
           actions={
@@ -51,6 +51,7 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
           <Card title="Facts">
             <KVList
               items={[
+                ...(c.fallback_hosts?.length ? [{ label: 'Addresses, in order', value: [c.host, ...c.fallback_hosts].join(', '), mono: true }] : []),
                 { label: 'Belongs to', value: c.shared ? 'Everybody with access' : 'You' },
                 { label: 'Last used by you', value: c.last_connected_at ? <RelativeTime value={c.last_connected_at} /> : 'Never' },
                 { label: 'Changed', value: <RelativeTime value={c.updated_at} /> },

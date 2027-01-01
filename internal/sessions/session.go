@@ -314,6 +314,10 @@ func failureOf(err error) *rdp.Failure {
 			f.Class = "revoked"
 		}
 	}
+	var b *barred
+	if errors.As(err, &b) {
+		f.Brief = b.brief
+	}
 	return f
 }
 
@@ -523,7 +527,7 @@ func (s *Session) closed(run int, f *rdp.Failure, reason string) {
 		s.mu.Lock()
 		s.problem = p
 		s.mu.Unlock()
-		s.finish(s.background(), "failed", p.Class, p.Message)
+		s.finish(s.background(), "failed", p.Class, cmp.Or(f.Brief, p.Message))
 		return
 	}
 	// The session waits for a while: with the certificate trusted or another

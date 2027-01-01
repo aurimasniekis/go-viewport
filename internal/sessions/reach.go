@@ -78,6 +78,17 @@ func (u *unreached) failure() *rdp.Failure {
 	return &rdp.Failure{Class: class, Message: none + ": " + strings.Join(parts, ", ") + ".", Brief: none + "."}
 }
 
+// barred is the refusal of every one of several addresses. Brief is what others
+// than the person see: the refusal itself names one of the addresses.
+type barred struct {
+	err   error
+	brief string
+}
+
+func (b *barred) Error() string { return b.err.Error() }
+
+func (b *barred) Unwrap() error { return b.err }
+
 // anyAllowed returns why none of the hosts is allowed, or nil.
 func anyAllowed(rules destination.Values, hosts []string, port int) (err error) {
 	for _, h := range hosts {
@@ -181,6 +192,9 @@ func (s *Session) reach(ctx context.Context, run int, hosts []string) (place, er
 		}
 	}
 	if !slices.ContainsFunc(missed, func(m miss) bool { return m.class != "denied" }) {
+		if len(missed) > 1 {
+			refusal = &barred{refusal, fmt.Sprintf("None of the %d addresses may be used.", len(missed))}
+		}
 		return place{}, refusal
 	}
 	return place{}, &unreached{missed}

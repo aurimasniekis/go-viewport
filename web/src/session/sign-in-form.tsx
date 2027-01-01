@@ -12,11 +12,11 @@ export interface SignIn {
 }
 
 /** Asks for the account on the remote machine. What is typed goes to the server and is not kept in the page. `mayRemember` offers to save it there. */
-export function SignInForm({ username = '', domain = '', credentials = [], error, busy, submitLabel = 'Connect', mayRemember, onSubmit, children }: { username?: string; domain?: string; credentials?: Credential[]; error?: string; busy?: boolean; submitLabel?: string; mayRemember?: boolean; onSubmit: (s: SignIn) => void; children?: React.ReactNode }) {
+export function SignInForm({ username = '', domain = '', credentials = [], error, busy, submitLabel = 'Connect', mayRemember, rememberAtFirst = false, onSubmit, children }: { username?: string; domain?: string; credentials?: Credential[]; error?: string; busy?: boolean; submitLabel?: string; mayRemember?: boolean; rememberAtFirst?: boolean; onSubmit: (s: SignIn) => void; children?: React.ReactNode }) {
   const [user, setUser] = React.useState(domain ? `${domain}\\${username}` : username)
   const [password, setPassword] = React.useState('')
   const [credential, setCredential] = React.useState('')
-  const [remember, setRemember] = React.useState(false)
+  const [remember, setRemember] = React.useState(rememberAtFirst)
   const offer = useCan('credentials:personal') && mayRemember
   const submit = (e: React.FormEvent) => {
     e.preventDefault()

@@ -249,9 +249,18 @@ func TestARefusedAddressIsNeverDialed(t *testing.T) {
 	destinations(c, object{"denied_hosts": []string{"*.example.com"}})
 	c.Want(403, "POST", "/api/v1/sessions", object{"connection_id": conn, "username": "a", "password": "b"}, nil)
 	destinations(c, object{"denied_networks": []string{"192.0.2.0/24", "198.51.100.0/24"}})
-	if v := attach(t, s, c, start(c, conn, "ona", "right")).state("failed"); v.EndReason != "denied" || v.Problem.Retry {
+	id := start(c, conn, "ona", "right")
+	if v := attach(t, s, c, id).state("failed"); v.EndReason != "denied" || v.Problem.Retry {
 		t.Errorf("got %+v", v.Problem)
 	}
+	// Others see that every address was refused, not which addresses there are.
+	c.Want(201, "POST", "/api/v1/users", object{"username": "boss", "password": "correct horse battery staple", "roles": []string{"admin"}}, nil)
+	boss := s.SignIn("boss", "correct horse battery staple")
+	apptest.Eventually(t, "the failure in the history", func() bool {
+		var row sessions.View
+		boss.Want(200, "GET", "/api/v1/sessions/"+id, nil, &row)
+		return row.EndMessage == "None of the 3 addresses may be used."
+	})
 	if got := hostsOf(started()); got != "wifi wifi" || len(l.dialed()) != 2 {
 		t.Errorf("started for %s, dialed %v", got, l.dialed())
 	}
