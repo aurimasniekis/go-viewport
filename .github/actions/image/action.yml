@@ -21,7 +21,7 @@ outputs:
     value: ${{ steps.meta.outputs.tags }}
   date:
     description: The build date that is in the binary.
-    value: ${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+    value: ${{ steps.date.outputs.date }}
 
 runs:
   using: composite
@@ -42,6 +42,13 @@ runs:
         tags: |
           type=semver,pattern={{version}},value=${{ inputs.version }}
           type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
+    # A step of its own: the outputs of this action are read once more at the end
+    # of the job, where fromJSON of nothing fails it.
+    - id: date
+      run: echo "date=$DATE" >>"$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        DATE: ${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
     - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: .
@@ -52,7 +59,7 @@ runs:
         build-args: |
           VERSION=${{ inputs.version }}
           COMMIT=${{ github.sha }}
-          DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+          DATE=${{ steps.date.outputs.date }}
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         provenance: true
