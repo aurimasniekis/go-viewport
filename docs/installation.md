@@ -75,13 +75,14 @@ seconds after:
 
 The H.264 came from FreeRDP. With made-up data in the size of a Mac with a dense
 screen, 4112 × 2658, the graphics part alone took up to 497 MB, and 353 MB at rest.
-Windows was not measured. Version 0.1.0 was seen with up to 930 MB in real use.
+Windows was not measured. Version 0.1.0 was seen with up to 980 MB in real use, the
+server and one session together.
 
 Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one up to
 3840 × 2160, the largest size by default. The [settings for the display](display.md)
 limit the size that ViewPort asks for. A machine that does not take that size and keeps
 its own can be larger, and needs more memory. The log of the server says the size each
 machine sends, as "desktop size". A raised limit needs more: about 700 MB for each
-desktop of 4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates from
-the graphics part measured alone. A session uses the processor only while something
-moves. See [Performance](performance.md).
+desktop of 4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates: the graphics part alone was measured at up to 497 MB and
+1.3 GB, and the rest is room for everything else. A session uses the processor only
+while something moves. See [Performance](performance.md).

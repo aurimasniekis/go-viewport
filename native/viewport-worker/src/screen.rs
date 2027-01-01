@@ -157,8 +157,7 @@ pub struct Counters {
 
 /// Says the size of the desktop in the log, once and at each change: it decides
 /// what a session takes. It is the size the machine sends, not the one it was
-/// asked for. Looked at each second, so a machine that changes it all the time
-/// does not fill the log.
+/// asked for. Looked at each second, so there is at most one line a second.
 pub fn log_size(logged: &mut (usize, usize, bool), now: &Counters) -> bool {
     let (width, height, pipeline) = (now.desktop.0, now.desktop.1, now.pipeline);
     if width == 0 || *logged == (width, height, pipeline) {
