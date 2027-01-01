@@ -4,13 +4,6 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
-- Deleting a connection on its own page goes back to the library, also with
-  unsaved changes, and Back does not lead to the deleted connection. Deleting a
-  folder goes to the folder above it
-- Saving works behind a proxy that compresses answers, such as Nginx with gzip,
-  Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and
-  every save was refused as if somebody else had changed the thing. This holds
-  for everything that is edited, also through the API
 - The page of a connection no longer drops what you typed when the connection is
   changed meanwhile. It asks whether to keep your changes on top of the new
   version or to use the new version, and names what both changed. Saving again
@@ -44,6 +37,13 @@ This project follows [Semantic Versioning](https://semver.org).
   takes out those it does not name; use `DELETE /connections/{id}/favorite`
 - API: `GET /api/v1/export` is sent as an attachment, so a browser that opens it saves
   a file
+- Deleting a connection on its own page goes back to the library, also with
+  unsaved changes, and Back does not lead to the deleted connection. Deleting a
+  folder goes to the folder above it
+
+## 0.1.1 - 2027-01-01
+
+Saving works behind a proxy that compresses answers, such as Nginx with gzip, Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and every save was refused as if somebody else had changed the thing. This holds for everything that is edited, also through the API.
 
 ## 0.1.0 - 2027-01-01
 
