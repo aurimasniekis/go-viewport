@@ -153,19 +153,27 @@ func valid(initials string) bool {
 	return true
 }
 
+// Check says why Draw would refuse, without drawing.
+func Check(colour, initials string, size Size) error {
+	switch {
+	case !slices.ContainsFunc(colours, func(c Colour) bool { return c.Name == colour }):
+		return errors.New("appicon: unknown colour")
+	case size.Pixels() == 0:
+		return errors.New("appicon: unknown size")
+	case !valid(initials):
+		return errors.New("appicon: these are no initials")
+	}
+	return nil
+}
+
 // Draw returns the icon as an opaque square PNG: a system that shows icons with
 // round corners cuts them itself. Without initials it has the mark.
 func Draw(colour, initials string, size Size) ([]byte, error) {
+	if err := Check(colour, initials, size); err != nil {
+		return nil, err
+	}
 	i := slices.IndexFunc(colours, func(c Colour) bool { return c.Name == colour })
 	px := size.Pixels()
-	switch {
-	case i < 0:
-		return nil, errors.New("appicon: unknown colour")
-	case px == 0:
-		return nil, errors.New("appicon: unknown size")
-	case !valid(initials):
-		return nil, errors.New("appicon: these are no initials")
-	}
 	img := image.NewRGBA(image.Rect(0, 0, px, px))
 	c := colours[i]
 	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{c.R, c.G, c.B, 0xff}), image.Point{}, draw.Src)
