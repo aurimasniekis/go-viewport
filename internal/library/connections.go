@@ -58,7 +58,7 @@ type Connection struct {
 	Shared          bool      `json:"shared" doc:"Belongs to everyone who has access and not to one person"`
 	Editable        bool      `json:"editable" doc:"You may change it"`
 	Favorite        bool      `json:"favorite" doc:"One of your favorites"`
-	Position        int       `json:"position" doc:"Place among your favorites, from 1"`
+	Position        int       `json:"position" doc:"Orders your favorites, the lowest first; 0: not one of them"`
 	LastConnectedAt time.Time `json:"last_connected_at,omitzero" doc:"When you last connected"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -391,23 +391,31 @@ func (s *Service) SetFavorites(ctx context.Context, ids []string) error {
 	})
 }
 
-// Favorite adds a connection at the end of the caller's favorites or takes it out.
+// Favorite adds a connection at the end of the caller's favorites or takes it
+// out. It touches that one only, so requests at the same time cannot undo each
+// other, and favorites the caller does not see just now, such as archived ones,
+// keep their place.
 func (s *Service) Favorite(ctx context.Context, id string, on bool) error {
-	list, err := s.Connections(ctx, Filter{Favorites: true})
+	c, err := s.caller(ctx)
 	if err != nil {
 		return err
 	}
-	slices.SortStableFunc(list, func(a, b Connection) int { return a.Position - b.Position })
-	ids := []string{}
-	for _, x := range list {
-		if x.ID != id {
-			ids = append(ids, x.ID)
+	return s.st.Tx(ctx, "favorite.put", func(tx *sqlitedb.Tx) error {
+		if on {
+			if _, err := s.visible(ctx, tx, c, id); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO favorites (user_id, connection_id, position)
+				VALUES (?1, ?2, (SELECT coalesce(max(position), 0) + 1 FROM favorites WHERE user_id = ?1))
+				ON CONFLICT (user_id, connection_id) DO UPDATE SET position = excluded.position`, c.UserID, id); err != nil {
+				return err
+			}
+		} else if _, err := tx.ExecContext(ctx, `DELETE FROM favorites WHERE user_id = ? AND connection_id = ?`, c.UserID, id); err != nil {
+			// Only the caller's own row: no need to ask whether they see it.
+			return err
 		}
-	}
-	if on {
-		ids = append(ids, id)
-	}
-	return s.SetFavorites(ctx, ids)
+		return s.st.Notify(ctx, tx, store.Change{Kind: "connection", Action: "update", ID: "favorites"})
+	})
 }
 
 // Effective resolves the options of a connection for the caller, before the

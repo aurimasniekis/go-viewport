@@ -4,6 +4,9 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Favorites added or removed at nearly the same time no longer undo each other, and
+  one that is archived or that you may not see for a while is kept in its place
+
 ## 0.1.0 - 2027-01-01
 
 The first release: remote desktops over RDP in the browser, from your own server.
