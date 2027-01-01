@@ -1,6 +1,6 @@
 import net from 'node:net'
 import { csrf, expect, picture, test } from './fixtures'
-import { arrives, closeDesktop, container, create, desktop, drawn, PORT, prepare, surface, tool, type } from './rdp'
+import { arrives, closeDesktop, container, create, desktop, drawn, inside, PORT, prepare, surface, tool, type } from './rdp'
 
 test.skip(!container, 'VIEWPORT_TEST_CONTAINER is not set; run make test-rdp')
 test.describe.configure({ mode: 'serial', timeout: 60_000 })
@@ -34,6 +34,9 @@ test('the line to the machine breaks and comes back', async ({ page }) => {
   await page.mouse.click(200, 150)
   await type(page, 'echo one > one.txt\n')
   await arrives('cat one.txt', /one/)
+  // Keeps every line the terminal gets from here on.
+  await type(page, 'cat > typed.txt\n')
+  await arrives('pgrep -u $(id -u) -x cat', /\d/)
   working = false
   lines.forEach((s) => s.destroy())
   await expect(page.getByText(/broke\. Reconnecting/)).toBeVisible()
@@ -44,8 +47,18 @@ test('the line to the machine breaks and comes back', async ({ page }) => {
   await expect(page.getByText(/broke\. Reconnecting/)).toHaveCount(0, { timeout: 20_000 })
   await expect.poll(() => drawn(page)).toBeGreaterThan(3)
   await page.mouse.click(200, 150)
+  // The banner goes when the RDP connection stands, but xrdp ignores keys until
+  // it has attached the desktop again, and the canvas may still show the old
+  // picture. So probe until a key arrives.
+  await expect(async () => {
+    await type(page, 'k\n')
+    expect(inside('cat typed.txt')).toContain('k')
+  }).toPass({ timeout: 10_000 })
+  await page.keyboard.press('Control+d')
   await type(page, 'echo two > two.txt\n')
   await arrives('cat two.txt', /^two\n$/)
+  // Only probes: nothing of "lost" came through, not even the start of a line.
+  expect(inside('cat typed.txt')).toMatch(/^(k?\n)+$/)
 })
 
 test('the line to the browser breaks and comes back', async ({ page }) => {
