@@ -4,7 +4,7 @@ import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { inIosApp } from '@/install/browser'
 import { SaveDialog } from '@/session/save'
 import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, ExternalLink, FolderInput, Link2, Monitor, MonitorDown, Pencil, Star, Trash2, UsersRound } from 'lucide-react'
-import { useConnectionActions } from './actions'
+import { useConnectionActions, type Removal } from './actions'
 import { machine, type Connection, type Folder } from './queries'
 
 /** One connection as a card or, compact, as a line. The whole of it connects. */
@@ -57,7 +57,7 @@ export function ConnectionCard({ connection: c, folder, folders, open, compact }
   )
 }
 
-export function ConnectionMenu({ connection: c, folders, trigger }: { connection: Connection; folders: { folder: Folder; path: string }[]; trigger?: React.ReactElement }) {
+export function ConnectionMenu({ connection: c, folders, trigger, removal }: { connection: Connection; folders: { folder: Folder; path: string }[]; trigger?: React.ReactElement; removal?: Removal }) {
   const act = useConnectionActions()
   const targets = folders.filter((f) => f.folder.shared === c.shared && f.folder.id !== c.folder_id)
   const opener = React.useRef<HTMLButtonElement>(null)
@@ -121,7 +121,7 @@ export function ConnectionMenu({ connection: c, folders, trigger }: { connection
             <>
               <DropdownMenu.Item onSelect={() => act.archive(c)}>{c.archived ? <><ArchiveRestore /> Take out of the archive</> : <><Archive /> Archive</>}</DropdownMenu.Item>
               <DropdownMenu.Separator />
-              <DropdownMenu.Item destructive onSelect={() => void act.remove(c)}>
+              <DropdownMenu.Item destructive onSelect={() => void act.remove(c, removal)}>
                 <Trash2 /> Delete
               </DropdownMenu.Item>
             </>

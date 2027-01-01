@@ -4,6 +4,9 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Deleting a connection on its own page goes back to the library, also with
+  unsaved changes, and Back does not lead to the deleted connection. Deleting a
+  folder goes to the folder above it
 - Saving works behind a proxy that compresses answers, such as Nginx with gzip,
   Caddy with `encode` or Cloudflare. Such a proxy rewrites the entity tag, and
   every save was refused as if somebody else had changed the thing. This holds

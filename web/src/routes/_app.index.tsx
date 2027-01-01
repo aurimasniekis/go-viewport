@@ -97,6 +97,12 @@ function Library() {
     const { data, etag } = await queryClient.fetchQuery({ queryKey: ['folders', f.id], queryFn: () => api.getVersioned('/folders/{id}', { path: { id: f.id } }), staleTime: 0 })
     setDialog({ kind: 'folder', folder: data, etag })
   }
+  // The view of a folder that is gone leads to the one above it. Somebody who
+  // went elsewhere meanwhile stays there.
+  const leaveFolder = (f: Folder) => {
+    const now = router.state.location
+    if (now.pathname === '/' && (now.search as typeof search).folder === f.id) ask({ folder: f.parent_id || undefined }, true)
+  }
   const mayEdit = (f: Folder) => (f.shared ? meets({ permission: 'folders:manage' }) : true)
 
   return (
@@ -248,7 +254,7 @@ function Library() {
       {dialog?.kind === 'quick' && <QuickConnect onClose={() => setDialog(undefined)} />}
       {dialog?.kind === 'import' && <ImportDialog onClose={() => setDialog(undefined)} />}
       {dialog?.kind === 'save' && <SaveDialog url={dialog.url} name={dialog.name} from={more.current} onClose={() => setDialog(undefined)} />}
-      {dialog?.kind === 'folder' && <FolderDialog folder={dialog.folder} etag={dialog.etag} onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === 'folder' && <FolderDialog folder={dialog.folder} etag={dialog.etag} onClose={() => setDialog(undefined)} onDeleted={leaveFolder} />}
     </Page>
   )
 }

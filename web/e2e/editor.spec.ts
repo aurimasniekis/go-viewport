@@ -268,3 +268,71 @@ test('a change from the menu keeps what was typed', async ({ page }) => {
   await expect.poll(async () => (await stored(page, id)).description).toBe('not saved yet')
   expect(await stored(page, id)).toMatchObject({ archived: true })
 })
+
+/** Deletes through the menu of the page, up to the question. */
+async function askToDelete(page: Page, name: string) {
+  await page.getByRole('button', { name: `Actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  return page.getByRole('alertdialog', { name: `Delete ${name}?` })
+}
+
+test('deleting a connection on its page leads to the library', async ({ page }) => {
+  await signIn(page)
+  const name = page.getByRole('textbox', { name: 'Name' })
+  for (const [what, typed] of [['delete-clean', ''], ['delete-typed', 'not saved']] as const) {
+    const id = await create(page, what)
+    // Through the application, so that Back has somewhere to go without loading.
+    await page.getByRole('button', { name: `Actions for ${what}` }).first().click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(name).toHaveValue(what)
+    if (typed) await name.fill(typed)
+
+    await (await askToDelete(page, what)).getByRole('button', { name: 'Cancel' }).click()
+    await expect(page).toHaveURL(new RegExp(`/connections/${id}$`))
+    await expect(name).toHaveValue(typed || what)
+
+    const dialog = await askToDelete(page, what)
+    const asked: string[] = []
+    page.on('request', (r) => r.method() === 'GET' && r.url().includes(id) && asked.push(r.url()))
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+    await expect(page.getByText(`${what} was deleted.`).first()).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: what })).toHaveCount(0)
+    expect(asked).toEqual([])
+    // The entry of the page was replaced: Back goes to the one before it.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+    await expect(page.getByRole('link', { name: what })).toHaveCount(0)
+  }
+})
+
+test('a delete that fails keeps the page, and one that is left behind moves nobody', async ({ page }) => {
+  await signIn(page)
+  const id = await create(page, 'delete-slow')
+  const url = `**/api/v1/connections/${id}`
+  await page.goto(`/connections/${id}`)
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await page.route(url, (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 409, json: { title: 'Conflict', status: 409, detail: 'it is in use' } }) : route.continue()))
+  await name.fill('kept')
+  await (await askToDelete(page, 'delete-slow')).getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('it is in use').first()).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/connections/${id}$`))
+  await expect(name).toHaveValue('kept')
+
+  await page.unroute(url)
+  let release = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(url, async (route) => {
+    if (route.request().method() === 'DELETE') await held
+    await route.continue()
+  })
+  await name.fill('delete-slow')
+  await (await askToDelete(page, 'delete-slow')).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('link', { name: 'All sessions of it' }).click()
+  await expect(page).toHaveURL(/\/history/)
+  release()
+  await expect(page.getByText('delete-slow was deleted.').first()).toBeVisible()
+  await expect(page).toHaveURL(/\/history/)
+})

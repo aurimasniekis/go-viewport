@@ -2,8 +2,9 @@ import { Badge, Button, Card, KVList, RelativeTime, Text } from '@aurimasniekis/
 import { QueryBoundary } from '@aurimasniekis/ts-x-ui/api'
 import { DetailLayout, Page } from '@aurimasniekis/ts-x-ui/layouts'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
-import { useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import * as React from 'react'
 import { useConnectionActions } from '@/library/actions'
 import { ConnectionMenu } from '@/library/connection-card'
 import { ConnectionEditor } from '@/library/connection-editor'
@@ -15,19 +16,36 @@ export const Route = createFileRoute('/_app/connections/$id')({ component: Conne
 
 function ConnectionPage() {
   const { id } = Route.useParams()
-  const q = useQuery(connectionQuery(id))
+  // While it is deleted the page keeps what it has and asks for nothing: the
+  // answer would be that there is no such connection.
+  const [deleting, setDeleting] = React.useState<string>()
+  const reads = deleting !== id
+  const q = useQuery({ ...connectionQuery(id), enabled: reads })
   return (
     <QueryBoundary query={q} title="The connection could not be loaded">
-      {({ data, etag }) => <Detail key={data.id} connection={data} etag={etag} />}
+      {({ data, etag }) => <Detail key={data.id} connection={data} etag={etag} reads={reads} onDeleting={(on) => setDeleting(on ? id : undefined)} />}
     </QueryBoundary>
   )
 }
 
-function Detail({ connection: c, etag }: { connection: Connection; etag: string }) {
+function Detail({ connection: c, etag, reads, onDeleting }: { connection: Connection; etag: string; reads: boolean; onDeleting: (on: boolean) => void }) {
   const navigate = Route.useNavigate()
+  const router = useRouter()
+  const qc = useQueryClient()
   const act = useConnectionActions()
   const folders = useQuery(foldersQuery)
   const history = useQuery(historyQuery({ connection_id: c.id, limit: 5 }))
+  const removal = {
+    started: () => onDeleting(true),
+    failed: () => onDeleting(false),
+    gone: async () => {
+      // Somebody who left while it was deleted stays where they went. The delete
+      // was confirmed, so what was typed is not asked about.
+      if (router.state.location.pathname === `/connections/${c.id}`) await navigate({ to: '/', replace: true, ignoreBlocker: true })
+      // The page, and lists that still name it, must not come back from the cache.
+      qc.removeQueries({ queryKey: ['connections'], type: 'inactive' })
+    },
+  }
   return (
     <DetailLayout
       header={
@@ -41,7 +59,7 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
               <Button variant="primary" onClick={() => act.connect(c)}>
                 Connect
               </Button>
-              <ConnectionMenu connection={c} folders={folderTree(folders.data ?? [])} />
+              <ConnectionMenu connection={c} folders={folderTree(folders.data ?? [])} removal={removal} />
             </>
           }
         />
@@ -76,7 +94,7 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
               <NavLink to={`/history?connection=${c.id}`}>All sessions of it</NavLink>
             </Button>
           </Card>
-          <Effective id={c.id} />
+          <Effective id={c.id} reads={reads} />
         </>
       }
     >
@@ -94,8 +112,8 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
 }
 
 /** What a session would have, and why. */
-function Effective({ id }: { id: string }) {
-  const q = useQuery(effectiveQuery(id))
+function Effective({ id, reads }: { id: string; reads: boolean }) {
+  const q = useQuery({ ...effectiveQuery(id), enabled: reads })
   if (!q.data) return null
   const { options, origins } = q.data
   const rows = optionGroups.flatMap((g) => g.fields).filter((f) => origins[f.name]?.source !== 'default' && (!f.when || f.when(options)))
