@@ -7,6 +7,7 @@ import { inIosApp } from '@/install/browser'
  * session and the sign-in have addresses below it.
  */
 const KEY = 'viewport.app'
+const CLOSED = 'viewport.app.closed'
 
 // A browser may refuse the storage, such as with all site data blocked. The
 // memory of this document then has to do.
@@ -70,6 +71,8 @@ function begin() {
     // of apps on the Home Screen: a window that starts there is that app.
     const own = marked || iphone || (!!rest && !install)
     write(KEY, (own ? id : undefined) ?? '')
+    // A start from the app's icon is a new start: a session closed before does not hold it.
+    if (marked && id) remove(CLOSED)
   }
   if (marked) {
     url.searchParams.delete('app')
@@ -104,8 +107,8 @@ export function nextInApp(next: string | undefined, home: string) {
 }
 
 // Somebody who closed a session in an app is not connected again at once, nor
-// after a reload. A fresh start from the icon has a storage of its own.
-const CLOSED = 'viewport.app.closed'
+// after a reload. A fresh start from the icon has a storage of its own, and so
+// does a start with the mark (see begin).
 export const closedByHand = () => read(CLOSED) !== null
 export const setClosedByHand = (is: boolean) => {
   if (is && appConnection()) write(CLOSED, '1')

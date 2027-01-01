@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextInApp, sessionIn } from './address'
 
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
@@ -135,6 +137,23 @@ it('reads the session from both forms of its address', () => {
   expect(sessionIn('/connect/con_1/session/ses_1')).toBe('ses_1')
   expect(sessionIn('/connect/con_1')).toBeUndefined()
   expect(sessionIn('/sessions')).toBeUndefined()
+})
+
+it('a start from the app\'s icon is not closed by hand any more', async () => {
+  vi.resetModules()
+  sessionStorage.setItem('viewport.app', 'con_1')
+  sessionStorage.setItem('viewport.app.closed', '1')
+  vi.stubGlobal('navigator', { standalone: true, userAgent: IPHONE_UA })
+  history.pushState(null, '', '/connect/con_1?app=1')
+  try {
+    const fresh = await import('./address')
+    expect(fresh.closedByHand()).toBe(false)
+    expect(sessionStorage.getItem('viewport.app.closed')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+    history.pushState(null, '', '/')
+  }
 })
 
 it('goes on from memory when the browser refuses its storage', async () => {
