@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { csrf, expect, goodPage, picture, signIn, test } from './fixtures'
 
 test.use({ serverName: 'editor' })
@@ -12,6 +12,27 @@ async function create(page: Page, name: string) {
 }
 
 const stored = async (page: Page, id: string) => (await (await page.context().request.get(`/api/v1/connections/${id}`)).json()) as { name: string; host: string; description?: string }
+
+/** A change that somebody makes elsewhere. */
+async function change(page: Page, id: string, patch: object) {
+  const url = `/api/v1/connections/${id}`
+  const res = await page.context().request.get(url)
+  const { name, host, port, options } = (await res.json()) as { name: string; host: string; port: number; options: object }
+  const data = { name, host, port, options, ...patch }
+  const put = await page.context().request.put(url, { headers: { ...(await csrf(page)), 'If-Match': res.headers().etag! }, data })
+  expect(put.status()).toBe(200)
+}
+
+/** Nothing lies over the middle of it, as a tab bar would: a finger or a click gets there. */
+const uncovered = (what: Locator) =>
+  expect
+    .poll(() =>
+      what.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      }),
+    )
+    .toBe(true)
 
 /** The answers to the saves of this page. */
 function saves(page: Page) {
@@ -66,11 +87,14 @@ test('two people change the same connection', async ({ page, browser, baseURL })
   expect(await saved(page)).toBe(412)
   await expect(changed(page)).toBeVisible()
   await expect(save(page)).toBeDisabled()
+  await expect(save(page)).toHaveAccessibleDescription(/Choose one of them to save again/)
+  await expect(changed(page)).not.toContainText('Changed both here')
   await expect(field(page, 'Description')).toHaveValue('typed by the first')
   expect((await stored(page, id)).description ?? '').toBe('')
   await picture(page, 'editor-changed')
   await goodPage(page)
   await changed(page).getByRole('button', { name: 'Keep my changes' }).click()
+  await expect(save(page)).toBeFocused()
   await expect(field(page, 'Machine')).toHaveValue('other.example.com')
   await expect(field(page, 'Description')).toHaveValue('typed by the first')
   expect(await saved(page)).toBe(200)
@@ -86,11 +110,80 @@ test('two people change the same connection', async ({ page, browser, baseURL })
   expect(await saved(page)).toBe(200)
   await expect(changed(other)).toBeVisible()
   await expect(field(other, 'Name')).toHaveValue('named by the other')
+  await expect(changed(other)).toContainText('Changed both here and in the new version: Name.')
   await changed(other).getByRole('button', { name: 'Use the new version' }).click()
   await expect(field(other, 'Name')).toHaveValue('named by the first')
   await expect(changed(other)).toHaveCount(0)
+  await expect(other.getByRole('form', { name: 'Connection' })).toBeFocused()
   expect((await stored(other, id)).name).toBe('named by the first')
   await context.close()
+})
+
+test('Cancel and Save are never under anything, also with the notice', async ({ page }, info) => {
+  await signIn(page)
+  const id = await create(page, 'bar')
+  await page.goto(`/connections/${id}`)
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+  await page.getByRole('textbox', { name: 'Name' }).fill('mine')
+  // At the top of a long form, where the bar sticks to the window.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await uncovered(save)
+  await uncovered(cancel)
+  await change(page, id, { name: 'theirs' })
+  const notice = page.getByRole('alert').filter({ hasText: 'was changed while you were editing' })
+  await expect(notice).toBeVisible()
+  await uncovered(notice.getByRole('button', { name: 'Keep my changes' }))
+  await uncovered(notice.getByRole('button', { name: 'Use the new version' }))
+  await uncovered(cancel)
+  await picture(page, `${info.project.name}-editor-changed-top`)
+  await goodPage(page)
+  await notice.getByRole('button', { name: 'Keep my changes' }).click()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await uncovered(save)
+  await save.click()
+  await expect.poll(async () => (await stored(page, id)).name).toBe('mine')
+})
+
+test('a refused save says how the reading of the new version goes', async ({ page }) => {
+  await signIn(page)
+  const id = await create(page, 'slow')
+  await page.route('**/api/v1/changes*', (route) => route.fulfill({ status: 404 }))
+  await page.goto(`/connections/${id}`)
+  await page.getByRole('textbox', { name: 'Name' }).fill('mine')
+  await change(page, id, { host: 'theirs.example.com' })
+  let fail = () => {}
+  const held = new Promise<void>((resolve) => (fail = resolve))
+  await page.route(`**/api/v1/connections/${id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    await held
+    await route.fulfill({ status: 404 })
+  })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const refused = page.getByRole('alert').filter({ hasText: 'nothing was saved' })
+  await expect(refused).toContainText('The new version is being loaded.')
+  fail()
+  await expect(refused).toContainText('could not be loaded')
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('mine')
+  await page.unroute(`**/api/v1/connections/${id}`)
+  await refused.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('button', { name: 'Keep my changes' })).toBeVisible()
+  await expect(refused).toHaveCount(0)
+})
+
+test('an error about what was replaced goes away', async ({ page }) => {
+  await signIn(page)
+  const id = await create(page, 'stale')
+  await page.goto(`/connections/${id}`)
+  const machine = page.getByRole('textbox', { name: 'Machine', exact: true })
+  await machine.fill('not a name')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(machine).toHaveAttribute('aria-invalid', 'true')
+  await change(page, id, { host: 'theirs.example.com' })
+  await page.getByRole('button', { name: 'Use the new version' }).click()
+  await expect(machine).toHaveValue('theirs.example.com')
+  await expect(machine).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('form', { name: 'Connection' }).getByRole('alert')).toHaveCount(0)
 })
 
 // The menu of the page changes the connection too.

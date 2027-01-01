@@ -10,9 +10,11 @@ This project follows [Semantic Versioning](https://semver.org).
   for everything that is edited, also through the API
 - The page of a connection no longer drops what you typed when the connection is
   changed meanwhile. It asks whether to keep your changes on top of the new
-  version or to use the new version. Saving again right after a save is no longer
-  refused when the page is slow to load the connection again
-
+  version or to use the new version, and names what both changed. Saving again
+  right after a save is no longer refused when the page is slow to load the
+  connection again
+- On a phone, Cancel and Save of a connection are no longer hidden behind the tab
+  bar
 - The page of a connection lists all your open sessions on it when there are
   several, each with its time, user and state, and you choose the one to go back to.
   Before, it offered only one of them

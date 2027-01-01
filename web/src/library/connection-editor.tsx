@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api'
 import { AccessField } from './access-field'
 import { AddressesField } from './addresses-field'
-import { merge, same } from './draft'
+import { clashes, merge, same } from './draft'
 import { OptionFields } from './option-fields'
 import { groupsOf, optionGroups } from './options'
 import { connectionQuery, credentialsQuery, foldersQuery, folderTree, inheritedQuery, profilesQuery, type Connection, type ConnectionInput } from './queries'
@@ -19,6 +19,14 @@ const tabs: [id: string, label: string][] = [
 const general = ['name', 'description', 'host', 'fallback_hosts', 'port', 'folder_id', 'profile_id', 'tags', 'access', 'archived']
 const signIn = ['credential_id', 'username', 'domain']
 
+/** The fields by the words the form uses for them, in its order. */
+const labels: Record<string, string> = {
+  name: 'Name', host: 'Machine and addresses', port: 'Port', folder_id: 'Folder', profile_id: 'Profile', tags: 'Tags', access: 'Who sees it', description: 'Description', archived: 'Archived',
+  credential_id: 'Sign in with', username: 'User name to offer', domain: 'Domain',
+  ...Object.fromEntries(optionGroups.flatMap((g) => g.fields.map((f) => [`options.${f.name}`, f.label]))),
+} // prettier-ignore
+const inWords = (names: string[]) => Object.keys(labels).filter((k) => names.includes(k)).map((k) => labels[k]).join(', ') // prettier-ignore
+
 export const emptyConnection: ConnectionInput = { name: '', host: '', port: 3389, tags: [], access: [], options: {} }
 
 export const inputOf = ({ name, description, host, fallback_hosts, port, folder_id, profile_id, credential_id, username, domain, tags, access, options, archived }: Connection): ConnectionInput => ({ name, description, host, fallback_hosts: fallback_hosts ?? [], port, folder_id, profile_id, credential_id, username, domain, tags: tags ?? [], access: access ?? [], options, archived })
@@ -26,9 +34,10 @@ export const inputOf = ({ name, description, host, fallback_hosts, port, folder_
 /**
  * Creates a connection, or changes one. Every tab belongs to one form. A version
  * newer than the one being edited is taken over as long as nothing was typed;
- * after that the person chooses.
+ * after that the person chooses. onSaved is told of a new connection only; a
+ * changed one stays in the form.
  */
-export function ConnectionEditor({ connection, etag, initial = emptyConnection, shared: startShared, onSaved, onCancel }: { connection?: Connection; etag?: string; initial?: ConnectionInput; shared?: boolean; onSaved: (c: Connection) => void; onCancel: () => void }) {
+export function ConnectionEditor({ connection, etag, initial = emptyConnection, shared: startShared, onSaved, onCancel }: { connection?: Connection; etag?: string; initial?: ConnectionInput; shared?: boolean; onSaved?: (c: Connection) => void; onCancel: () => void }) {
   const mayShare = useCan('connections:write')
   const mayOwn = useCan('connections:personal')
   const qc = useQueryClient()
@@ -44,6 +53,8 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
   const profiles = useQuery(profilesQuery)
   const credentials = useQuery(credentialsQuery)
   const inherited = useQuery(inheritedQuery(draft.profile_id, draft.folder_id))
+  // How the reading of the connection goes: the page does that.
+  const reading = useQuery({ ...connectionQuery(connection?.id ?? ''), enabled: false })
   // A row that was left empty is not an address.
   const body = (d: ConnectionInput) => ({ ...d, fallback_hosts: (d.fallback_hosts ?? []).filter((h) => h.trim()) })
   const save = useAppMutation({
@@ -71,10 +82,13 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
       if (at) setTab(at)
     },
   })
-  const errors = save.error instanceof ApiError ? save.error.fieldErrors() : {}
+  // The save whose error is about a form that was replaced meanwhile.
+  const [answered, setAnswered] = React.useState(0)
+  const error = save.submittedAt === answered ? null : save.error
+  const errors = error instanceof ApiError ? error.fieldErrors() : {}
   const optionErrors = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k.replace(/^options\./, ''), v]))
   // A list can have more than one problem; errors has only the first.
-  const listErrors = (name: string) => (save.error instanceof ApiError ? save.error.fields.filter((f) => f.field.replace(/^body\./, '').startsWith(name)).map((f) => f.message) : [])
+  const listErrors = (name: string) => (error instanceof ApiError ? error.fields.filter((f) => f.field.replace(/^body\./, '').startsWith(name)).map((f) => f.message) : [])
   const dirty = !done && !same(draft, base.input)
   // While saving, the newer version is our own.
   const newer = connection && !save.isPending && connection.version > base.version ? versionOf(connection, etag) : undefined
@@ -82,11 +96,21 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
     setBase(next)
     setDraft(input)
   }
-  if (newer && (!dirty || same(newer.input, draft))) take(newer)
-  const refused = save.error instanceof ApiError && save.error.status === 412
+  if (newer && (!dirty || same(newer.input, draft))) {
+    take(newer)
+    setAnswered(save.submittedAt)
+  }
+  const choosing = !!newer && dirty
+  const both = choosing ? inWords(clashes(base.input, draft, newer.input)) : ''
+  const refused = error instanceof ApiError && error.status === 412
   // A refusal is answered once the form has moved on from the version it named.
-  const failed = save.isError && !newer && (!refused || save.variables?.from.version === base.version)
-  const saved = React.useEffectEvent(onSaved)
+  const failed = !!error && !newer && (!refused || save.variables?.from.version === base.version)
+  const form = React.useRef<HTMLFormElement>(null)
+  const submit = React.useRef<HTMLButtonElement>(null)
+  const noticeId = React.useId()
+  // The button that was pressed goes away; without this the focus is lost.
+  const focus = (to: React.RefObject<HTMLElement | null>) => requestAnimationFrame(() => to.current?.focus({ preventScroll: true }))
+  const saved = React.useEffectEvent((c: Connection) => onSaved?.(c))
   // Leaving the page has to wait until nothing guards it any more.
   React.useEffect(() => {
     if (done) saved(done)
@@ -97,7 +121,10 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
 
   return (
     <form
-      className="flex flex-col gap-(--space-section)"
+      ref={form}
+      tabIndex={-1}
+      aria-label="Connection"
+      className="flex flex-col gap-(--space-section) outline-none"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate({ sent: draft, from: base })
@@ -105,8 +132,26 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
     >
       <UnsavedChangesGuard when={dirty} />
       {failed && (
-        <Notice tone="danger" icon>
-          {refused ? 'The connection was changed while you were editing, so nothing was saved. Save again.' : errorMessage(save.error)}
+        <Notice
+          tone="danger"
+          icon
+          actions={
+            refused && reading.isError && !reading.isFetching ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  void reading.refetch()
+                  focus(form)
+                }}
+              >
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          {!refused
+            ? errorMessage(error)
+            : `The connection was changed while you were editing, so nothing was saved. ${reading.isFetching ? 'The new version is being loaded.' : reading.isError ? 'The new version could not be loaded. What you typed is still here.' : 'Save again.'}`}
         </Notice>
       )}
       <Tabs value={tab} onValueChange={setTab}>
@@ -201,16 +246,32 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
             </Tabs.Content>
           ))}
       </Tabs>
-      <div className="sticky bottom-0 flex flex-col gap-3 border-t border-subtle bg-app py-3">
-        {newer && dirty && (
+      {/* Above the tab bar of phones, and clear of the home indicator. */}
+      <div className="sticky bottom-[calc(var(--tabbar-height,0px)+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 border-t border-subtle bg-canvas py-3 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {choosing && (
           // Next to Save, which is where somebody is who is about to press it.
-          <Notice tone="warning" icon role="alert">
-            The connection was changed while you were editing. Nothing you typed is saved yet. You can keep your changes on top of the new version and then save, or drop them.
+          <Notice tone="warning" icon role="alert" id={noticeId}>
+            <p>The connection was changed while you were editing. Nothing you typed is saved yet. You can keep your changes on top of the new version and then save, or drop them.</p>
+            {both && <p>Changed both here and in the new version: {both}. Keeping your changes replaces the new version there.</p>}
+            <p>Choose one of them to save again.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => take(newer, merge(base.input, draft, newer.input))}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  take(newer, merge(base.input, draft, newer.input))
+                  focus(submit)
+                }}
+              >
                 Keep my changes
               </Button>
-              <Button size="sm" onClick={() => take(newer)}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  take(newer)
+                  save.reset()
+                  focus(form)
+                }}
+              >
                 Use the new version
               </Button>
             </div>
@@ -220,7 +281,7 @@ export function ConnectionEditor({ connection, etag, initial = emptyConnection, 
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={save.isPending} disabled={!!newer && dirty}>
+          <Button ref={submit} type="submit" variant="primary" loading={save.isPending} disabled={choosing} aria-describedby={choosing ? noticeId : undefined}>
             {connection ? 'Save' : 'Create'}
           </Button>
         </div>

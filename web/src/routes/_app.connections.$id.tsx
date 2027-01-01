@@ -81,7 +81,7 @@ function Detail({ connection: c, etag }: { connection: Connection; etag: string 
       }
     >
       {c.editable ? (
-        <ConnectionEditor connection={c} etag={etag} onCancel={() => void navigate({ to: '/' })} onSaved={() => undefined} />
+        <ConnectionEditor connection={c} etag={etag} onCancel={() => void navigate({ to: '/' })} />
       ) : (
         <Card title="Description">
           <Text tone={c.description ? 'secondary' : 'muted'} className="whitespace-pre-wrap">
