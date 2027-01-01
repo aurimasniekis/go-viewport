@@ -13,6 +13,7 @@ import { api, queryClient } from '@/api'
 import { ConnectionCard } from '@/library/connection-card'
 import { FolderDialog } from '@/library/folder-dialog'
 import { ImportDialog } from '@/library/import-dialog'
+import { useFavoriteOrder } from '@/library/favorite-order'
 import { connectionsQuery, favoritesQuery, foldersQuery, folderTree, sessionsQuery, type Connection, type Folder } from '@/library/queries'
 import { QuickConnect } from '@/library/quick-connect'
 
@@ -240,27 +241,21 @@ function Library() {
 /** Favorites in the person's own order, with buttons to change it that work without a mouse. */
 function Favorites({ list, children }: { list: Connection[]; children: (items: Connection[]) => React.ReactNode }) {
   const [sorting, setSorting] = React.useState(false)
-  const move = async (i: number, by: number) => {
-    const ids = list.map((c) => c.id)
-    const [x] = ids.splice(i, 1)
-    ids.splice(i + by, 0, x!)
-    await api.put('/favorites', { body: { connection_ids: ids } })
-    await queryClient.invalidateQueries({ queryKey: ['connections', 'favorites'] })
-  }
+  const { ordered, move } = useFavoriteOrder(list)
   return (
     <>
       {sorting ? (
         <ol className="flex flex-col gap-1">
-          {list.map((c, i) => (
+          {ordered.map((c, i) => (
             <li key={c.id} className="flex items-center gap-1 rounded-md border border-subtle bg-surface py-1 pr-1 pl-3 text-[13px]">
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <IconButton size="icon-sm" label={`Move ${c.name} forward`} icon={<ChevronLeft className="rotate-90" />} disabled={i === 0} onClick={() => void move(i, -1)} />
-              <IconButton size="icon-sm" label={`Move ${c.name} back`} icon={<ChevronRight className="rotate-90" />} disabled={i === list.length - 1} onClick={() => void move(i, 1)} />
+              <IconButton size="icon-sm" label={`Move ${c.name} forward`} icon={<ChevronLeft className="rotate-90" />} disabled={i === 0} onClick={() => move(c.id, -1)} />
+              <IconButton size="icon-sm" label={`Move ${c.name} back`} icon={<ChevronRight className="rotate-90" />} disabled={i === ordered.length - 1} onClick={() => move(c.id, 1)} />
             </li>
           ))}
         </ol>
       ) : (
-        children(list)
+        children(ordered)
       )}
       {list.length > 1 && (
         <Button size="sm" variant="ghost" className="self-start" onClick={() => setSorting(!sorting)}>
