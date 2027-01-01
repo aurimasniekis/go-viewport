@@ -40,5 +40,5 @@ server:
 
 ## What could change it
 
-Passing H.264 of the server through to the browser's decoder (WebCodecs) would
-save most of the encoding for video. The framing has room for another codec.
+Since this was decided, H.264 of the machine goes to the browser's decoder as it is,
+when both can do it. See [Transport](../transport.md).

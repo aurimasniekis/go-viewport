@@ -42,8 +42,11 @@ from the Retina screen, so text is sharp. With HiDPI on, macrdp ignores the size
 was asked for and sends its whole screen: 11 million pixels for a MacBook Pro,
 four times the work for every change, and then the browser makes it small again.
 
-It works with HiDPI too, but wants a fast line and at least two processor cores for
-each session.
+It works with HiDPI too. Open ViewPort over **HTTPS** and in Chrome: then the H.264 of
+macrdp goes to the browser as it is, and the server has almost nothing to do. The
+statistics of the toolbar say "Encoded by: The machine (H.264)". Without HTTPS, or in
+a browser that cannot do it, every session wants a fast line and at least two
+processor cores.
 
 ## Looking closer
 

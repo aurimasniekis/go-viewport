@@ -33,6 +33,7 @@ little-endian. Pictures, sound and files are bytes, not text.
 | `02` `03` | worker | state, error |
 | `10` | worker | changed rectangles |
 | `11` | worker | pointer shape |
+| `12` | worker | a picture in H.264, as the machine sent it, and which areas of it are new |
 | `20` `21` | worker | clipboard text, offered files |
 | `22` `23` | worker | a piece of a file, a wish for one. The server keeps these. |
 | `30` | worker | sound, PCM |
@@ -41,6 +42,7 @@ little-endian. Pictures, sound and files are bytes, not text.
 | `5e` | server | answer to `9e` |
 | `82` | browser | input |
 | `83` `84` `85` `86` | browser | size, confirmed picture, quality, visible or not |
+| `87` | browser | whether it decodes H.264. Said again after each `86` with visible. |
 | `90` | browser | clipboard text |
 | `9e` | browser | ping, for the delay on the overlay |
 
@@ -59,6 +61,29 @@ stand in front of a key press.
 - Sound that is late is dropped.
 - Each queue has a limit. A browser that stops reading is cut off with code
   4003 and may come back; the session goes on.
+
+## H.264 that is passed on
+
+A machine that sends its desktop as H.264 (AVC420) has done the work already. When
+the browser can decode it, the worker passes the pictures on and encodes nothing.
+
+- The browser proves it first with a small picture that is part of the page: it has
+  to come back at once and in the right colours. There is a decoder only over HTTPS
+  or on localhost.
+- It begins with a key picture. Only the preset without a lower limit of frames
+  passes H.264 on: automatic, high, maximum, or custom with 0 or 60.
+- Tiles and pictures share one order. The worker remembers which pixels the browser
+  has as video and never sends its own, older ones on top.
+- The worker keeps the pictures since the last key picture. A browser that comes
+  back gets them again. If nobody can use them, the worker decodes them then.
+- The machine gets its confirmation when the browser has drawn, so it waits for a
+  slow line. If a picture takes over two seconds, the worker goes back to tiles and
+  tries again later.
+- The head of the stream is written anew: RDP defines the colours and the order of
+  the pictures, and a browser only reads the stream.
+
+`src/pipeline.rs`, `src/mask.rs` and `src/sps.rs` in the worker, and
+`web/src/desktop/video.ts`, do this.
 
 ## Life signs
 

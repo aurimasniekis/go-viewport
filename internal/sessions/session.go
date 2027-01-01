@@ -373,6 +373,8 @@ func (s *Session) open(run int) error {
 	s.worker = w
 	if s.att == nil {
 		w.Send(rdp.View, []byte{0})
+	} else if s.att.decodes {
+		w.Send(rdp.Decodes, []byte{1})
 	}
 	s.m.wg.Go(func() {
 		<-w.Done()

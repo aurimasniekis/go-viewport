@@ -21,6 +21,11 @@ best time of the line. If it is too long, detail and frames are lowered step by
 step, at most four times. They come back one step after five seconds without
 trouble, so the picture does not swing between two states.
 
+**H.264 of the machine** is passed on untouched in Automatic, High, Maximum, and in
+Custom with 0 or 60 frames. Then the machine decides about detail. Choose Balanced or
+a lower preset to have ViewPort encode, for example when the machine sends more than
+your line takes. See [Transport](transport.md).
+
 Wallpaper, themes, animations and font smoothing are asked from the machine when
 it connects. The panel says which changes work at once and which need to connect
 again.

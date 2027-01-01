@@ -33,10 +33,10 @@ worker-check:
 # them the Go tests and the browser tests. After "make web worker build".
 # RDP_PROJECTS= runs all browsers, which have to be installed.
 .PHONY: test-rdp test-rdp-up test-rdp-down
-RDP_PROJECTS ?= --project=desktop --project=android
+RDP_PROJECTS ?= --project=desktop --project=android --project=chrome
 test-rdp: test-rdp-up web/node_modules
 	VIEWPORT_TEST_RDP=127.0.0.1:13389,127.0.0.1:13390 $(GO) test -count=1 -run TestLive -v ./internal/sessions
-	$(WEB) exec env VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test desktop touch network several $(RDP_PROJECTS)
+	$(WEB) exec env VIEWPORT_TEST_CONTAINER=viewport-xrdp playwright test desktop touch network several video $(RDP_PROJECTS)
 
 # xrdp shows pasted files in a file system of its own, so its container may mount.
 test-rdp-up:
@@ -44,7 +44,8 @@ test-rdp-up:
 	docker build -q -t viewport-test-freerdp test/freerdp
 	docker inspect viewport-xrdp >/dev/null 2>&1 || docker run -d --name viewport-xrdp --shm-size 256m --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined -p 127.0.0.1:13389:3389 viewport-test-xrdp
 	docker inspect viewport-freerdp >/dev/null 2>&1 || docker run -d --name viewport-freerdp -p 127.0.0.1:13390:3389 viewport-test-freerdp
-	@for p in 13389 13390; do for i in $$(seq 50); do nc -z 127.0.0.1 $$p && break; sleep 0.2; done; done
+	docker inspect viewport-h264 >/dev/null 2>&1 || docker run -d --name viewport-h264 -e AVC420=1 -p 127.0.0.1:13391:3389 viewport-test-freerdp
+	@for p in 13389 13390 13391; do for i in $$(seq 50); do nc -z 127.0.0.1 $$p && break; sleep 0.2; done; done
 
 # The container image, directly and behind Caddy, Nginx and Traefik, each with a
 # real desktop. After "docker build -t viewport:dev .".
@@ -59,7 +60,7 @@ measure: test-rdp-up web/node_modules
 	cd native/viewport-worker && cargo test --release --locked -- --ignored --nocapture measure
 
 test-rdp-down:
-	docker rm -f viewport-xrdp viewport-freerdp
+	docker rm -f viewport-xrdp viewport-freerdp viewport-h264
 
 race:
 	$(GO) test -race -count=1 ./...

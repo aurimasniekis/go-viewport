@@ -1,7 +1,7 @@
 //! One RDP connection: how it is configured, what it reports, how it ends.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use ironrdp_cfg::{AudioMode, PropertySetExt as _};
@@ -21,6 +21,7 @@ use zeroize::Zeroizing;
 
 use crate::audio::Sound;
 use crate::clipboard::{Clipboard, Rules};
+use crate::pipeline::{Graphics, Pipeline};
 use crate::proto::{self, Cursor, Lane, Out};
 use crate::sandbox;
 use crate::screen::{Quality, Screen};
@@ -138,7 +139,7 @@ struct Notes {
     logon_error: Mutex<Option<String>>,
 }
 
-fn configure(start: &Start, out: &Out, notes: &Arc<Notes>) -> anyhow::Result<Config> {
+fn configure(start: &Start, out: &Out, notes: &Arc<Notes>, graphics: &Arc<Mutex<Graphics>>) -> anyhow::Result<Config> {
     let mut performance = PerformanceFlags::empty();
     let e = &start.experience;
     for (wanted, flag) in [
@@ -210,7 +211,11 @@ fn configure(start: &Start, out: &Out, notes: &Arc<Notes>) -> anyhow::Result<Con
         .with_pointer_software_rendering(false)
         .with_graphics_pipeline(true)
         .with_h264_decoder(H264DecoderFactory::platform_default())
-        .with_parallel_graphics(true)
+        .with_dvc({
+            // Takes the place of the channel of the same name.
+            let graphics = Arc::clone(graphics);
+            move |_| Some(Pipeline::new(Arc::clone(&graphics)))
+        })
         .with_compression(false)
         .with_administrative_session(start.admin_session)
         .with_connection_timeout(Duration::from_secs(start.timeout_seconds.clamp(5, 120)))
@@ -253,6 +258,7 @@ pub struct Handle {
     input: RdpInputSender,
     keys: Mutex<Database>,
     pub screen: Arc<Screen>,
+    pub graphics: Arc<Mutex<Graphics>>,
     pub clipboard: Clipboard,
 }
 
@@ -335,7 +341,11 @@ fn one_event(c: &mut Cursor<'_>, keys: &mut Database) -> Option<Events> {
 /// Prepares the connection. `run` on the result drives it to its end.
 pub fn prepare(start: &Start, out: &Out) -> anyhow::Result<(Handle, Session)> {
     let notes = Arc::new(Notes::default());
-    let config = configure(start, out, &notes)?;
+    let screen = Screen::new(start.quality.clone());
+    let sender = Arc::new(OnceLock::new());
+    let graphics = Graphics::new(Arc::clone(&screen), out.clone(), Arc::clone(&sender), start.quality.video);
+    let graphics = Arc::new(Mutex::new(graphics));
+    let config = configure(start, out, &notes, &graphics)?;
     let (events, receiver) = ironrdp_client::output_channel::output_channel(256);
     let clipboard = Clipboard::new(start.clipboard.clone(), out.clone());
     let mut client = RdpClient::new(config, events).with_desktop_updates().with_server_error_info_handler({
@@ -346,9 +356,10 @@ pub fn prepare(start: &Start, out: &Out) -> anyhow::Result<(Handle, Session)> {
         client = client.with_cliprdr_backend_factory(Box::new(clipboard.clone()));
     }
     let input = client.input_sender();
+    let _ = sender.set(input.clone());
     clipboard.connect(input.clone());
-    let screen = Screen::new(start.quality.clone());
-    let handle = Handle { input, keys: Mutex::new(Database::new()), screen: Arc::clone(&screen), clipboard };
+    let keys = Mutex::new(Database::new());
+    let handle = Handle { input, keys, screen: Arc::clone(&screen), graphics, clipboard };
     Ok((handle, Session { client, receiver, notes, screen, out: out.clone() }))
 }
 

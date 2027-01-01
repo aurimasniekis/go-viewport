@@ -3,7 +3,8 @@ import { Keyboard, type Modifier } from './keys'
 import { Screen, type Point, type Scaling } from './screen'
 import { Sound } from './sound'
 import { defaultGestures, Touch, type Gestures } from './touch'
-import { ack, Close, In, InputBatch, parseCursor, parseFrame, parseJSON, parseText, ping, resize, sendText, subprotocol, view } from './wire'
+import { Video } from './video'
+import { ack, Close, decodes, In, InputBatch, parseCursor, parseFrame, parseJSON, parseText, parseVideo, ping, resize, sendText, subprotocol, view } from './wire'
 
 export type Session = Schemas['SessionsView']
 export type Transfer = Schemas['SessionsTransfer']
@@ -21,6 +22,8 @@ export interface Statistics {
   frame_ms?: number
   saving?: number
   inflight?: number
+  /** Pictures a second that came as the machine encoded them. */
+  video?: number
   rdp_rtt_ms?: number
   rdp_kbps?: number
 }
@@ -88,6 +91,7 @@ export class DesktopClient {
   readonly screen: Screen
   readonly keyboard: Keyboard
   readonly sound = new Sound()
+  private readonly video = new Video()
   readonly touch: Touch
   readonly measured: Measured = { remote: {}, rtt: undefined, drawn: 0, received: 0, drawMs: 0 }
   private state: State = { link: 'connecting', attempt: 0, transfers: [], remoteTextWaits: false, locks: 0, sticky: new Map(), soundBlocked: false, focused: false, keyboard: false, picture: false }
@@ -116,6 +120,7 @@ export class DesktopClient {
     private readonly hooks: Hooks,
   ) {
     this.screen = new Screen(box, canvas, cursor)
+    this.video.onChange = (works) => this.send(decodes(works))
     this.keyboard = new Keyboard({
       key: (down, code) => this.put((b) => b.key(down, code), true),
       unicode: (down, char) => this.put((b) => b.unicode(down, char), true),
@@ -240,19 +245,28 @@ export class DesktopClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(m)
   }
 
+  private drawn(id: number, done: Promise<void>) {
+    const begin = performance.now()
+    void done.then(() => {
+      // Only now may the server send more: a slow device gets fewer frames, not older ones.
+      this.send(ack(id))
+      this.measured.drawn++
+      this.measured.drawMs += (performance.now() - begin - this.measured.drawMs) * 0.1
+      if (!this.state.picture) this.set({ picture: true })
+    })
+  }
+
   private receive(m: DataView<ArrayBuffer>) {
     this.measured.received += m.byteLength
     switch (m.getUint8(0)) {
       case In.frame: {
         const f = parseFrame(m)
-        const begin = performance.now()
-        void this.screen.draw(f).then(() => {
-          // Only now may the server send more: a slow device gets fewer frames, not older ones.
-          this.send(ack(f.id))
-          this.measured.drawn++
-          this.measured.drawMs += (performance.now() - begin - this.measured.drawMs) * 0.1
-          if (!this.state.picture) this.set({ picture: true })
-        })
+        this.drawn(f.id, this.screen.draw(f))
+        break
+      }
+      case In.video: {
+        const p = parseVideo(m)
+        this.drawn(p.id, this.screen.drawVideo(p, this.video.decode(p)))
         break
       }
       case In.cursor:
@@ -346,6 +360,7 @@ export class DesktopClient {
   private readonly visibility = () => {
     const on = this.shown && document.visibilityState === 'visible'
     this.send(view(on))
+    if (on && this.video.works) this.send(decodes(true))
     if (!on) this.release()
   }
 
@@ -671,6 +686,7 @@ export class DesktopClient {
     clearTimeout(this.resizeTimer)
     this.resizing.disconnect()
     this.screen.close()
+    this.video.close()
     this.sound.close()
     const s = this.socket
     this.socket = undefined

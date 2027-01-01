@@ -44,6 +44,10 @@ there. [Decision 1](adr/0001-native-worker.md) compares the two.
 - Clipboard text with a limit, and files in pieces.
 - Isolation, see [Security](security.md).
 
+- H.264 passed on to the browser. For that `src/pipeline.rs` stands in front of
+  IronRDP's graphics pipeline. IronRDP looks its pipeline up by type, so one line of
+  `ironrdp-dvc` is changed, in `vendor/`. The README there says which.
+
 ## Known limits of this version
 
 | What | Effect |

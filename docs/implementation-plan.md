@@ -28,7 +28,7 @@ the outside; [Testing](testing.md) says how.
 
 ## Later
 
-- Pass H.264 to the browser's decoder instead of encoding again.
+- Pass AVC444 on as well, which is two pictures in one.
 - Pictures in the clipboard, folders in transfers.
 - A microphone with clear consent.
 - Remote Desktop Gateway.

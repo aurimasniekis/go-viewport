@@ -326,6 +326,23 @@ func TestACrashOfTheWorkerIsMended(t *testing.T) {
 	b.state("connected")
 }
 
+// The first picture of a connection may be the only one that stands alone, so
+// every new worker hears at once what the browser decodes.
+func TestTheWorkerHearsWhatTheBrowserDecodes(t *testing.T) {
+	t.Parallel()
+	s := server(t)
+	c := s.Admin()
+	b := attach(t, s, c, start(c, connection(c, nil), "ona", "right"))
+	b.send(0x87, 1)
+	b.text("87 01")
+	b.until("the picture", 0x12, func(m []byte) bool { return string(m) == "picture" })
+	b.say(0x90, "crash")
+	b.state("reconnecting")
+	b.text("87 01")
+	b.send(0x87, 1, 1)
+	b.closed(1008)
+}
+
 func TestDetachAndComeBack(t *testing.T) {
 	t.Parallel()
 	s := server(t)

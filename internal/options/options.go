@@ -404,6 +404,9 @@ type Encoding struct {
 	Refine     bool `json:"refine"`
 	FPS        int  `json:"fps"`
 	Adaptive   bool `json:"adaptive"`
+	// Video lets H.264 of the machine through as it is. The machine decides how
+	// many pictures that are, so it needs a preset that does not lower them.
+	Video bool `json:"video"`
 }
 
 // EncodingOf translates a quality preset, below the limit of the policy.
@@ -428,6 +431,7 @@ func EncodingOf(o Options, maxFPS int) Encoding {
 	if maxFPS > 0 && (e.FPS == 0 || e.FPS > maxFPS) {
 		e.FPS = maxFPS
 	}
+	e.Video = e.FPS == 0 || e.FPS >= 60
 	return e
 }
 

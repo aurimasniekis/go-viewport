@@ -62,6 +62,19 @@ cores of a small virtual server are often half as fast.
 Such a picture of 4112 × 2658 has about 1.1 MB on its way to the browser, so the
 line is the limit before the processor is.
 
+### H.264 that is passed on
+
+With HTTPS, ViewPort can pass H.264 of the machine on to the browser. Text that
+scrolls through a terminal for about 14 seconds on a desktop of 1280 × 800, from
+FreeRDP's server to Chrome:
+
+| | Encoded by ViewPort | Passed on |
+| - | ------------------- | --------- |
+| Processor time of the worker | 5.3 s | 0.2 s |
+| Sent to the browser | 52–113 MiB | 13 MiB |
+
+Chrome decoded single pictures of 4112 × 2658 in 4 ms on an Apple M1 Max.
+
 ## Not measured
 
 Many sessions at once, the memory of a long session, Windows, and phones on a

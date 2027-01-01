@@ -28,6 +28,7 @@ export function StatisticsOverlay({ client, state }: { client: DesktopClient; st
     ['Bandwidth (estimated)', r.bytes_per_second === undefined ? '–' : `${formatBytes(r.bytes_per_second)}/s`],
     ['Browser to ViewPort', ms(rtt)],
     ['ViewPort to machine', ms(r.rdp_rtt_ms)],
+    ['Encoded by', r.video ? 'The machine (H.264)' : 'ViewPort'],
     ['Encoding', ms(r.encode_ms)],
     ['Drawing', ms(drawMs)],
     ['Delay (estimated)', ms(total)],

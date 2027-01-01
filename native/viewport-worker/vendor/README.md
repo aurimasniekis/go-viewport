@@ -13,3 +13,14 @@ What differs from the published crate, in `upstream/codec/decoder/core`:
 `build.rs` builds again when these files change. `Cargo.toml` has no tests, since they are left out. The test
 `a_desktop_of_eleven_million_pixels_is_decoded` fails when an update loses this.
 Remove the copy once OpenH264 does it by itself.
+
+# ironrdp-dvc 0.11.0, changed
+
+The commit is the one in `Cargo.toml`. In `src/client.rs`, a channel is found by the
+type that its `as_any` names, and not by the type that was registered. So
+`src/pipeline.rs` can stand in front of IronRDP's graphics pipeline, and the session
+still finds the pipeline it asks for when the size changes.
+
+Its `Cargo.toml` names the other crates of IronRDP by that commit. Change it there
+too with a new version. The test `the_session_finds_its_own_pipeline` fails when an
+update loses this.

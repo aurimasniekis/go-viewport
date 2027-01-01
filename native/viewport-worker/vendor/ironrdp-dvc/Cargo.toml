@@ -1,0 +1,26 @@
+[package]
+name = "ironrdp-dvc"
+version = "0.11.0"
+readme = "README.md"
+description = "DRDYNVC static channel implementation and traits to implement dynamic virtual channels"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/Devolutions/IronRDP"
+repository = "https://github.com/Devolutions/IronRDP"
+authors = ["Devolutions Inc. <infos@devolutions.net>", "Teleport <goteleport.com>"]
+
+[lib]
+doctest = false
+test = false
+
+[features]
+default = []
+std = []
+
+[dependencies]
+ironrdp-bulk = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", default-features = false, features = ["alloc"] }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", features = ["alloc"] }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", features = ["alloc"] }
+tracing = { version = "0.1", features = ["log"] }

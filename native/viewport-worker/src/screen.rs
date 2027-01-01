@@ -4,13 +4,15 @@
 //! encoder looks at it only when the browser has room for another frame, so a
 //! slow browser gets fewer frames and never old ones.
 
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
 use serde::Deserialize;
 
-use crate::proto::{FRAME, Lane, Out};
+use crate::mask::{Area, Mask, Part};
+use crate::proto::{FRAME, Lane, Out, VIDEO};
 
 const TILE: usize = 64;
 /// Rectangles stay below this many tiles, so that several cores share the work.
@@ -45,11 +47,13 @@ pub struct Quality {
     pub fps: u32,
     /// Lowers quality and frame rate while the line cannot follow.
     pub adaptive: bool,
+    /// Passes H.264 of the machine on to a browser that can decode it.
+    pub video: bool,
 }
 
 impl Default for Quality {
     fn default() -> Self {
-        Self { jpeg: 80, full_chroma: false, refine: true, fps: 30, adaptive: true }
+        Self { jpeg: 80, full_chroma: false, refine: true, fps: 30, adaptive: true, video: true }
     }
 }
 
@@ -60,11 +64,18 @@ struct Shared {
     pixels: Vec<u32>,
     dirty: Vec<bool>,
     any_dirty: bool,
+    /// What the browser has as video. Here are older pixels then.
+    cover: Mask,
+    /// Tiles whose pixels the browser does not have from here: video was on them.
+    stale: Vec<bool>,
+    /// The graphics pipeline draws, and not the session around it.
+    pipeline: bool,
     /// Every tile goes out again, whatever was sent before.
     refresh: bool,
     visible: bool,
     quality: Quality,
     inflight: Vec<(u32, Instant, usize)>,
+    last_id: u32,
     pace: Pace,
     closed: bool,
 }
@@ -115,6 +126,8 @@ impl Pace {
 }
 
 pub struct Screen {
+    /// The machine waits for an answer of the browser.
+    pub held: AtomicBool,
     shared: Mutex<Shared>,
     wake: Condvar,
     counters: Mutex<Counters>,
@@ -123,6 +136,8 @@ pub struct Screen {
 #[derive(Default, Clone, Copy)]
 pub struct Counters {
     pub frames: u64,
+    /// Those of them that were passed on as H.264.
+    pub video: u64,
     pub bytes: u64,
     pub encode_us: u64,
     pub delay_ms: f32,
@@ -135,6 +150,7 @@ pub struct Counters {
 impl Screen {
     pub fn new(quality: Quality) -> Arc<Self> {
         Arc::new(Self {
+            held: AtomicBool::new(false),
             shared: Mutex::new(Shared { quality, visible: true, ..Shared::default() }),
             wake: Condvar::new(),
             counters: Mutex::default(),
@@ -144,11 +160,11 @@ impl Screen {
     /// Takes a changed region. `buffer` holds exactly its pixels, row by row.
     pub fn update(&self, extent: (usize, usize), left: usize, top: usize, size: (usize, usize), buffer: &[u32]) {
         let mut s = self.shared.lock().unwrap();
+        if s.pipeline {
+            return;
+        }
         if (s.width, s.height) != extent {
-            (s.width, s.height) = extent;
-            s.pixels = vec![0; extent.0 * extent.1];
-            s.dirty = vec![true; extent.0.div_ceil(TILE) * extent.1.div_ceil(TILE)];
-            s.refresh = true;
+            s.resize(extent);
         }
         let (w, h) = size;
         if w == 0 || h == 0 || left + w > s.width || top + h > s.height || buffer.len() < w * h {
@@ -159,15 +175,114 @@ impl Screen {
             let at = (top + row) * stride + left;
             s.pixels[at..at + w].copy_from_slice(line);
         }
-        let columns = stride.div_ceil(TILE);
-        for y in top / TILE..=(top + h - 1) / TILE {
-            for x in left / TILE..=(left + w - 1) / TILE {
-                s.dirty[y * columns + x] = true;
-            }
-        }
-        s.any_dirty = true;
+        s.touch((left, top, left + w, top + h));
         drop(s);
         self.wake.notify_all();
+    }
+
+    /// The graphics pipeline took over with a desktop of this size, or left.
+    pub fn pipeline(&self, extent: Option<(usize, usize)>) {
+        let mut s = self.shared.lock().unwrap();
+        s.pipeline = extent.is_some();
+        if let Some(extent) = extent
+            && (s.width, s.height) != extent
+        {
+            s.resize(extent);
+            drop(s);
+            self.wake.notify_all();
+        }
+    }
+
+    /// Takes RGBA pixels from the graphics pipeline. `shown` are pixels the
+    /// browser has as video already, so they are only kept.
+    pub fn paint(&self, area: Area, stride: usize, data: &[u8], shown: bool) {
+        let (left, top, right, bottom) = area;
+        let mut s = self.shared.lock().unwrap();
+        if left >= right || top >= bottom || right > s.width || bottom > s.height {
+            return;
+        }
+        let width = s.width;
+        for (y, line) in (top..bottom).zip(data.chunks(stride)) {
+            let Some(line) = line.get(..(right - left) * 4) else { return };
+            let to = &mut s.pixels[y * width + left..y * width + right];
+            for (to, p) in to.iter_mut().zip(line.as_chunks::<4>().0) {
+                *to = u32::from_be_bytes([0, p[0], p[1], p[2]]);
+            }
+        }
+        if !shown {
+            s.touch(area);
+            drop(s);
+            self.wake.notify_all();
+        }
+    }
+
+    /// Passes a picture on, unless nobody looks, and remembers where it is shown.
+    pub fn video(&self, out: &Out, send: bool, codec: Option<&str>, areas: &[Area], data: &[u8]) {
+        let mut s = self.shared.lock().unwrap();
+        let columns = s.width.div_ceil(TILE);
+        for &(left, top, right, bottom) in areas {
+            s.cover.set((left, top, right, bottom), true);
+            let tiles = left / TILE..right.min(s.width).div_ceil(TILE);
+            for y in top / TILE..bottom.min(s.height).div_ceil(TILE) {
+                s.stale[y * columns..][tiles.clone()].fill(true);
+            }
+        }
+        if !send || !s.visible {
+            return;
+        }
+        // Sent under the lock: a picture and the tiles on top of it keep their order.
+        let id = s.next_id();
+        let name = codec.unwrap_or_default();
+        let mut body = Vec::with_capacity(12 + areas.len() * 8 + name.len() + data.len());
+        body.extend_from_slice(&id.to_le_bytes());
+        for v in [s.width as u16, s.height as u16] {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body.extend_from_slice(&[u8::from(codec.is_some()), name.len() as u8]);
+        body.extend_from_slice(&(areas.len() as u16).to_le_bytes());
+        for &(left, top, right, bottom) in areas {
+            for v in [left, top, right - left, bottom - top] {
+                body.extend_from_slice(&(v as u16).to_le_bytes());
+            }
+        }
+        body.extend_from_slice(name.as_bytes());
+        body.extend_from_slice(data);
+        s.inflight.push((id, Instant::now(), body.len()));
+        {
+            let mut c = self.counters.lock().unwrap();
+            c.frames += 1;
+            c.video += 1;
+            c.bytes += body.len() as u64;
+        }
+        out.send(Lane::Graphics, VIDEO, body);
+    }
+
+    /// What the browser has as video.
+    pub fn covered(&self) -> Vec<Area> {
+        self.shared.lock().unwrap().cover.all()
+    }
+
+    /// Video ended. With `send`, the pixels here are right and take its place.
+    pub fn uncover(&self, send: bool) {
+        let mut s = self.shared.lock().unwrap();
+        if send {
+            for i in 0..s.dirty.len() {
+                if s.cover.part(i) != Part::None {
+                    s.dirty[i] = true;
+                    s.any_dirty = true;
+                }
+            }
+        }
+        s.cover.clear();
+        drop(s);
+        self.wake.notify_all();
+    }
+
+    /// Whether the browser answers later than the line explains, and since when
+    /// the oldest picture waits for an answer.
+    pub fn behind(&self) -> (bool, Duration) {
+        let s = self.shared.lock().unwrap();
+        (s.inflight.len() > s.pace.window(0), s.inflight.first().map_or(Duration::ZERO, |f| f.1.elapsed()))
     }
 
     pub fn acknowledge(&self, id: u32) {
@@ -228,7 +343,6 @@ impl Screen {
     pub fn encode(&self, out: &Out) {
         let mut encoder = Encoder::default();
         let mut next_frame = Instant::now();
-        let mut id = 0u32;
         loop {
             let mut s = self.shared.lock().unwrap();
             let quality = loop {
@@ -260,7 +374,15 @@ impl Screen {
             if rectangles.is_empty() {
                 continue;
             }
-            id = id.wrapping_add(1);
+            let mut s = self.shared.lock().unwrap();
+            if !s.visible || (s.width, s.height) != (encoder.width, encoder.height) {
+                continue; // what comes next sends everything
+            }
+            let rectangles = s.still_shown(rectangles, encoder.cover.version);
+            if rectangles.is_empty() {
+                continue;
+            }
+            let id = s.next_id();
             let body = pack(id, encoder.width, encoder.height, refresh, &rectangles);
             let bytes = body.len();
             {
@@ -269,14 +391,60 @@ impl Screen {
                 c.bytes += bytes as u64;
                 c.encode_us += started.elapsed().as_micros() as u64;
             }
-            let mut s = self.shared.lock().unwrap();
-            if !s.visible {
-                continue;
-            }
             s.inflight.push((id, Instant::now(), bytes));
-            drop(s);
             out.send(Lane::Graphics, FRAME, body);
         }
+    }
+}
+
+impl Shared {
+    fn resize(&mut self, extent: (usize, usize)) {
+        (self.width, self.height) = extent;
+        self.pixels = vec![0; extent.0 * extent.1];
+        self.dirty = vec![true; extent.0.div_ceil(TILE) * extent.1.div_ceil(TILE)];
+        self.stale = vec![false; self.dirty.len()];
+        self.cover = Mask::new(extent.0, extent.1, self.cover.version + 1);
+        self.any_dirty = true;
+        self.refresh = true;
+    }
+
+    /// Pixels changed here, and go on top of video.
+    fn touch(&mut self, area: Area) {
+        let (left, top, right, bottom) = area;
+        let columns = self.width.div_ceil(TILE);
+        for y in top / TILE..bottom.div_ceil(TILE) {
+            self.dirty[y * columns..][left / TILE..right.div_ceil(TILE)].fill(true);
+        }
+        self.cover.set(area, false);
+        self.any_dirty = true;
+    }
+
+    fn next_id(&mut self) -> u32 {
+        self.last_id = self.last_id.wrapping_add(1);
+        self.last_id
+    }
+
+    /// Takes out what video went over while it was encoded. What was next to
+    /// the video comes again with the next frame.
+    fn still_shown(&mut self, mut rectangles: Vec<Rectangle>, version: u64) -> Vec<Rectangle> {
+        if self.cover.version == version {
+            return rectangles;
+        }
+        let columns = self.width.div_ceil(TILE);
+        rectangles.retain(|r| {
+            let (left, top) = (usize::from(r.x), usize::from(r.y));
+            let (right, bottom) = (left + usize::from(r.w), top + usize::from(r.h));
+            if !self.cover.touches((left, top, right, bottom)) {
+                return true;
+            }
+            for y in top / TILE..bottom.div_ceil(TILE) {
+                self.dirty[y * columns..][left / TILE..right.div_ceil(TILE)].fill(true);
+                self.stale[y * columns..][left / TILE..right.div_ceil(TILE)].fill(true);
+            }
+            self.any_dirty = true;
+            false
+        });
+        rectangles
     }
 }
 
@@ -338,6 +506,10 @@ struct Encoder {
     class: Vec<Class>,
     /// When a tile was last sent blurred.
     blurred: Vec<Option<Instant>>,
+    /// What the browser had as video when the tiles were taken.
+    cover: Mask,
+    /// The parts of tiles next to video.
+    edges: Vec<Area>,
 }
 
 impl Encoder {
@@ -354,6 +526,15 @@ impl Encoder {
         }
         self.class.clear();
         self.class.resize(s.dirty.len(), Class::Clean);
+        self.edges.clear();
+        if self.cover.version != s.cover.version {
+            self.cover.clone_from(&s.cover);
+            for (i, blurred) in self.blurred.iter_mut().enumerate() {
+                if blurred.is_some() && self.cover.part(i) != Part::None {
+                    *blurred = None;
+                }
+            }
+        }
         if !s.any_dirty {
             return;
         }
@@ -365,7 +546,12 @@ impl Encoder {
             }
             let (x, y) = (i % columns * TILE, i / columns * TILE);
             let w = TILE.min(self.width - x);
-            let mut changed = refresh;
+            let part = self.cover.part(i);
+            if part == Part::All {
+                continue; // stays stale, for when the video is gone
+            }
+            let mut changed = refresh || s.stale[i];
+            s.stale[i] = part != Part::None;
             for row in y..(y + TILE).min(self.height) {
                 let at = row * self.width + x;
                 let (new, old) = (&s.pixels[at..at + w], &mut self.sent[at..at + w]);
@@ -374,8 +560,10 @@ impl Encoder {
                     changed = true;
                 }
             }
-            if changed {
+            if changed && part == Part::None {
                 self.class[i] = Class::Exact;
+            } else if changed {
+                self.edges.extend(self.cover.areas(i, false));
             }
         }
     }
@@ -418,13 +606,20 @@ impl Encoder {
     }
 
     fn encode(&self, quality: &Quality) -> Vec<Rectangle> {
-        merge(&self.class, self.columns())
-            .into_par_iter()
+        let mut areas: Vec<(Area, Class)> = merge(&self.class, self.columns())
+            .into_iter()
             .map(|(x, y, w, h, class)| {
-                let (x, y) = (x * TILE, y * TILE);
-                let (w, h) = ((w * TILE).min(self.width - x), (h * TILE).min(self.height - y));
+                let (right, bottom) = (((x + w) * TILE).min(self.width), ((y + h) * TILE).min(self.height));
+                ((x * TILE, y * TILE, right, bottom), class)
+            })
+            .collect();
+        areas.extend(self.edges.iter().map(|a| (*a, Class::Exact)));
+        areas
+            .into_par_iter()
+            .map(|((x, y, right, bottom), class)| {
+                let (w, h) = (right - x, bottom - y);
                 let mut pixels = Vec::with_capacity(w * h);
-                for row in y..y + h {
+                for row in y..bottom {
                     pixels.extend_from_slice(&self.sent[row * self.width + x..][..w]);
                 }
                 let (codec, data) = match class {
@@ -550,7 +745,7 @@ fn jpeg(pixels: &[u32], w: usize, h: usize, quality: &Quality) -> Vec<u8> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn read_u16(b: &[u8], at: usize) -> usize {
@@ -558,7 +753,7 @@ mod tests {
     }
 
     /// Draws the frames as a browser does.
-    fn draw(canvas: &mut Vec<u32>, frame: &[u8]) -> usize {
+    pub fn draw(canvas: &mut Vec<u32>, frame: &[u8]) -> usize {
         let (width, height, count) = (read_u16(frame, 4), read_u16(frame, 6), read_u16(frame, 10));
         canvas.resize(width * height, 0);
         let mut at = 12;
@@ -606,7 +801,8 @@ mod tests {
             .collect()
     }
 
-    const EXACT: Quality = Quality { jpeg: 100, full_chroma: true, refine: true, fps: 0, adaptive: false };
+    pub const EXACT: Quality =
+        Quality { jpeg: 100, full_chroma: true, refine: true, fps: 0, adaptive: false, video: true };
 
     #[test]
     fn exact_frames_rebuild_the_desktop() {

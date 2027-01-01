@@ -6,12 +6,16 @@
 
 mod audio;
 mod clipboard;
+mod mask;
+mod pipeline;
 mod proto;
 mod sandbox;
 mod screen;
 mod session;
+mod sps;
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use proto::{Cursor, Out};
@@ -128,10 +132,21 @@ fn receive(handle: &Handle, kind: u8, body: Vec<u8>) -> Option<()> {
     let mut c = Cursor(&body);
     match kind {
         proto::INPUT => handle.input(&body),
-        proto::ACK => handle.screen.acknowledge(c.u32()?),
+        proto::ACK => {
+            handle.screen.acknowledge(c.u32()?);
+            // A key must not wait for a picture that is being decoded.
+            if handle.screen.held.load(Ordering::Acquire) {
+                handle.graphics.lock().unwrap().answered();
+            }
+        }
         proto::RESIZE => handle.resize(c.u16()?, c.u16()?, c.u32()?),
-        proto::QUALITY => handle.screen.set_quality(serde_json::from_slice(&body).ok()?),
-        proto::VIEW => handle.screen.set_visible(c.u8()? != 0),
+        proto::QUALITY => {
+            let quality: screen::Quality = serde_json::from_slice(&body).ok()?;
+            handle.graphics.lock().unwrap().set_allowed(quality.video);
+            handle.screen.set_quality(quality);
+        }
+        proto::VIEW => handle.graphics.lock().unwrap().set_visible(c.u8()? != 0),
+        proto::DECODES => handle.graphics.lock().unwrap().set_decodes(c.u8()? != 0),
         proto::CLOSE => handle.close(),
         proto::SEND_TEXT => handle.clipboard.send_text(String::from_utf8(body).ok()?),
         proto::SEND_FILES => handle.clipboard.send_files(serde_json::from_slice(&body).ok()?),
@@ -151,12 +166,14 @@ async fn report(handle: Arc<Handle>, out: Out) {
     let mut before = screen::Counters::default();
     loop {
         every.tick().await;
+        handle.graphics.lock().unwrap().answered();
         let now = handle.screen.counters();
         let frames = now.frames - before.frames;
         out.json(
             proto::STATS,
             &serde_json::json!({
                 "fps": frames,
+                "video": now.video - before.video,
                 "bytes": now.bytes - before.bytes,
                 "encode_ms": if frames > 0 { (now.encode_us - before.encode_us) as f64 / 1000.0 / frames as f64 } else { 0.0 },
                 "frame_ms": now.delay_ms,

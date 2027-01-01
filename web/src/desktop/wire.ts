@@ -2,8 +2,8 @@
  * The messages of a session's WebSocket: a type and a payload, little-endian.
  * docs/transport.md describes them; internal/rdp and the worker are the other ends.
  */
-export const In = { frame: 0x10, cursor: 0x11, clipText: 0x20, clipFiles: 0x21, audio: 0x30, stats: 0x40, locks: 0x41, session: 0x50, transfers: 0x51, notice: 0x52, echo: 0x5e } as const
-export const Out = { input: 0x82, resize: 0x83, ack: 0x84, view: 0x86, sendText: 0x90, ping: 0x9e } as const
+export const In = { frame: 0x10, cursor: 0x11, video: 0x12, clipText: 0x20, clipFiles: 0x21, audio: 0x30, stats: 0x40, locks: 0x41, session: 0x50, transfers: 0x51, notice: 0x52, echo: 0x5e } as const
+export const Out = { input: 0x82, resize: 0x83, ack: 0x84, view: 0x86, decodes: 0x87, sendText: 0x90, ping: 0x9e } as const
 
 export const subprotocol = 'viewport.v1'
 
@@ -38,6 +38,26 @@ export function parseFrame(m: DataView<ArrayBuffer>): Frame {
   return frame
 }
 
+/** A picture as the machine encoded it, in H.264. Only what lies in the areas is new. */
+export interface VideoPicture {
+  id: number
+  width: number
+  height: number
+  /** Names the codec of a key picture. The others build on the one before. */
+  codec?: string
+  areas: { x: number; y: number; w: number; h: number }[]
+  data: Uint8Array<ArrayBuffer>
+}
+
+export function parseVideo(m: DataView<ArrayBuffer>): VideoPicture {
+  const areas: VideoPicture['areas'] = []
+  let at = 13
+  for (let n = m.getUint16(11, true); n > 0; n--, at += 8) areas.push({ x: m.getUint16(at, true), y: m.getUint16(at + 2, true), w: m.getUint16(at + 4, true), h: m.getUint16(at + 6, true) })
+  const name = m.getUint8(10)
+  const codec = m.getUint8(9) ? new TextDecoder().decode(new Uint8Array(m.buffer, m.byteOffset + at, name)) : undefined
+  return { id: m.getUint32(1, true), width: m.getUint16(5, true), height: m.getUint16(7, true), codec, areas, data: new Uint8Array(m.buffer, m.byteOffset + at + name) }
+}
+
 export type Cursor = { kind: 'default' } | { kind: 'hidden' } | { kind: 'bitmap'; x: number; y: number; w: number; h: number; rgba: Uint8ClampedArray<ArrayBuffer> } | { kind: 'move'; x: number; y: number }
 
 export function parseCursor(m: DataView<ArrayBuffer>): Cursor {
@@ -65,6 +85,8 @@ function message(type: number, size: number, fill: (v: DataView) => void = () =>
 
 export const ack = (id: number) => message(Out.ack, 4, (v) => v.setUint32(0, id, true))
 export const view = (on: boolean) => message(Out.view, 1, (v) => v.setUint8(0, on ? 1 : 0))
+/** Whether the server may pass on H.264. It stands after every view(true). */
+export const decodes = (on: boolean) => message(Out.decodes, 1, (v) => v.setUint8(0, on ? 1 : 0))
 export const ping = (at: number) => message(Out.ping, 8, (v) => v.setFloat64(0, at, true))
 export const resize = (w: number, h: number, scale: number) =>
   message(Out.resize, 8, (v) => {

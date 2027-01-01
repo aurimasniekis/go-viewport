@@ -67,7 +67,7 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
       - run: make web worker build
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit chrome
         working-directory: web
       - run: make test-rdp RDP_PROJECTS=
 

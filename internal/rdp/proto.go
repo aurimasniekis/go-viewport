@@ -28,6 +28,7 @@ const (
 	Error     byte = 0x03
 	Frame     byte = 0x10
 	Cursor    byte = 0x11
+	Video     byte = 0x12
 	ClipText  byte = 0x20
 	ClipFiles byte = 0x21
 	FileData  byte = 0x22
@@ -45,6 +46,7 @@ const (
 	Ack       byte = 0x84
 	Quality   byte = 0x85
 	View      byte = 0x86
+	Decodes   byte = 0x87
 	Close     byte = 0x8f
 	SendText  byte = 0x90
 	SendFiles byte = 0x91

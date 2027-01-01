@@ -36,7 +36,8 @@ No test ran against Windows. "Verified" means the two servers above.
 | ---------- | -------- | -------- | ---------- |
 | Bitmaps, RemoteFX | yes | Verified | server |
 | Graphics pipeline with progressive codecs | yes | Built | server |
-| H.264 | yes, with OpenH264 | Built | server |
+| H.264 (AVC420) | yes, with OpenH264 | Verified with FreeRDP; passed on to browsers that decode it | server, HTTPS |
+| H.264 (AVC444) | yes, with OpenH264 | Built; always decoded by ViewPort | server |
 | Pointer shapes | yes | Verified | |
 | Change of size in a running session | yes | Verified with xrdp | server |
 | Scale factor | yes | Built; xrdp ignores it | server |

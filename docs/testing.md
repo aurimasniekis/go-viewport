@@ -37,11 +37,18 @@ file or the position of the pointer, since a picture alone proves little.
 | Taken over by a second window, signed out elsewhere | ✓ | | |
 | Two desktops in one window | ✓ | | |
 | A connection made view only while its session is open | ✓ | | |
+| H.264 of FreeRDP passed on, reload, a decoder that breaks | Chrome | | |
 | Network level authentication, wrong and right password | ✓ | | |
 | Caddy, Nginx, Traefik, direct | ✓ | | |
 
 H.264 with 4112 × 2658 was decoded and compared with ffmpeg, pixel by pixel. That is
 the size macrdp sends with HiDPI.
+
+H.264 that is passed on: twelve random sessions are compared with plain decoding,
+pixel by pixel, in the tests of the worker. The server of the real sessions is
+FreeRDP with x264. A small library makes it send AVC420, as macrdp does; by itself it
+sends AVC444 to new clients. Playwright's Chromium has no H.264, so this test needs
+Google Chrome.
 
 ## What nobody has tested
 
@@ -49,5 +56,5 @@ the size macrdp sends with HiDPI.
 - Cloudflare Tunnel and Access.
 - Safari, real phones and tablets, real mobile networks.
 - Linux on amd64 and macOS on Intel; the release builds them.
-- Kerberos, connection brokers, H.264.
+- Kerberos, connection brokers, H.264 of Windows, a live session with macrdp.
 - Many sessions at once, and sessions of many hours.

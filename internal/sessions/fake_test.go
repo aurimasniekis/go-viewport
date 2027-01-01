@@ -88,7 +88,7 @@ func fakeWorker() {
 	send(0x20, fmt.Appendf(nil, "size %dx%d", start.Width, start.Height))
 	send(0x11, []byte{0})
 	if start.Username == "flaky" {
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(500 * time.Millisecond) // until the browser looks, also on a busy computer
 		fail("transport")
 	}
 	file := []byte(strings.Repeat("remote file ", 200_000))
@@ -100,6 +100,9 @@ func fakeWorker() {
 			os.Exit(0)
 		case 0x82, 0x83, 0x86, 0x85: // told back as text, to see what arrives
 			send(0x20, fmt.Appendf(nil, "%x %x", kind, b))
+		case 0x87:
+			send(0x20, fmt.Appendf(nil, "%x %x", kind, b))
+			send(0x12, []byte("picture"))
 		case 0x90:
 			switch string(b) {
 			case "copy":

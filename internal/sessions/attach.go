@@ -62,8 +62,11 @@ const (
 
 // attachment is the browser of a session.
 type attachment struct {
-	conn   *websocket.Conn
-	cancel context.CancelFunc
+	// decodes says that the browser takes H.264 as the machine sends it. Guarded
+	// by the mutex of the session.
+	decodes bool
+	conn    *websocket.Conn
+	cancel  context.CancelFunc
 
 	mu     sync.Mutex
 	wake   chan struct{}
@@ -360,6 +363,16 @@ func (s *Session) fromBrowser(a *attachment, kind byte, body []byte) bool {
 			return false
 		}
 		send(kind, body)
+	case rdp.Decodes:
+		if len(body) != 1 {
+			return false
+		}
+		a.decodes = body[0] != 0
+		// The first picture may be the only one that stands alone, so the worker
+		// has to know before it connects.
+		if s.worker != nil {
+			s.worker.Send(kind, body)
+		}
 	case rdp.Resize:
 		if len(body) != 8 {
 			return false
@@ -403,7 +416,7 @@ func (s *Session) receive(run int, msg []byte) {
 	_, files := options.Directions(*s.eff.Options.Files)
 	to := laneControl
 	switch msg[0] {
-	case rdp.Frame:
+	case rdp.Frame, rdp.Video:
 		to = laneGraphics
 	case rdp.Audio:
 		to = laneAudio

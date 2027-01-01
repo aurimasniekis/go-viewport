@@ -13,12 +13,15 @@ ironrdp-propertyset = { git = "https://github.com/Devolutions/IronRDP", rev = "c
 ironrdp-client = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3", default-features = false, features = ["rustls", "clipboard", "openh264", "parallel-graphics"] }
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-input = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "c97ed26535d3" }
 libc = "0.2"
 jpeg-encoder = "0.6"
@@ -33,6 +36,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "io-std", "io-util", "ma
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 zeroize = { version = "1", features = ["serde"] }
+
+[dev-dependencies]
+openh264 = "0.9"
 
 [profile.release]
 lto = "thin"
@@ -50,3 +56,7 @@ debug = false
 # Decodes desktops of more than 9.4 million pixels; see vendor/README.md.
 [patch.crates-io]
 openh264-sys2 = { path = "vendor/openh264-sys2" }
+
+# Lets src/pipeline.rs stand in front of the graphics pipeline; see vendor/README.md.
+[patch."https://github.com/Devolutions/IronRDP"]
+ironrdp-dvc = { path = "vendor/ironrdp-dvc" }

@@ -1501,7 +1501,6 @@ dependencies = [
 [[package]]
 name = "ironrdp-dvc"
 version = "0.11.0"
-source = "git+https://github.com/Devolutions/IronRDP?rev=c97ed26535d3#c97ed26535d3e1d68cfadcf648d63c02cc4e4201"
 dependencies = [
  "ironrdp-bulk",
  "ironrdp-core",
@@ -3885,15 +3884,19 @@ dependencies = [
  "ironrdp-cliprdr",
  "ironrdp-connector",
  "ironrdp-core",
+ "ironrdp-dvc",
  "ironrdp-egfx",
+ "ironrdp-graphics",
  "ironrdp-input",
  "ironrdp-pdu",
  "ironrdp-propertyset",
  "ironrdp-rdpsnd",
  "ironrdp-session",
+ "ironrdp-svc",
  "ironrdp-tls",
  "jpeg-encoder",
  "libc",
+ "openh264",
  "png",
  "rayon",
  "serde",

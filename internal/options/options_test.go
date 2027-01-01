@@ -89,6 +89,20 @@ func TestNothingOverridesThePolicy(t *testing.T) {
 	}
 }
 
+func TestVideoPassesOnlyWithoutALimit(t *testing.T) {
+	for _, c := range []struct {
+		quality string
+		limit   int
+		want    bool
+	}{{"automatic", 0, true}, {"high", 60, true}, {"automatic", 30, false}, {"balanced", 0, false}, {"low_bandwidth", 0, false}} {
+		o := Resolve().Options
+		o.Quality = &c.quality
+		if got := EncodingOf(o, c.limit).Video; got != c.want {
+			t.Errorf("%s below %d: got %v", c.quality, c.limit, got)
+		}
+	}
+}
+
 func TestPermissionsLowerTheOptions(t *testing.T) {
 	e := Resolve()
 	e.Restrict(open(), Limit{ClipboardReceive: true, Upload: true})

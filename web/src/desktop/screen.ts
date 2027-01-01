@@ -1,4 +1,4 @@
-import type { Cursor, Frame } from './wire'
+import type { Cursor, Frame, VideoPicture } from './wire'
 
 export type Scaling = 'fit' | 'actual' | 'fit_width' | 'fit_height'
 
@@ -74,6 +74,27 @@ export class Screen {
         })
       }
       for (const p of ready) p?.close()
+    })
+    this.queue = turn
+    return turn
+  }
+
+  /** Draws the new areas of a video picture after everything before it. */
+  drawVideo(p: VideoPicture, decoded: Promise<VideoFrame | null>): Promise<void> {
+    const turn = this.queue.then(async () => {
+      const picture = await decoded
+      if (!picture) return
+      if (!this.closed) {
+        if (p.width !== this.width || p.height !== this.height) this.resize(p.width, p.height)
+        this.paint.save()
+        this.paint.beginPath()
+        for (const a of p.areas) this.paint.rect(a.x, a.y, a.w, a.h)
+        this.paint.clip()
+        const size = picture.visibleRect ?? { width: picture.displayWidth, height: picture.displayHeight }
+        this.paint.drawImage(picture, 0, 0, size.width, size.height)
+        this.paint.restore()
+      }
+      picture.close()
     })
     this.queue = turn
     return turn
