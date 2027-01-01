@@ -219,3 +219,86 @@ func TestImportAndExport(t *testing.T) {
 		}
 	}
 }
+
+func TestFallbackHosts(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	c := s.Admin()
+	ed, _ := person(s, c, "ed", "editor")
+	var x library.Connection
+	c.Want(201, "POST", "/api/v1/connections?shared=true", object{"name": "Mac", "host": "mac.example.com", "fallback_hosts": []string{" WIFI.example.com. ", "192.0.2.7"}}, &x)
+	if got := strings.Join(x.FallbackHosts, " "); got != "wifi.example.com 192.0.2.7" {
+		t.Errorf("got %q", got)
+	}
+	path := "/api/v1/connections/" + x.ID
+	for _, list := range [][]string{{"mac.example.com"}, {"a", "b", "A"}, {"2001:db8::1", "2001:DB8:0::1"}, {"a b"}, {""}, {"a:3390"}, {"a", "b", "c", "d", "e", "f"}} {
+		c.Put(422, path, object{"name": "Mac", "host": "mac.example.com", "fallback_hosts": list}, nil)
+	}
+	if got := names(c, "?q=wifi"); got != "Mac" {
+		t.Errorf("a search for the second address found %q", got)
+	}
+
+	// An export has them in their order, a .rdp file has the first.
+	enc := func(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+	read := func(path string) []byte {
+		res := c.Do(t.Context(), "GET", "/api/v1"+path, nil, nil)
+		defer func() { _ = res.Body.Close() }()
+		b, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d %v", path, res.StatusCode, err)
+		}
+		return b
+	}
+	for name, path := range map[string]string{"a.json": "/export", "a.yaml": "/export/yaml"} {
+		var items struct{ Items []library.ImportItem }
+		c.Want(200, "POST", "/api/v1/import/preview", object{"files": []object{{"name": name, "content": enc(read(path))}}}, &items)
+		if len(items.Items) != 1 || strings.Join(items.Items[0].Connection.FallbackHosts, " ") != "wifi.example.com 192.0.2.7" || items.Items[0].Duplicate != "Mac" {
+			t.Errorf("%s came back as %+v", name, items.Items)
+		}
+		var saved struct{ Items []library.Connection }
+		c.Want(201, "POST", "/api/v1/import", object{"connections": []any{items.Items[0].Connection}}, &saved)
+		if len(saved.Items) != 1 || len(saved.Items[0].FallbackHosts) != 2 {
+			t.Errorf("%s was saved as %+v", name, saved.Items)
+		}
+		c.Want(204, "DELETE", "/api/v1/connections/"+saved.Items[0].ID, nil, nil)
+	}
+	if rdp := string(read("/connections/" + x.ID + "/rdp")); !strings.Contains(rdp, "full address:s:mac.example.com:3389") || strings.Contains(rdp, "wifi") {
+		t.Errorf("the .rdp file holds %s", rdp)
+	}
+
+	// A body without the list clears it, as it does tags: PUT replaces.
+	c.Put(200, path, object{"name": "Mac", "host": "mac.example.com"}, &x)
+	if x.FallbackHosts == nil || len(x.FallbackHosts) != 0 {
+		t.Errorf("got %v", x.FallbackHosts)
+	}
+
+	// A shared credential is checked for each of them.
+	cred := create(c, 201, "/credentials?shared=true", object{"name": "svc", "kind": "password", "username": "svc", "password": "hunter2", "hosts": []string{"*.example.com"}})
+	with := func(hosts ...string) object {
+		return object{"name": "Mac", "host": "mac.example.com", "fallback_hosts": hosts, "credential_id": cred}
+	}
+	create(ed, 422, "/connections?shared=true", with("wifi.example.com", "evil.test"))
+	create(ed, 422, "/connections", with("evil.test"))
+	conn := create(ed, 201, "/connections?shared=true", with("wifi.example.com"))
+	ed.Put(422, "/api/v1/connections/"+conn, with("wifi.example.com", "evil.test"), nil)
+	c.Put(200, "/api/v1/connections/"+conn, with("wifi.example.com", "elsewhere.test"), nil)
+	// What a manager allowed stays, also in another order. Nothing is added to it.
+	ed.Put(200, "/api/v1/connections/"+conn, with("elsewhere.test", "wifi.example.com"), nil)
+	ed.Put(422, "/api/v1/connections/"+conn, with("elsewhere.test", "evil.test"), nil)
+}
+
+// A connection from before there was a list.
+func TestAnOldRowHasOneAddress(t *testing.T) {
+	t.Parallel()
+	s := apptest.New(t)
+	c := s.Admin()
+	if _, err := s.Store.Write().ExecContext(t.Context(), `INSERT INTO connections (id, name, host, port, created_at, updated_at) VALUES ('con_old', 'Old', 'old.example.com', 3389, 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	var x library.Connection
+	c.Want(200, "GET", "/api/v1/connections/con_old", nil, &x)
+	if x.Host != "old.example.com" || x.FallbackHosts == nil || len(x.FallbackHosts) != 0 {
+		t.Errorf("got %+v", x)
+	}
+	c.Put(200, "/api/v1/connections/con_old", object{"name": "Old", "host": "old.example.com", "port": 3389}, nil)
+}

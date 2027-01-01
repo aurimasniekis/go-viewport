@@ -120,8 +120,11 @@ type StateChange struct {
 
 // Failure is the payload of Error: why the connection ended or never began.
 type Failure struct {
-	Class       string `json:"class"`
-	Message     string `json:"message"`
+	Class   string `json:"class"`
+	Message string `json:"message"`
+	// Brief replaces Message where others than the person see it, such as in the
+	// history. The server sets it, never the worker.
+	Brief       string `json:"-"`
 	Certificate *struct {
 		SHA256  string `json:"sha256"`
 		DER     string `json:"der"`

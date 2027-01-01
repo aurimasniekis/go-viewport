@@ -107,6 +107,8 @@ type Options struct {
 	OIDC []oidc.Option
 	// Resolver looks up the names of machines; tests give theirs here.
 	Resolver destination.Resolver
+	// Dial sees whether machines answer; tests give theirs here.
+	Dial sessions.Dial
 	// Listener, when set, is what Run serves on instead of http.listen.
 	Listener net.Listener
 }

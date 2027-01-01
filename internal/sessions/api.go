@@ -29,9 +29,10 @@ type Ticket struct {
 
 // Status is what is known about a connection without connecting.
 type Status struct {
-	Open       []View `json:"open" doc:"Your sessions on it that are open now"`
-	Last       *View  `json:"last,omitempty" doc:"The latest session of it that you may see"`
-	SavedLogin bool   `json:"saved_login" doc:"Your password for it is saved, so none has to be typed"`
+	Open              []View   `json:"open" doc:"Your sessions on it that are open now"`
+	Last              *View    `json:"last,omitempty" doc:"The latest session of it that you may see"`
+	SavedLogin        bool     `json:"saved_login" doc:"Your password for it is saved, so none has to be typed"`
+	SavedLoginMissing []string `json:"saved_login_missing,omitempty" doc:"Addresses of the connection your saved password does not go to, such as one that was added later. Starting a session with the password and remember covers them."`
 }
 
 func op(id, method, path, summary string) huma.Operation {
@@ -250,7 +251,7 @@ func (m *Manager) statusOperations(ops *httpapi.Operations) {
 			}
 			p, _ := webapi.PrincipalFrom(ctx)
 			out := Status{Open: []View{}}
-			if out.SavedLogin, err = m.Library.Remembered(ctx, x); err != nil {
+			if out.SavedLogin, out.SavedLoginMissing, err = m.Library.Remembered(ctx, x); err != nil {
 				return nil, err
 			}
 			for _, v := range m.Live(p.UserID) {

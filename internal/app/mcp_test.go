@@ -81,6 +81,10 @@ func TestMCP(t *testing.T) {
 	if out, isErr := call(t, full, "create_user", map[string]any{"body": newUser("bob", "viewer")}); !isErr || !strings.Contains(out, "already_exists") {
 		t.Errorf("a duplicate user: %s", out)
 	}
+	machine := map[string]any{"name": "Mac", "host": "mac.example.com", "fallback_hosts": []string{"wifi.example.com"}}
+	if out, isErr := call(t, full, "create_connection", map[string]any{"body": machine}); isErr || !strings.Contains(out, "wifi.example.com") {
+		t.Errorf("create_connection: %s", out)
+	}
 	var log list[auditEvent]
 	admin.Want(http.StatusOK, "GET", "/api/v1/audit-events?action=user.create&limit=1", nil, &log)
 	if e := log.Items[0]; e.Actor.Name != apptest.AdminName || !strings.HasPrefix(e.Actor.Via, "token ") || e.Meta.Via != "mcp" {

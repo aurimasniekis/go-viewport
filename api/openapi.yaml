@@ -905,6 +905,14 @@ components:
         etag:
           description: "Entity tag of this version: send it as If-Match when updating"
           type: string
+        fallback_hosts:
+          description: Further names or addresses of the same machine, on the same port. They are tried in this order when host cannot be reached. Leaving it out removes them.
+          items:
+            type: string
+          maxItems: 5
+          type:
+            - array
+            - "null"
         favorite:
           description: One of your favorites
           type: boolean
@@ -996,6 +1004,14 @@ components:
         domain:
           maxLength: 255
           type: string
+        fallback_hosts:
+          description: Further names or addresses of the same machine, on the same port. They are tried in this order when host cannot be reached. Leaving it out removes them.
+          items:
+            type: string
+          maxItems: 5
+          type:
+            - array
+            - "null"
         folder_id:
           type: string
         host:
@@ -2398,6 +2414,13 @@ components:
         saved_login:
           description: Your password for it is saved, so none has to be typed
           type: boolean
+        saved_login_missing:
+          description: Addresses of the connection your saved password does not go to, such as one that was added later. Starting a session with the password and remember covers them.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
       required:
         - open
         - saved_login
@@ -2522,7 +2545,15 @@ components:
           format: int64
           type: integer
         host:
+          description: The address in use. While the session connects it is the one that is tried.
           type: string
+        hosts:
+          description: All addresses of a connection that has several, in their order. Only while the session is open, and only for its owner.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         id:
           type: string
         keys_only:

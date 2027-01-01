@@ -64,7 +64,10 @@ type Config struct {
 	// Watch tells when the sign-in behind a request ends.
 	Watch    func(*http.Request) sse.Guard
 	Resolver destination.Resolver
-	Log      *slog.Logger
+	// Dial opens the connections that only see whether an address answers; nil:
+	// those of the system.
+	Dial Dial
+	Log  *slog.Logger
 }
 
 // Manager holds the running sessions.
@@ -169,8 +172,8 @@ func (m *Manager) Start(ctx context.Context, userID string, in StartInput, clien
 		}
 		conn.Name = conn.Host
 	}
-	if err := rules.CheckName(conn.Host, conn.Port); err != nil {
-		return View{}, m.denied(ctx, conn, err)
+	if err := anyAllowed(rules, conn.Hosts(), conn.Port); err != nil {
+		return View{}, m.denied(ctx, conn, conn.Host, err)
 	}
 	login, err := m.login(ctx, conn, in)
 	if err != nil {
@@ -198,7 +201,7 @@ func (m *Manager) Start(ctx context.Context, userID string, in StartInput, clien
 		return View{}, err
 	}
 	now := time.Now()
-	s := &Session{m: m, id: id, userID: userID, username: u.Username, conn: conn, login: login, remember: remember, state: "created", clientIP: clientIP.String(),
+	s := &Session{m: m, id: id, userID: userID, username: u.Username, conn: conn, host: conn.Host, hosts: conn.Hosts(), login: login, remember: remember, state: "created", clientIP: clientIP.String(),
 		created: now, detached: now, lastInput: now, session: in.Options, windowW: in.Width, windowH: in.Height, scale: in.Scale, resizable: true,
 		limits: limits, dir: filepath.Join(m.Dir, id), reads: map[uint32]chan []byte{}}
 	if !clientIP.IsValid() {
@@ -249,14 +252,14 @@ func (m *Manager) mayRemember(ctx context.Context, conn library.Connection) erro
 
 // denied notes in the audit log that somebody tried to reach what the rules
 // do not allow, and returns err.
-func (m *Manager) denied(ctx context.Context, conn library.Connection, err error) error {
+func (m *Manager) denied(ctx context.Context, conn library.Connection, host string, err error) error {
 	var e *apperr.Error
 	if !errors.As(err, &e) || e.Code != apperr.CodeForbidden {
 		return err
 	}
 	return errors.Join(err, m.Store.Tx(ctx, "access.denied", func(tx *sqlitedb.Tx) error {
-		return m.Store.Record(ctx, tx, store.Change{Kind: "access", Action: "denied", ID: conn.ID, Name: conn.Host,
-			Details: map[string]any{"host": conn.Host, "port": conn.Port}, Event: map[string]any{"connection_id": conn.ID}})
+		return m.Store.Record(ctx, tx, store.Change{Kind: "access", Action: "denied", ID: conn.ID, Name: host,
+			Details: map[string]any{"host": host, "port": conn.Port}, Event: map[string]any{"connection_id": conn.ID}})
 	}))
 }
 
@@ -275,7 +278,7 @@ func (m *Manager) admit(s *Session, l Limits) error {
 		if o.userID == s.userID {
 			mine++
 		}
-		if o.conn.Host == s.conn.Host && o.conn.Port == s.conn.Port {
+		if o.conn.SameMachine(s.conn.ConnectionInput) {
 			there++
 		}
 	}
@@ -329,7 +332,7 @@ func (m *Manager) Live(userID string) []View {
 		if userID == "" || s.userID == userID {
 			v := s.View()
 			if s.userID != userID {
-				v.Options, v.Problem = nil, nil
+				v.Options, v.Problem, v.Hosts = nil, nil, nil
 			}
 			out = append(out, v)
 		}

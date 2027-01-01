@@ -2,6 +2,7 @@ package sessions_test
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,41 @@ func fakePath(t *testing.T) string {
 	return p
 }
 
+// launch is what a worker was told to do.
+type launch struct {
+	Host, Address, Username, Password string
+	Port                              int
+	Pins                              []string
+	PinsOnly                          bool `json:"pins_only"`
+	TimeoutSeconds                    int  `json:"timeout_seconds"`
+	Width, Height                     int
+}
+
+// note keeps the start message next to the program, for launches.
+func note(raw []byte) {
+	f, err := os.OpenFile(filepath.Join(filepath.Dir(os.Args[0]), "launches"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, _ = f.Write(append(raw, '\n'))
+		_ = f.Close()
+	}
+}
+
+func launches(t *testing.T, worker string) (out []launch) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(worker), "launches"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(b)) {
+		var l launch
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
 func fakeWorker() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println("viewport-worker fake")
@@ -65,12 +102,9 @@ func fakeWorker() {
 	}
 	say(0x01, map[string]any{"protocol": 1, "version": "fake", "ironrdp": "none"})
 	_, raw := read()
-	var start struct {
-		Username, Password string
-		Pins               []string
-		Width, Height      int
-	}
+	var start launch
 	_ = json.Unmarshal(raw, &start)
+	note(raw)
 	fail := func(class string) {
 		say(0x03, map[string]any{"class": class, "message": class})
 		os.Exit(1)
@@ -81,6 +115,18 @@ func fakeWorker() {
 		der := []byte("certificate of " + start.Username)
 		say(0x03, map[string]any{"class": "certificate", "message": "not trusted", "certificate": map[string]any{"sha256": "", "der": hex.EncodeToString(der), "problem": "unknown authority"}})
 		os.Exit(1)
+	case strings.HasPrefix(start.Username, "shows"):
+		der := []byte("certificate")
+		if start.Username == "shows its own" {
+			der = append(der, start.Host...)
+		}
+		sum := sha256.Sum256(der)
+		if !slices.Contains(start.Pins, hex.EncodeToString(sum[:])) {
+			say(0x03, map[string]any{"class": "certificate", "message": "not trusted", "certificate": map[string]any{"sha256": "", "der": hex.EncodeToString(der), "problem": "unknown authority"}})
+			os.Exit(1)
+		}
+	case slices.Contains([]string{"protocol", "timeout", "account", "negotiation"}, start.Username):
+		fail(start.Username)
 	case start.Password != "right":
 		fail("authentication")
 	}
