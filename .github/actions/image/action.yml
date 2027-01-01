@@ -1,0 +1,59 @@
+# The container image for both platforms, from the checked-out tree and the
+# worker-linux-* artifacts of the run. Logging in to registries is left to the
+# caller.
+name: image
+description: Builds the image with the ready workers, and pushes it if asked to.
+
+inputs:
+  version:
+    description: The tag of the release, such as v1.2.0.
+    required: true
+  push:
+    description: '"true" to push to the registries.'
+    default: "false"
+  outputs:
+    description: Where else the build goes, as docker/build-push-action takes it.
+    default: ""
+
+outputs:
+  tags:
+    description: The names the image gets, one a line.
+    value: ${{ steps.meta.outputs.tags }}
+  date:
+    description: The build date that is in the binary.
+    value: ${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: worker-linux-*
+        path: /tmp/workers
+    - run: for a in amd64 arm64; do install -D -m 0755 "/tmp/workers/worker-linux-$a/viewport-worker" "ready/out/$a/viewport-worker"; done
+      shell: bash
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - id: meta
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+      with:
+        images: |
+          ghcr.io/${{ github.repository_owner }}/viewport
+          docker.io/aurimasniekis/viewport
+        tags: |
+          type=semver,pattern={{version}},value=${{ inputs.version }}
+          type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
+    - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        build-contexts: worker=./ready
+        push: ${{ inputs.push }}
+        outputs: ${{ inputs.outputs }}
+        build-args: |
+          VERSION=${{ inputs.version }}
+          COMMIT=${{ github.sha }}
+          DATE=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        provenance: true
+        sbom: true

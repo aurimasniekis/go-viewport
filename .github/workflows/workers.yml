@@ -1,0 +1,40 @@
+# Actions are pinned by commit SHA.
+#
+# The worker has C and C++ in it, so every kind of machine builds its own. Used
+# by release.yml and by rehearsal.yml, which runs it on pull requests: it needs
+# no secret and may only read.
+name: workers
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-amd64, runner: ubuntu-24.04, container: "rust:1.94.1-bookworm" }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm, container: "rust:1.94.1-bookworm" }
+          - { name: darwin-arm64, runner: macos-15 }
+          - { name: darwin-amd64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ !matrix.container }}
+        run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1
+      - run: cargo build --release --locked
+        working-directory: native/viewport-worker
+      - run: ./native/viewport-worker/target/release/viewport-worker --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-${{ matrix.name }}
+          path: native/viewport-worker/target/release/viewport-worker
+          if-no-files-found: error
