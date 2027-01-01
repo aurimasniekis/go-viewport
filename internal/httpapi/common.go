@@ -1,10 +1,6 @@
 package httpapi
 
-import (
-	"regexp"
-
-	"github.com/aurimasniekis/go-x/humakit"
-)
+import "github.com/aurimasniekis/go-x/humakit"
 
 // List is a complete, unpaged collection.
 type List[T any] struct {
@@ -63,17 +59,8 @@ func ETag(v any) string {
 // Matches returns the check that the stored resource is the one the caller
 // based its update on.
 func Matches[T any](in humakit.IfMatchInput) func(T) error {
-	return func(cur T) error { return humakit.IfMatch(asSent(in.IfMatch), ETag(cur)) }
+	return func(cur T) error { return humakit.IfMatch(in.IfMatch, ETag(cur)) }
 }
-
-// A proxy that compresses an answer rewrites its entity tag: Nginx and
-// Cloudflare make it weak, Caddy and Apache put the name of the encoding inside.
-// The browser sends that back, and every save would be refused.
-var rewritten = regexp.MustCompile(`(?:W/)?"([0-9a-f]{32})(?:-(?:gzip|zstd|br|deflate))?"`)
-
-// asSent puts the tags of an If-Match header back as the server wrote them. A tag
-// names a version and not the bytes of one answer, so it says the same either way.
-func asSent(header string) string { return rewritten.ReplaceAllString(header, `"$1"`) }
 
 // ByID is the input of an operation on one resource.
 type ByID struct {
