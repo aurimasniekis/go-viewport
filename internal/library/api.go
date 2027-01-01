@@ -95,10 +95,10 @@ func (s *Service) Operations(ops *httpapi.Operations) {
 			slices.SortStableFunc(list, func(a, b Connection) int { return a.Position - b.Position })
 			return httpapi.ListOf(list, err)
 		})
-	httpapi.Add(ops, op("set-favorites", "PUT", "/favorites", "Replace your favorites and their order", tag), read,
+	httpapi.Add(ops, op("set-favorites", "PUT", "/favorites", "Put your favorites in order", tag), read,
 		func(ctx context.Context, in *struct {
 			Body struct {
-				ConnectionIDs []string `json:"connection_ids" maxItems:"500"`
+				ConnectionIDs []string `json:"connection_ids" maxItems:"500" doc:"In this order. One that is not a favorite yet becomes one. Favorites not named stay where they are; none is taken out."`
 			}
 		}) (*struct{}, error) {
 			return nil, s.SetFavorites(ctx, in.Body.ConnectionIDs)
