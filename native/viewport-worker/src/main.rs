@@ -7,6 +7,7 @@
 mod audio;
 mod clipboard;
 mod mask;
+mod memory;
 mod pipeline;
 mod proto;
 mod sandbox;
@@ -30,11 +31,12 @@ fn main() {
         return;
     }
     sandbox::at_start();
+    memory::at_start();
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_env("VIEWPORT_WORKER_LOG")
-                .unwrap_or_else(|_| "warn,viewport_worker::audio=info".into()),
+                .unwrap_or_else(|_| "warn,viewport_worker::audio=info,viewport_worker::screen=info".into()),
         )
         .json()
         .init();
@@ -165,6 +167,8 @@ fn receive(handle: &Handle, kind: u8, body: Vec<u8>) -> Option<()> {
 async fn report(handle: Arc<Handle>, out: Out) {
     let mut every = tokio::time::interval(Duration::from_secs(1));
     let mut before = screen::Counters::default();
+    let mut keeper = memory::Keeper::default();
+    let mut logged = (0, 0, false);
     loop {
         every.tick().await;
         let passing = {
@@ -173,6 +177,8 @@ async fn report(handle: Arc<Handle>, out: Out) {
             graphics.passing()
         };
         let now = handle.screen.counters();
+        keeper.look(&now);
+        screen::log_size(&mut logged, &now);
         let frames = now.frames - before.frames;
         out.json(
             proto::STATS,

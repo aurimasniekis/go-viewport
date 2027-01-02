@@ -64,6 +64,8 @@ struct Shared {
     pixels: Vec<u32>,
     dirty: Vec<bool>,
     any_dirty: bool,
+    /// How often the machine changed something, also while nobody looks.
+    painted: u64,
     /// What the browser has as video. Here are older pixels then.
     cover: Mask,
     /// Tiles whose pixels the browser does not have from here: video was on them.
@@ -136,6 +138,8 @@ pub struct Screen {
 #[derive(Default, Clone, Copy)]
 pub struct Counters {
     pub frames: u64,
+    /// Pictures of the machine, whether or not they reach a browser.
+    pub painted: u64,
     /// Those of them that were passed on as H.264.
     pub video: u64,
     pub bytes: u64,
@@ -145,6 +149,23 @@ pub struct Counters {
     pub bytes_per_second: f32,
     pub saving: u8,
     pub inflight: usize,
+    /// The size, and whether somebody looks.
+    pub desktop: (usize, usize, bool),
+    /// The graphics pipeline draws the desktop.
+    pub pipeline: bool,
+}
+
+/// Says the size of the desktop in the log, once and at each change: it decides
+/// what a session takes. It is the size the machine sends, not the one it was
+/// asked for. Looked at each second, so there is at most one line a second.
+pub fn log_size(logged: &mut (usize, usize, bool), now: &Counters) -> bool {
+    let (width, height, pipeline) = (now.desktop.0, now.desktop.1, now.pipeline);
+    if width == 0 || *logged == (width, height, pipeline) {
+        return false;
+    }
+    *logged = (width, height, pipeline);
+    tracing::info!(width, height, pipeline, "desktop size");
+    true
 }
 
 impl Screen {
@@ -175,6 +196,7 @@ impl Screen {
             let at = (top + row) * stride + left;
             s.pixels[at..at + w].copy_from_slice(line);
         }
+        s.painted += 1;
         s.touch((left, top, left + w, top + h));
         drop(s);
         self.wake.notify_all();
@@ -209,6 +231,7 @@ impl Screen {
                 *to = u32::from_be_bytes([0, p[0], p[1], p[2]]);
             }
         }
+        s.painted += 1;
         if !shown {
             s.touch(area);
             drop(s);
@@ -219,6 +242,7 @@ impl Screen {
     /// Passes a picture on, unless nobody looks, and remembers where it is shown.
     pub fn video(&self, out: &Out, send: bool, codec: Option<&str>, areas: &[Area], data: &[u8]) {
         let mut s = self.shared.lock().unwrap();
+        s.painted += 1;
         let columns = s.width.div_ceil(TILE);
         for &(left, top, right, bottom) in areas {
             s.cover.set((left, top, right, bottom), true);
@@ -336,6 +360,9 @@ impl Screen {
         c.bytes_per_second = s.pace.bytes_per_second;
         c.saving = s.pace.saving;
         c.inflight = s.inflight.len();
+        c.painted = s.painted;
+        c.desktop = (s.width, s.height, s.visible);
+        c.pipeline = s.pipeline;
         c
     }
 
@@ -348,6 +375,10 @@ impl Screen {
             let quality = loop {
                 if s.closed {
                     return;
+                }
+                if !s.visible && encoder.width > 0 {
+                    // Nobody looks, and who comes back gets everything anew.
+                    encoder = Encoder::default();
                 }
                 let now = Instant::now();
                 let quality = effective(&s.quality, s.pace.saving);
@@ -803,6 +834,23 @@ pub(crate) mod tests {
 
     pub const EXACT: Quality =
         Quality { jpeg: 100, full_chroma: true, refine: true, fps: 0, adaptive: false, video: true };
+
+    #[test]
+    fn the_size_is_logged_once_and_at_each_change() {
+        let (screen, mut logged) = (Screen::new(Quality::default()), (0, 0, false));
+        let mut look = || log_size(&mut logged, &screen.counters());
+        assert!(!look(), "no desktop yet");
+        screen.update((64, 32), 0, 0, (1, 1), &[0]);
+        assert!(look());
+        screen.paint((0, 0, 1, 1), 4, &[0; 4], false);
+        screen.set_visible(false);
+        assert!(!look(), "the same size");
+        screen.pipeline(Some((64, 32)));
+        assert!(look(), "drawn another way");
+        screen.pipeline(Some((128, 32)));
+        assert!(look(), "another size");
+        assert!(!look());
+    }
 
     #[test]
     fn exact_frames_rebuild_the_desktop() {

@@ -63,7 +63,27 @@ While there is no account the log has a one-time token for the setup page. Or se
 
 ## How large
 
-Each open session is a process. In our tests one took 70 MB of memory with a
-desktop of 1280 × 860, and one with a real machine was seen at 370 MB. Plan for
-400 MB. It uses the processor only while
-something moves. See [Performance](performance.md).
+Each open session is a process. What it takes depends on the size of the desktop and
+on how the machine sends it. Measured while the whole desktop changed, and some
+seconds after:
+
+| Desktop | xrdp | H.264, decoded by ViewPort | H.264, passed on to the browser |
+| ------- | ---- | -------------------------- | ------------------------------- |
+| 1920 × 1080 | 109 MB, then 96 | 123 MB, then 114 | 49 MB, then 44 |
+| 2880 × 1800 | 233 MB, then 200 to 231 | 251 MB, then 237 | 73 MB, then 69 |
+| 3840 × 2160 | 334 MB, then 302 | 377 MB, then 355 | 100 MB, then 95 |
+
+The H.264 came from FreeRDP. With made-up data in the size of a Mac with a dense
+screen, 4112 × 2658, the graphics part alone took up to 497 MB, and 353 MB at rest.
+Windows was not measured. Version 0.1.0 was seen with up to 980 MB in real use, the
+server and one session together.
+
+Plan for 250 MB for each desktop of 1920 × 1080 and 500 MB for each larger one up to
+3840 × 2160, the largest size by default. The [settings for the display](display.md)
+limit the size that ViewPort asks for. A machine that does not take that size and keeps
+its own can be larger, and needs more memory. The log of the server says the size each
+machine sends, as "desktop size". A raised limit needs more: about 700 MB for each
+desktop of 4112 × 2658 and 1.5 GB for one of 7680 × 4320. These two are estimates:
+the graphics part alone was measured at up to 497 MB and 1.3 GB, and the rest is room
+for everything else. A session uses the processor only while something moves. See
+[Performance](performance.md).

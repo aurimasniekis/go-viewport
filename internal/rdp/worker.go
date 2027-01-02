@@ -180,7 +180,7 @@ func (l Launcher) follow(r io.Reader) {
 		if len(line) > 1000 {
 			line = line[:1000]
 		}
-		// What the worker says about sound is no warning.
+		// What the worker only tells, about sound or the size, is no warning.
 		level := slog.LevelWarn
 		if strings.Contains(line, `"level":"INFO"`) {
 			level = slog.LevelInfo
